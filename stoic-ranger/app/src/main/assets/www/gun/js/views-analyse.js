@@ -10,7 +10,7 @@ const { $, $$, esc, fx, num } = RB;
  */
 function Editor(host, kind, ctx) {
   const tgt = () => RB.tgtOf(ctx);
-  const E = { img: null, W: 0, H: 0, cal: { cx: null, cy: null, rpx: null, k: 1 }, hits: [], mode: 'center', zoom: 1, busy: false };
+  const E = { img: null, W: 0, H: 0, cal: { cx: null, cy: null, rpx: null, k: 1 }, hits: [], mode: 'center', zoom: 1, busy: false, kind, ctx };
   host.innerHTML = `
     <div class="row tight">
       <button class="btn sm" data-m="center" type="button">1 · Centre</button>
@@ -79,39 +79,11 @@ function Editor(host, kind, ctx) {
   return E;
 }
 
-/* ---------- on-device hole finder (same algorithm as the datasheet page) ---------- */
+/* ---------- on-device hole finder (js/holes.js) ---------- */
 function findHoles(E) {
-  const W = E.W, H = E.H, d = E.img.getContext('2d').getImageData(0, 0, W, H).data, g = new Float32Array(W * H);
-  for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = .299 * d[j] + .587 * d[j + 1] + .114 * d[j + 2];
-  const I = new Float64Array((W + 1) * (H + 1));
-  for (let y = 0; y < H; y++) { let row = 0; for (let x = 0; x < W; x++) { row += g[y * W + x]; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + row; } }
-  const h = E.holePx(), R = Math.max(4, Math.round(h * 3)), lim = E.ringPx(1) * 1.04, T = 28;
-  const lab = new Int8Array(W * H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    if (Math.hypot(x - E.cal.cx, y - E.cal.cy) > lim) continue;
-    const x0 = Math.max(0, x - R), x1 = Math.min(W, x + R + 1), y0 = Math.max(0, y - R), y1 = Math.min(H, y + R + 1);
-    const m = (I[y1 * (W + 1) + x1] - I[y0 * (W + 1) + x1] - I[y1 * (W + 1) + x0] + I[y0 * (W + 1) + x0]) / ((x1 - x0) * (y1 - y0));
-    const v = g[y * W + x]; if (v < m - T) lab[y * W + x] = 1; else if (v > m + T) lab[y * W + x] = 2;
-  }
-  const seen = new Uint8Array(W * H), out = [], Ae = Math.PI * h * h, st = [];
-  for (let s = 0; s < W * H; s++) { if (!lab[s] || seen[s]) continue;
-    const L = lab[s]; let n = 0, sx = 0, sy = 0, minx = 1e9, maxx = -1, miny = 1e9, maxy = -1; st.push(s); seen[s] = 1;
-    while (st.length) { const p = st.pop(), x = p % W, y = (p - x) / W; n++; sx += x; sy += y; if (x < minx) minx = x; if (x > maxx) maxx = x; if (y < miny) miny = y; if (y > maxy) maxy = y;
-      for (const q of [p - 1, p + 1, p - W, p + W]) { if (q < 0 || q >= W * H || seen[q] || lab[q] !== L) continue; if ((q === p - 1 && x === 0) || (q === p + 1 && x === W - 1)) continue; seen[q] = 1; st.push(q); } }
-    const bw = maxx - minx + 1, bh = maxy - miny + 1, fill = n / (bw * bh), asp = Math.max(bw, bh) / Math.min(bw, bh), D = 2 * h, cxp = sx / n, cyp = sy / n;
-    if (n < Ae * .3 || n > Ae * 3.5 || asp > 1.8 || fill < .5 || Math.max(bw, bh) > D * 2.2 || Math.min(bw, bh) < D * .45) continue;
-    let core = 0, tot = 0; const rc = Math.max(1.5, h * .55);
-    for (let yy = Math.floor(cyp - rc); yy <= cyp + rc; yy++) for (let xx = Math.floor(cxp - rc); xx <= cxp + rc; xx++) { if (xx < 0 || yy < 0 || xx >= W || yy >= H || Math.hypot(xx - cxp, yy - cyp) > rc) continue; tot++; if (lab[yy * W + xx] === L) core++; }
-    if (!tot || core / tot < .75) continue;
-    let bm = 0, bn = 0; for (let yy = Math.floor(cyp - rc); yy <= cyp + rc; yy++) for (let xx = Math.floor(cxp - rc); xx <= cxp + rc; xx++) { if (xx >= 0 && yy >= 0 && xx < W && yy < H && Math.hypot(xx - cxp, yy - cyp) <= rc) { bm += g[yy * W + xx]; bn++; } } bm /= bn;
-    const a0 = h * 3, a1 = h * 5, ring = [];
-    for (let yy = Math.floor(cyp - a1); yy <= cyp + a1; yy++) for (let xx = Math.floor(cxp - a1); xx <= cxp + a1; xx++) { if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const dd = Math.hypot(xx - cxp, yy - cyp); if (dd >= a0 && dd <= a1) ring.push(g[yy * W + xx]); }
-    ring.sort((a, b) => a - b); const med = ring[ring.length >> 1];
-    const like = ring.filter(v => Math.abs(v - bm) < Math.abs(v - med)).length / Math.max(1, ring.length);
-    if (Math.abs(bm - med) > T && like < .2) out.push({ px: cxp, py: cyp, n });
-  }
-  const res = []; out.sort((a, b) => b.n - a.n).forEach(c => { if (!res.some(r => Math.hypot(r.px - c.px, r.py - c.py) < h * 1.6)) res.push({ px: c.px, py: c.py }); });
-  return res;
+  const d = E.img.getContext('2d').getImageData(0, 0, E.W, E.H).data;
+  const lo = kind => kind === 'target' ? 11 - (RB.tgtOf(E.ctx).rings || 10) : 1;
+  return RB.holeFinder(d, E.W, E.H, { cx: E.cal.cx, cy: E.cal.cy, h: E.holePx(), lim: E.ringPx(lo(E.kind)) * 1.04 }).holes;
 }
 function snap(E, pts) {
   let local = []; try { local = findHoles(E); } catch (e) { return pts; }
