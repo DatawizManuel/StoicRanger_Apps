@@ -50,6 +50,10 @@ app data are not removed.
   their remarks and keep their rounds.
 - The drop-down lists, column widths and frozen header rows you set in Excel stay when the app saves the file.
 
+## Hole finder (1.5.0)
+Analyse › Score a target › *Find holes on phone* works the same on Windows: load a photo of the target, tap the
+centre and a ring edge, then press it. It is the new finder of 1.5.0 (remark #28), shared with Android and iPhone.
+
 ## Build (Claude, on Linux)
 `windows/tools/build-win.sh` → `windows/dist/vX.Y.Z` (Electron 33.2.1 for Windows x64, the page code from
 `stoic-ranger/app/src/main/assets/www`, icon and version set with resedit, app zip split into 20 MB parts, installer,

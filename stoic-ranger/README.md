@@ -3,7 +3,7 @@
 One app with three parts: **Gun Database**, **Training Log** and **Shooting Drills** share one database on the
 phone, kept in step with the shared **database.xlsx** (from 1.1.0). Daily Thoughts is its own app again (1.1.0). Name "Stoic Ranger Shooting" (from 1.2.0), launcher
 label "SR_Shooting", package id `at.rangebook.app` (the SR_Database id, so 1.0.0 is an update of SR_Database 0.6.0
-and keeps its data). Version 1.3.1, versionCode 14.
+and keeps its data). Version 1.5.0, versionCode 16.
 
 ## How it fits together
 
@@ -55,6 +55,13 @@ the Android WebDAV code (`DavHttp.java`, on the desktop JVM) and the app's sync 
 
 ## Versions
 
+- **1.5.0** (versionCode 16; Android, web, Windows 1.5.0; 2026-12-05): new on-phone hole finder (#28).
+  Gun Database › Analyse › Score a target › *Find holes on phone* is a new finder, `gun/js/holes.js`: it compares
+  each spot with the paper or black print around it in colour and brightness (white-, wood- and dark-backed holes,
+  on paper and on the black), removes printed numbers and ring lines by shape, counts touching holes by the
+  measured single-hole size and leaves out the table/bag around the sheet. On Manuel's 22 photos of BDS precision
+  targets (100-300 m): 221 of 228 holes found, 5 false marks (1.4.0: 59). Test `node tools/test-holes.mjs`
+  (photos in the project files, not in this public repository). No data format change.
 - **1.4.0** (versionCode 15; Android, web, Windows 1.4.0; 2026-11-14): delete on all devices, shooter out of the
   data (#20), Excel layout kept (#25).
   - **Delete on all devices** (SHARED-DB-CONTRACT.md, section E): a delete becomes a tombstone (`deleted` in db.json,
