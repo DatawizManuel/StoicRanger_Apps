@@ -298,7 +298,7 @@ const b64Bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
 const hashBytes = u => { let h = 2166136261; for (let i = 0; i < u.length; i++) { h ^= u[i]; h = Math.imul(h, 16777619); } return (h >>> 0).toString(16) + ':' + u.length; };
 const loadBase = () => { try { const j = parse(RAW.loadData('xlsxbase') || ''); return j && j.db ? j.db : null; } catch (e) { return null; } };
 const saveBase = db => { try { RAW.saveData('xlsxbase', db ? JSON.stringify({ at: now(), db }) : '{}'); } catch (e) { } };
-const xlsxBy = () => { try { const i = JSON.parse(RAW.appInfo()); return 'Stoic Ranger Shooting ' + (i.version || '') + (i.android === 'web app' ? ' (web)' : i.windows ? ' (Windows)' : i.android ? ' (Android)' : ''); } catch (e) { return 'Stoic Ranger'; } };
+const xlsxBy = () => { try { const i = JSON.parse(RAW.appInfo()); return 'Stoic Ranger Shooting ' + (i.version || '') + (i.android === 'web app' ? ' (web)' : i.linux ? ' (Linux)' : i.windows ? ' (Windows)' : i.android ? ' (Android)' : ''); } catch (e) { return 'Stoic Ranger'; } };
 /** Merge database.xlsx bytes into the one file (three-way against the last sync). The file is written out later. */
 function mergeIn(bytes, meta = {}) {
   if (newer) return { error: 'read-only' };
@@ -513,7 +513,7 @@ function stampChanges(t, old, cur, part) {
     if (t === 'weapons' && r.id) arr(U.trainings).forEach(x => arr(x && x.weapons).forEach(w => { if (w && w.weaponId === r.id && !w.name) w.name = String(r.name || ''); }));
   });
 }
-const deviceName = () => { try { const i = JSON.parse(RAW.appInfo()); return i.windows ? 'Windows' : i.android === 'web app' ? 'web app' : i.device || 'Android'; } catch (e) { return ''; } };
+const deviceName = () => { try { const i = JSON.parse(RAW.appInfo()); return i.linux ? 'Linux' : i.windows ? 'Windows' : i.android === 'web app' ? 'web app' : i.device || 'Android'; } catch (e) { return ''; } };
 /** Recently deleted (30 days, this device's copy): newest first. */
 function recentlyDeleted() {
   const from = new Date(Date.now() - SRX.UNDO_DAYS * 864e5).toISOString();

@@ -169,8 +169,8 @@ function data(el) {
     <div class="card"><h3>Appearance</h3>
       <div class="seg">${[['auto', 'Follow phone'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => `<a href="javascript:void 0" data-theme="${k}" class="${(d.settings.common.theme || 'auto') === k ? 'on' : ''}">${l}</a>`).join('')}</div></div>
     <div class="card"><h3>About</h3>
-      <p><b>Stoic Ranger Shooting</b> ${esc(info.version || '')}${info.android && info.android !== 'web app' ? ' · Android ' + esc(info.android) : info.android ? ' · web app' : info.windows ? ' · Windows' : ''}</p>
-      <p class="note">One app: Gun Database, Training Log and Shooting Drills share one database (until version 0.x separate apps). The same app runs on Android, iPhone and Windows and reads and writes the same database.xlsx. ${count(d, 'weapons')} guns · ${count(d, 'trainers')} trainers · ${count(d, 'sheets')} datasheets · ${count(d, 'trainings')} trainings · ${count(d, 'results')} drill results.</p>
+      <p><b>Stoic Ranger Shooting</b> ${esc(info.version || '')}${info.android && info.android !== 'web app' ? ' · Android ' + esc(info.android) : info.android ? ' · web app' : info.linux ? ' · Linux' : info.windows ? ' · Windows' : ''}</p>
+      <p class="note">One app: Gun Database, Training Log and Shooting Drills share one database (until version 0.x separate apps). The same app runs on Android, iPhone, Windows and Linux and reads and writes the same database.xlsx. ${count(d, 'weapons')} guns · ${count(d, 'trainers')} trainers · ${count(d, 'sheets')} datasheets · ${count(d, 'trainings')} trainings · ${count(d, 'results')} drill results.</p>
       <p class="note">No account, no tracking: all entries stay on this device unless you export or share them.</p>
       <div class="row"><button class="btn warn" id="dWipe">Delete all data on this device</button></div></div>`;
   SR.wireData(el, toast);
@@ -210,7 +210,7 @@ function storageLine() {
 }
 function storageCard() {
   if (!SR.storage.available()) return `<div class="card"><h3>Where your data is stored</h3>
-    <p class="note">On this device. Syncing with Nextcloud is in the Android and Windows apps: the iPhone web app cannot reach Nextcloud itself (Nextcloud does not let other websites in). On iPhone, use <b>Save database.xlsx</b> below and choose the Nextcloud app as the place, and <b>Open database.xlsx</b> to bring a newer file back (merged, nothing here is deleted).</p></div>`;
+    <p class="note">On this device. Syncing with Nextcloud is in the Android, Windows and Linux apps: the iPhone web app cannot reach Nextcloud itself (Nextcloud does not let other websites in). On iPhone, use <b>Save database.xlsx</b> below and choose the Nextcloud app as the place, and <b>Open database.xlsx</b> to bring a newer file back (merged, nothing here is deleted).</p></div>`;
   const st = SR.storage.state(), on = st.mode === 'nextcloud', s = SR.xlsx.state();
   const last = s.lastOut || s.lastIn ? when(s.lastOut > (s.lastIn || '') ? s.lastOut : s.lastIn) : '';
   const v = k => esc(st[k] || '');
@@ -225,7 +225,7 @@ function storageCard() {
       <label class="fld"><span>User name</span><input id="stUser" autocapitalize="off" autocomplete="username" value="${v('user')}"></label>
       <label class="fld"><span>App password</span><input id="stPw" type="password" autocomplete="new-password" placeholder="${st.hasPassword ? 'stored (leave empty to keep it)' : 'Nextcloud › Settings › Security › App passwords'}"></label>
       <label class="fld"><span>Folder</span><input id="stFolder" value="${v('folder') || '/Stoic Ranger/'}"></label>
-      <p class="note">Use an app password, not your normal one (Nextcloud › Settings › Security). It stays encrypted on this ${st.windows ? 'PC' : 'phone'} only. The first sync merges what is on Nextcloud with the data here: nothing is lost on either side.</p>
+      <p class="note">Use an app password, not your normal one (Nextcloud › Settings › Security). It stays encrypted on this ${st.windows ? 'PC' : 'phone'} only${st.linux ? ' (in your desktop keyring)' : ''}. The first sync merges what is on Nextcloud with the data here: nothing is lost on either side.</p>
       <div class="stack"><button class="btn pri" id="stGo">Connect and sync</button></div></div>
     ${st.windows ? `<p class="note">If the Nextcloud desktop app already syncs a folder on this PC, you can also simply use the database.xlsx in that folder (below).</p>`
       : `<p class="note">Stoic Ranger apps you linked on this phone (e.g. SR GunSafe, after you allowed the link there) use the same database file and this same setting: switching here switches them too, and the other way round.</p>`}
@@ -258,7 +258,7 @@ function xlsxCard() {
   const can = SR.xlsx.canLink(), i = can ? SR.xlsx.info() : {}, s = SR.xlsx.state();
   const linked = can && i.linked;
   return `<div class="card"><h3>Shared database (database.xlsx)</h3>
-    <p class="note">Android, iPhone and Windows use the same <b>database.xlsx</b>, and you can edit it in Excel. Its sheets are those of the database on the PC (Weapons, Barrels, Munitions, Trainers, Trainings, Drill_Results …) plus Datasheets and Shots. Nothing is deleted when files meet: rows deleted in Excel stay in the app (delete entries in the app).</p>
+    <p class="note">Android, iPhone, Windows and Linux use the same <b>database.xlsx</b>, and you can edit it in Excel or LibreOffice. Its sheets are those of the database on the PC (Weapons, Barrels, Munitions, Trainers, Trainings, Drill_Results …) plus Datasheets and Shots. Nothing is deleted when files meet: rows deleted in Excel stay in the app (delete entries in the app).</p>
     ${can ? (linked ? `<p>Linked: <b>${esc(i.name || 'database.xlsx')}</b>${s.lastOut || s.lastIn ? ` · last sync ${esc(when(s.lastOut > (s.lastIn || '') ? s.lastOut : s.lastIn))}` : ''}</p>
       <p class="note">Changes in the file come in when the app starts or comes back; your changes go out when you leave a part or the app.</p>
       <div class="stack"><button class="btn pri" id="xSync">Sync now</button><button class="btn" id="xUnlink">Unlink this file</button></div>

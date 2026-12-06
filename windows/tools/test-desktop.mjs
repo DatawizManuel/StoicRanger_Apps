@@ -142,6 +142,28 @@ ok(['Desk Gun', 'Blur Gun', 'Locked Gun', 'Excel Gun'].every(n => fin.includes(n
   srv.close();
 }
 
+// Linux package (1.5.0): no keyring = the Nextcloud password is refused (never stored with Electron's fixed
+// "basic_text" key); LibreOffice's lock file = no write (it would later save its older copy over ours); names.
+if (process.platform === 'linux') {
+  { const c = cfg(); c.xlsx = XLSX_FILE; c.pending = ''; c.nc = { mode: 'local' }; fs.writeFileSync(path.join(USERDATA, 'config.json'), JSON.stringify(c)); }
+  a = await launch();          // --password-store=basic and no SR_TEST: like a desktop without GNOME Keyring / KWallet
+  const info = await a.page.evaluate(() => JSON.parse(SRNative.appInfo()));
+  ok(info.linux === true && /^Linux /.test(info.device), 'Linux: the app says it runs on Linux ' + info.device);
+  const before = JSON.stringify(cfg().nc || null);
+  const stored = await a.page.evaluate(() => SRNative.ncSet(JSON.stringify({ mode: 'nextcloud', url: 'https://cloud.example', user: 'u', folder: '/x/', file: 'database.xlsx' }), 'secret-pw-9'));
+  ok(stored === false && JSON.stringify(cfg().nc || null) === before && !fs.readFileSync(path.join(USERDATA, 'config.json'), 'utf8').includes('secret-pw-9'), 'Linux: without a keyring the password is not stored and nothing changes');
+  const xi = await a.page.evaluate(() => JSON.parse(SRNative.xlsxInfo()));
+  if (xi.linked && !xi.missing) {
+    const lock = path.join(path.dirname(xi.path), '.~lock.' + path.basename(xi.path) + '#');
+    const bytes = fs.readFileSync(xi.path);
+    fs.writeFileSync(lock, ',me,host,06.12.2026 12:00,file:///me;');
+    const w = await a.page.evaluate(b => JSON.parse(SRNative.xlsxWrite(b)), Buffer.from('not a workbook').toString('base64'));
+    ok(!w.ok && /LibreOffice/.test(w.msg) && fs.readFileSync(xi.path).equals(bytes), 'Linux: while LibreOffice has database.xlsx open the app does not write it: ' + w.msg);
+    fs.unlinkSync(lock);
+  } else ok(false, 'Linux: a database.xlsx is linked for the lock test');
+  await close(a);
+}
+
 fs.rmSync(T, { recursive: true, force: true });
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);
