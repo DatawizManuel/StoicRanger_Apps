@@ -12,6 +12,15 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 
 const WWW = path.join(__dirname, 'www');
+/* Linux (1.5.0, same code; the Linux package is built by tools/build-linux.sh): config and data in
+   ~/.config/Stoic Ranger, the Nextcloud password in the desktop keyring (GNOME Keyring / KWallet) through safeStorage,
+   LibreOffice's lock file counts as "the file is open". Everything else is the same as on Windows. */
+const LINUX = process.platform === 'linux';
+const OFFICE = LINUX ? 'the spreadsheet program' : 'Excel';
+const FILES = LINUX ? 'the file manager' : 'Explorer';
+const OS_NAME = LINUX ? 'Linux' : 'Windows';
+/** LibreOffice (and Excel on a shared folder) leave ".~lock.<name>#" next to a file they have open. */
+const officeLock = f => { try { return fs.existsSync(path.join(path.dirname(f), '.~lock.' + path.basename(f) + '#')); } catch { return false; } };
 const ORIGIN = 'app://sr';
 const HOME = ORIGIN + '/www/index.html';
 const DASH = 'Stoic-Ranger-Dashboard.html';
@@ -72,6 +81,8 @@ function xlsxInfo() {
 function xlsxWrite(b64) {
   if (!cfg.xlsx) return { ok: false, msg: 'no file linked' };
   const f = cfg.xlsx, bytes = Buffer.from(b64, 'base64');
+  // LibreOffice does not lock the file itself: it would later save its own (older) copy over ours, so wait like for Excel
+  if (LINUX && officeLock(f)) return { ok: false, msg: `${path.basename(f)} is open in LibreOffice (or another spreadsheet program). Close it there; the app saves again when you leave a part or switch windows.` };
   try {
     if (fs.existsSync(f) && fs.statSync(f).size > 0) {
       const d = path.join(path.dirname(f), 'backups');
@@ -84,7 +95,7 @@ function xlsxWrite(b64) {
     return { ok: true, size: s.size, mtime: Math.round(s.mtimeMs) };
   } catch (e) {
     const busy = /EBUSY|EPERM|EACCES/.test(String(e.code || e.message));
-    return { ok: false, msg: busy ? `${path.basename(f)} is open in Excel (or locked). Close it there; the app saves again when you leave a part or switch windows.` : String(e.message) };
+    return { ok: false, msg: busy ? `${path.basename(f)} is open in ${OFFICE} (or locked). Close it there; the app saves again when you leave a part or switch windows.` : String(e.message) };
   }
 }
 /** "create": a new database.xlsx (never over an existing file); "open": an existing one; "pending": the one the installer set up. */
@@ -115,6 +126,8 @@ function guessDir() {
     c.push(path.join(b, 'Wichtig', 'Claude', '12_Stoic Ranger Apps', '01_SR Shooting', '02_Data', 'pc-dashboard', '03_registry'));   // since 2026-11-06 (remark #12)
     c.push(path.join(b, 'Wichtig', 'Claude', '12_Stoic Ranger Apps', '02_shared', 'pc-dashboard', '03_registry'));
   }
+  if (LINUX) for (const b of ['/datadisk/Claude/01_StoicRangerApps', path.join(home, 'Claude', '01_StoicRangerApps')])   // Manuel's Linux project folder (2026-12-06)
+    c.push(path.join(b, '01_SR Shooting', '02_Data', 'pc-dashboard', '03_registry'));
   if (cfg.folder) c.push(path.join(cfg.folder, '03_registry'));
   return c.find(d => fs.existsSync(d)) || '';
 }
@@ -131,7 +144,19 @@ function dashboardFile() {
    Windows DPAPI (Electron safeStorage), never in a file in clear text, never in the database. The sync itself
    (merge, backups, If-Match) is the page's www/sr/nextcloud.js, the same as on Android; this only sends requests. */
 const ncCfg = () => Object.assign({ mode: 'local', url: '', user: '', folder: '/Stoic Ranger/', file: 'database.xlsx', changed: '', pw: '' }, cfg.nc || {});
-function ncState() { const n = ncCfg(); return { mode: n.mode, url: n.url, user: n.user, folder: n.folder, file: n.file, changed: n.changed, hasPassword: !!n.pw, share: false, windows: true }; }
+function ncState() { const n = ncCfg(); return { mode: n.mode, url: n.url, user: n.user, folder: n.folder, file: n.file, changed: n.changed, hasPassword: !!n.pw, share: false, windows: true, linux: LINUX }; }
+/** Linux: safeStorage is only safe with a desktop keyring. Without one Electron falls back to "basic_text" (a key
+   that is the same on every computer), so the password is then NOT stored and the user is told why. */
+function keyringOk() {
+  if (!LINUX) return safeStorage.isEncryptionAvailable();
+  if (process.env.SR_TEST === '1') return true;          // the test run (tools/test-desktop.mjs) has no keyring
+  let b = 'unknown'; try { b = safeStorage.getSelectedStorageBackend(); } catch { }
+  return safeStorage.isEncryptionAvailable() && !['basic_text', 'unknown'].includes(b);
+}
+function noKeyring() {
+  if (win) dialog.showMessageBox(win, { type: 'warning', title: 'Stoic Ranger Shooting', message: 'No keyring to keep the Nextcloud password safe',
+    detail: 'On Linux the app keeps the app password in your desktop keyring (GNOME Keyring / "Passwords and Keys", or KWallet on KDE). None was found or it is locked, so the password was not saved and nothing was changed.\n\nInstall or unlock the keyring (it usually opens with your login), then try again. Until then you can use a database.xlsx in a folder that the Nextcloud desktop client syncs (File › Data and database.xlsx).' });
+}
 function ncSet(json, pw) {
   let s = {}; try { s = JSON.parse(json) || {}; } catch { }
   const n = ncCfg();
@@ -140,7 +165,7 @@ function ncSet(json, pw) {
   n.changed = s.changed || '';
   // the Linux test run (tools/test-desktop.mjs) has no keyring; Windows always has DPAPI
   if (pw && process.platform === 'linux' && process.env.SR_TEST === '1' && safeStorage.setUsePlainTextEncryption) safeStorage.setUsePlainTextEncryption(true);
-  if (pw) { if (!safeStorage.isEncryptionAvailable()) return false; n.pw = safeStorage.encryptString(pw).toString('base64'); }
+  if (pw) { if (!keyringOk()) { noKeyring(); return false; } n.pw = safeStorage.encryptString(pw).toString('base64'); }
   cfg.nc = n; saveCfg(); buildMenu();
   return true;
 }
@@ -182,7 +207,7 @@ const SYNC = {
   isNight: () => nativeTheme.shouldUseDarkColors,
   getSecret: k => { try { return JSON.parse(readText(dataFile('secrets.json')) || '{}')[k] || ''; } catch { return ''; } },
   setSecret: (k, v) => { let o = {}; try { o = JSON.parse(readText(dataFile('secrets.json')) || '{}'); } catch { } o[k] = v; try { writeAtomic(dataFile('secrets.json'), JSON.stringify(o)); } catch { } return true; },
-  appInfo: () => JSON.stringify({ version: app.getVersion(), code: 0, windows: true, device: 'Windows ' + require('os').release() }),
+  appInfo: () => JSON.stringify({ version: app.getVersion(), code: 0, windows: true, linux: LINUX, device: OS_NAME + ' ' + require('os').release() }),
   xlsxInfo: () => JSON.stringify(xlsxInfo()),
   xlsxRead: () => { try { return cfg.xlsx ? fs.readFileSync(cfg.xlsx).toString('base64') : ''; } catch { return ''; } },
   xlsxWrite: b64 => JSON.stringify(xlsxWrite(b64)),
@@ -228,8 +253,8 @@ function buildMenu() {
       { label: 'Home', accelerator: 'Alt+Home', click: () => win.loadURL(HOME) },
       { label: 'Data and database.xlsx', click: () => win.loadURL(HOME + '#/data') },
       { type: 'separator' },
-      { label: 'Open database.xlsx in Excel', enabled: has, click: async () => { await flush(); shell.openPath(cfg.xlsx); } },
-      { label: 'Show database.xlsx in Explorer', enabled: has, click: () => shell.showItemInFolder(cfg.xlsx) },
+      { label: `Open database.xlsx in ${LINUX ? 'LibreOffice' : 'Excel'}`, enabled: has, click: async () => { await flush(); shell.openPath(cfg.xlsx); } },
+      { label: `Show database.xlsx in ${FILES}`, enabled: has, click: () => shell.showItemInFolder(cfg.xlsx) },
       { label: 'Open the PC dashboard (browser)', enabled: !!dash, click: async () => { await flush(); shell.openPath(dash); } },
       { type: 'separator' },
       { label: 'Exit', role: 'quit' },
@@ -242,14 +267,14 @@ function buildMenu() {
       { label: 'Zoom out', accelerator: 'CmdOrCtrl+-', click: () => zoom(-1) },
       { label: 'Actual size', accelerator: 'CmdOrCtrl+0', click: () => zoom(0) },
       { type: 'separator' },
-      { label: 'Theme', submenu: [['system', 'Like Windows'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => ({ label: l, type: 'radio', checked: t === k, click: () => setTheme(k) })) },
+      { label: 'Theme', submenu: [['system', 'Like ' + (LINUX ? 'the system' : 'Windows')], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => ({ label: l, type: 'radio', checked: t === k, click: () => setTheme(k) })) },
       { label: 'Full screen', role: 'togglefullscreen' },
     ] },
     { label: 'Help', submenu: [
       { label: 'Open the app data folder', click: () => shell.openPath(DATA()) },
       { label: 'Developer tools', accelerator: 'CmdOrCtrl+Shift+I', click: () => win.webContents.toggleDevTools() },
       { type: 'separator' },
-      { label: 'About Stoic Ranger Shooting', click: () => dialog.showMessageBox(win, { type: 'info', title: 'About', icon: path.join(__dirname, 'res', 'icon.png'), message: `Stoic Ranger Shooting ${app.getVersion()}`,
+      { label: 'About Stoic Ranger Shooting', click: () => dialog.showMessageBox(win, { type: 'info', title: 'About', icon: path.join(__dirname, 'res', 'icon.png'), message: `Stoic Ranger Shooting ${app.getVersion()}${LINUX ? ' (Linux)' : ''}`,
         detail: `Gun Database, Training Log and Shooting Drills: the same app as on Android and iPhone.\n\ndatabase.xlsx:\n${cfg.xlsx || '(none linked yet: File › Data and database.xlsx)'}\n\nThe app's own copy of the data:\n${DATA()}` }) },
     ] },
   ]));
@@ -269,7 +294,7 @@ async function firstStart() {
   if (cfg.asked) return;
   cfg.asked = true; saveCfg();
   const r = await dialog.showMessageBox(win, { type: 'question', title: 'Stoic Ranger Shooting', message: 'Work with a database.xlsx?',
-    detail: 'Stoic Ranger Shooting keeps its data in one database.xlsx that the phone, the iPhone web app and Excel can use too. Use your existing file (for example 01_SR Shooting\\02_Data\\pc-dashboard\\03_registry\\database.xlsx) or create a new one. You can change this later under File › Data and database.xlsx.',
+    detail: `Stoic Ranger Shooting keeps its data in one database.xlsx that the phone, the iPhone web app and ${OFFICE === 'Excel' ? 'Excel' : 'LibreOffice or Excel'} can use too. Use your existing file (for example ${path.join('01_SR Shooting', '02_Data', 'pc-dashboard', '03_registry', 'database.xlsx')}) or create a new one. You can change this later under File › Data and database.xlsx.`,
     buttons: ['Use an existing database.xlsx', 'Create a new database.xlsx', 'Later'], defaultId: 0, cancelId: 2, noLink: true });
   if (r.response === 2) return;
   const res = await js(`window.SR && SR.xlsx && SR.xlsx.link('${r.response === 0 ? 'open' : 'create'}').then(r => JSON.stringify(r))`);
@@ -314,7 +339,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.whenReady().then(() => {
-    app.setAppUserModelId('at.stoicranger.desktop');
+    if (!LINUX) app.setAppUserModelId('at.stoicranger.desktop');
     protocol.handle('app', req => {
       const u = new URL(req.url), rel = decodeURIComponent(u.pathname).replace(/^\/+/, '');
       const f = path.join(__dirname, rel);
