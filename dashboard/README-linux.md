@@ -1,6 +1,6 @@
-# Stoic Ranger Dashboard for Linux — 0.1.0
+# Stoic Ranger Dashboard for Linux — 0.2.0
 
-The same read-only overview of all Stoic Ranger apps as on Windows 0.1.0, from the shared **database.xlsx**.
+The same read-only overview of all Stoic Ranger apps as on Windows 0.2.0, including the new **Analysis** page (patterns across the apps; see README of the Windows package), from the shared **database.xlsx**.
 The dashboard **only reads** the file: it never creates, changes, moves or deletes a database.xlsx.
 
 ## Install

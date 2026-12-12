@@ -6,7 +6,7 @@ import fs from 'fs'; import vm from 'vm'; import os from 'os'; import path from 
 const HERE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const W = {}; W.window = W; vm.createContext(W);
-for (const f of ['lib/xlsx.mini.min.js', 'js/ballistics.js', 'js/quotes.js', 'js/data.js']) vm.runInContext(fs.readFileSync(path.join(HERE, 'www', f), 'utf8'), W);
+for (const f of ['lib/xlsx.mini.min.js', 'js/ballistics.js', 'js/quotes.js', 'js/data.js', 'js/analysis.js']) vm.runInContext(fs.readFileSync(path.join(HERE, 'www', f), 'utf8'), W);
 const SRD = W.SRD;
 const REAL = '/mnt/project-files/stoic-ranger-apps/02_shared/pc-dashboard/03_registry/database.xlsx';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'srd-')), EX = path.join(tmp, 'example.xlsx');
@@ -25,11 +25,13 @@ if (fs.existsSync(REAL)) {
   ok(F.gunFig('W-002').total === 7250, 'real file: SIG 516 = 4 000 before the log + 3 250 from trainings = 7 250 (as Barrels › Rounds total)');
   ok(D.sr.trainings.every(t => t.guns.every(g => g.w)), 'real file: every gun named in Trainings is matched to a Weapons row');
   ok(D.sr.trainings.find(t => t.id === 'TR-0003').start === '19:00', 'real file: start times read');
+  const RA = W.SRAN.build(D, F);
+  ok(RA.groups.length === 0 && RA.RESULTS.length === 0 && RA.FACTORS.every(f => f.app === 'sh'), 'real file: no groups or drills yet, only SR Shooting factors (Analysis shows clear empty states)');
   ok(Buffer.compare(before, fs.readFileSync(REAL)) === 0, 'real file unchanged');
 } else console.log('SKIP real file not found');
 
 // 3. the example file with all apps
-const D = SRD.read(fs.readFileSync(EX)), F = SRD.figures(D);
+const D = SRD.read(fs.readFileSync(EX)), F = SRD.figures(D), today = () => SRD.todayIso();
 ok(['sh', 'gs', 'fk', 'pf', 'dt'].every(k => D.present[k]), 'example: all five apps found');
 ok(D.sheets.find(s => s.name === '_Deleted').hidden && D.sheets.find(s => s.name === '_Deleted').app === 'shared', 'hidden sheets are known as hidden');
 ok(!D.gs.service.some(s => s.id === 'E-005'), 'an entry listed in _Deleted is left out');
@@ -55,6 +57,30 @@ ok(D.dt.favs.every(f => f.text && f.author), 'favourites get their text and auth
 const dn = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), Lq = W.SRQ.DAY_ORDER.length;
 ok(F.quote.id === W.SRQ.DAY_ORDER[((dn % Lq) + Lq) % Lq], 'quote of the day uses the app\'s day number and order');
 ok(F.ev.every(e => e.src !== 'training' || !e.ref.dry), 'dry-fire repetitions are never counted as rounds');
+// 3b. Analysis (0.2.0)
+const A = W.SRAN.build(D, F);
+const g0 = A.groups.find(g => g.id === 'S-001');
+ok(g0 && Math.abs(g0.esMm - Math.hypot(9 - -6, 3 - 1)) < 1e-9 && Math.abs(g0.mrad - g0.esMm / 100) < 1e-12, `group size = extreme spread / distance in mrad (${g0 && g0.mrad.toFixed(3)})`);
+ok(A.groupGuns[0] && A.groups.filter(g => g.w === 'W-002').length >= 20 && A.groups.filter(g => g.w === 'W-004').length >= 20, 'groups from datasheets + shots for SIG 516 and Glock');
+const sigs = A.groups.filter(g => g.w === 'W-002'), Lb = W.SRAN.lin(sigs.map(g => [g.barrel, g.mrad]));
+ok(Lb && Lb.b > 0 && Lb.r > .3, `barrel wear: SIG groups grow with barrel rounds (r = ${Lb && Lb.r.toFixed(2)})`);
+ok(sigs.every((g, i) => !i || g.barrel >= sigs[i - 1].barrel), 'barrel rounds never go down over time on one barrel');
+const lotG = A.groups.find(g => g.munitionId === 'GM-02' && g.date >= D.gs.moves.find(m => m.id === 'A-008').date);
+ok(lotG && lotG.lot === 'Lot ' + D.gs.moves.find(m => m.id === 'A-008').date.slice(2, 4) + D.gs.moves.find(m => m.id === 'A-008').date.slice(5, 7), 'lot = last GunSafe purchase on or before the day (' + (lotG && lotG.lot) + ')');
+ok(A.groups.some(g => g.munitionId === 'GM-03' && g.lot === 'Older stock'), 'groups before the first purchase are "Older stock"');
+ok(Math.abs(A.priceOf('GM-02') - 275 / 1000) < 1e-9, 'price per round for a lot comparison = all purchases of that ammo');
+ok(A.drills[0] && A.drills[0].name === 'Bill Drill' && A.drills[0].list.length >= 40, 'timed drills found, most logged first');
+const fitHi = A.drills[0].list.filter(r => A.fac.fit14(r.date) >= 4), fitLo = A.drills[0].list.filter(r => A.fac.fit14(r.date) < 4);
+ok(fitHi.length && fitLo.length && W.SRAN.mean(fitHi.map(r => r.time)) < W.SRAN.mean(fitLo.map(r => r.time)), 'fitness × shooting: more sessions in the 14 days before go with faster drills in the example');
+const day = A.drills[0].list[5].date, cnt = F.pf.doneDates.filter(x => x < day && W.SRAN.between(x, day) <= 14).length;
+ok(A.fac.fit14(day) === cnt && cnt <= 14, 'fitness sessions counted in the 14 days before, not the day itself');
+ok(A.fac.rounds30(today(), 'W-004') === F.ev.filter(e => e.w === 'W-004' && e.date < today() && W.SRAN.between(e.date, today()) <= 30).reduce((a, e) => a + e.r, 0), 'rounds in the 30 days before, per gun');
+ok(A.FACTORS.map(f => f.k).join() === 'rounds30,sinceTr,breath7,fit14,weight,barrel', 'factors: all six when Field Kit and Fitness data exist');
+ok(A.RESULTS.length >= 3 && A.RESULTS.some(r => r.kind === 'drill'), 'results: group sizes per gun + timed drills');
+const pr = A.pairs(A.RESULTS.find(r => r.w === 'W-002'), A.FACTORS.find(f => f.k === 'barrel'));
+ok(pr.length === sigs.length && W.SRAN.lin(pr.map(q => [q.x, q.y])).r > .3, 'pattern cell barrel rounds × SIG group agrees with Barrel wear');
+ok(W.SRAN.strength(.7, 7) === 'few' && W.SRAN.strength(-.65, 9) === 'clear' && W.SRAN.strength(.35, 20) === 'weak' && W.SRAN.strength(.1, 20) === 'none', 'pattern labels: under 8 = too few, |r| ≥ .6 clear, ≥ .3 weak');
+const ev1 = F.ev.find(e => e.w === 'W-004' && !e.m); ok(ev1 && Math.abs(A.evPrice(ev1) - A.gunPrice('W-004')) < 1e-9 && A.gunPrice('W-004') > .2, 'rounds without ammo get the average price of the calibre');
 // 4. a hand-made file with only a few columns and German dates
 const X = W.XLSX, wb = X.utils.book_new();
 X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['id', 'name', 'caliber'], ['W-9', 'Hand Gun', '9 mm']]), 'Weapons');

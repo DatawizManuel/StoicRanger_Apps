@@ -201,3 +201,19 @@ input[type="text"] { min-width: 0; width: min(420px, 100%) }
 .welcome { max-width: 620px; margin: 40px auto; display: flex; flex-direction: column; gap: 14px }
 .err { border-left: 4px solid var(--bad); background: var(--surface); padding: 12px 14px }
 .tb-btn.notes { display: none }
+
+/* analysis page (0.2.0) */
+.antabs { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--hair) }
+.antabs button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 14px; font-size: 15px; color: var(--muted); margin-bottom: -1px }
+.antabs button:hover { color: var(--fg) }
+.antabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--c-dt); font-weight: 600 }
+.finding { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 14px; align-items: start; background: var(--surface); border: 1px solid var(--hair); border-left: 5px solid var(--c-dt); padding: 14px 16px }
+.finding .ft { font-size: 17px; line-height: 1.4; max-width: 85ch }
+.finding .pill { margin-top: 3px }
+.used { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border-top: 1px solid var(--hair); padding-top: 10px }
+.usedchip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; border: 1px solid var(--hair); padding: 1px 7px; background: var(--raised) }
+.usedchip i { width: 8px; height: 8px; background: var(--c); display: inline-block }
+table.matrix td { vertical-align: middle }
+.mcell { width: 100%; min-width: 92px; border: 0; padding: 9px 10px; font-family: var(--f-mono); font-size: 13px; text-align: center; outline-offset: -3px }
+.mcell[aria-pressed="true"] { outline: 2px solid var(--fg) }
+@media (max-width: 860px) { .finding { grid-template-columns: minmax(0,1fr); gap: 6px } }
