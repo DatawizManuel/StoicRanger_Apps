@@ -18,6 +18,7 @@ const LINUX = process.platform === 'linux';   // the Linux package (tools/build-
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 const readText = f => { try { return fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, ''); } catch { return ''; } };
+const CFG_KEYS = ['theme', 'units', 'apps', 'start', 'period', 'laneRange', 'laneStep', 'anTab', 'anRange', 'anGun', 'anCell', 'anDrill', 'anTable'];
 function loadCfg() { try { Object.assign(cfg, JSON.parse(readText(CFG()) || '{}')); } catch { } }
 function saveCfg() {   // only the dashboard's own config.json is ever written
   try { fs.mkdirSync(path.dirname(CFG()), { recursive: true }); const t = CFG() + '.tmp'; fs.writeFileSync(t, JSON.stringify(cfg, null, 1)); fs.renameSync(t, CFG()); } catch { }
@@ -68,8 +69,8 @@ function guessDir() {
 const CALLS = {
   version: () => app.getVersion(),
   platform: () => LINUX ? 'linux' : 'windows',
-  getCfg: () => ({ theme: cfg.theme, units: cfg.units, apps: cfg.apps, start: cfg.start, period: cfg.period, laneRange: cfg.laneRange, laneStep: cfg.laneStep }),
-  setCfg: o => { if (o && typeof o === 'object') { for (const k of ['theme', 'units', 'apps', 'start', 'period', 'laneRange', 'laneStep']) if (k in o) cfg[k] = o[k]; saveCfg(); } return true; },
+  getCfg: () => { const o = {}; for (const k of CFG_KEYS) if (cfg[k] !== undefined) o[k] = cfg[k]; return o; },
+  setCfg: o => { if (o && typeof o === 'object') { for (const k of CFG_KEYS) if (k in o) cfg[k] = o[k]; saveCfg(); } return true; },
   setTheme: t => { nativeTheme.themeSource = ['light', 'dark'].includes(t) ? t : 'system'; return true; },
 };
 ipcMain.on('srd', (e, m, a) => { try { e.returnValue = CALLS[m] ? CALLS[m](...(a || [])) : null; } catch (err) { e.returnValue = null; } });

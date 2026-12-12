@@ -17,10 +17,10 @@ const fmtDs = s => { if (!s) return '–'; const d = dt(s); return String(d.getU
 const longDay = s => dt(s).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 /* ---------- settings (config.json on Windows, browser storage otherwise) ---------- */
-const DEF = { theme: 'system', units: 'metric', apps: { sh: true, gs: true, fk: true, pf: true, dt: true }, start: 'overview', period: 'year', laneRange: 'h', laneStep: 'day' };
+const DEF = { theme: 'system', units: 'metric', apps: { sh: true, gs: true, fk: true, pf: true, dt: true }, start: 'overview', period: 'year', laneRange: 'h', laneStep: 'day', anTab: 'precision', anRange: 'all', anGun: '', anCell: '', anDrill: '', anTable: false };
 let P = JSON.parse(JSON.stringify(DEF));
 try { Object.assign(P, N ? N.getCfg() : JSON.parse(localStorage.getItem('srdash') || '{}')); P.apps = Object.assign({}, DEF.apps, P.apps); } catch (e) { }
-const savePrefs = () => { const o = { theme: P.theme, units: P.units, apps: P.apps, start: P.start, period: P.period, laneRange: P.laneRange, laneStep: P.laneStep }; try { if (N) N.setCfg(o); else localStorage.setItem('srdash', JSON.stringify(o)); } catch (e) { } };
+const savePrefs = () => { const o = { theme: P.theme, units: P.units, apps: P.apps, start: P.start, period: P.period, laneRange: P.laneRange, laneStep: P.laneStep, anTab: P.anTab, anRange: P.anRange, anGun: P.anGun, anCell: P.anCell, anDrill: P.anDrill, anTable: P.anTable }; try { if (N) N.setCfg(o); else localStorage.setItem('srdash', JSON.stringify(o)); } catch (e) { } };
 const ST = { page: P.start || 'overview', sort: { k: 'date', d: -1 }, q: '', D: null, F: null, err: '', file: null, readAt: null };
 
 /* ---------- units (stored metric; imperial is display only) ---------- */
@@ -389,7 +389,7 @@ function pageSettings() {
   <section class="panel"><header><h3>Display</h3></header>
     <div class="set-row"><span class="lab"><b>Theme</b><span class="small muted">Follows ${LNX ? 'the system' : 'Windows'} unless you pick one.</span></span><div class="seg">${[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([k, v]) => `<button data-theme-set="${k}" aria-pressed="${P.theme === k}">${v}</button>`).join('')}</div></div>
     <div class="set-row"><span class="lab"><b>Units</b><span class="small muted">The data is always metric. Imperial only changes what you see.</span></span><div class="seg">${[['metric', 'Metric'], ['imperial', 'Imperial']].map(([k, v]) => `<button data-units="${k}" aria-pressed="${P.units === k}">${v}</button>`).join('')}</div></div>
-    <div class="set-row"><span class="lab"><b>Start page</b></span><select id="startpage">${[['overview', 'Overview']].concat(APPS.map(a => [a.page, a.short])).map(([k, v]) => `<option value="${k}" ${P.start === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div></section>
+    <div class="set-row"><span class="lab"><b>Start page</b></span><select id="startpage">${[['overview', 'Overview'], ['analysis', 'Analysis']].concat(APPS.map(a => [a.page, a.short])).map(([k, v]) => `<option value="${k}" ${P.start === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div></section>
   <section class="panel"><header><h3>Data file</h3></header>
     <div class="set-row"><span class="lab"><b>database.xlsx</b><span class="small muted">The shared file of the Stoic Ranger apps, e.g. in your Nextcloud folder. Only read, never changed.</span></span><span class="mono small" style="word-break:break-all;max-width:420px">${esc((ST.file && (ST.file.path || ST.file.name)) || 'none chosen')}</span><button class="btn" data-act="choose">Choose…</button></div></section>
   <section class="panel"><header><h3>About</h3></header><div class="small muted">Stoic Ranger Dashboard ${esc(version())}. Reads SR Shooting 1.4, SR GunSafe 0.1, SR Field Kit 0.4, SR Physical Fitness 0.4 and SR Daily Thoughts 0.3 sheets.</div></section>`;
@@ -401,6 +401,235 @@ function pageWelcome() {
     ${ST.err ? `<div class="err">${esc(ST.err)}</div>` : ''}
     <div><button class="btn primary" data-act="choose">Choose database.xlsx…</button></div>
     <p class="small muted">Tip: if your phones sync with Nextcloud, choose the database.xlsx in your Nextcloud folder on this PC; the dashboard follows every change.</p></div>`;
+}
+
+/* ---------- Analysis (0.2.0): patterns across the apps, figures from js/analysis.js ---------- */
+const AN_TABS = { precision: 'Precision over time', barrel: 'Barrel wear', ammo: 'Ammunition & lots', fitness: 'Fitness × shooting', costs: 'Volume & costs', patterns: 'Find patterns' };
+const AN_RANGES = { h: ['6 months', 182], y: ['12 months', 365], all: ['All', 0] };
+const anFrom = () => P.anRange === 'all' || !AN_RANGES[P.anRange] ? '0000-01-01' : SRAN.add(today(), -AN_RANGES[P.anRange][1]);
+const inAn = d => d >= anFrom() && d <= today();
+const angU = () => imp() ? 'MOA' : 'mrad', angV = v => imp() ? v * 3.4377 : v, ang = (v, d = 2) => v == null ? '–' : angV(v).toFixed(d) + ' ' + angU();
+const STRENGTH = { clear: ['ok', 'Clear pattern'], weak: ['warn', 'Weak pattern'], none: ['n', 'No pattern'], few: ['n', 'Too few data'], calc: ['ok', 'Calculated'] };
+const finding = (txt, st, sub) => `<div class="finding"><div><span class="pill ${STRENGTH[st][0]}">${STRENGTH[st][1]}</span></div><div><div class="ft">${txt}</div>${sub ? `<div class="small muted">${sub}</div>` : ''}</div></div>`;
+const usedSheets = list => `<div class="used"><span class="eyebrow">Uses</span>${list.map(([app, sh]) => `<span class="usedchip" style="--c:var(--c-${app})"><i></i>${sh}</span>`).join('')}</div>`;
+const anStats = (list, c) => `<div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">${list.map(([l, v, d, cc]) => `<div class="stat" style="--c:${cc || c}"><span class="l">${l}</span><span class="v">${v}</span><span class="d">${d || ''}</span></div>`).join('')}</div>`;
+const anEmpty = (b, s) => `<div class="empty"><b>${b}</b><span>${s}</span></div>`;
+const NO_GROUPS = anEmpty('No groups with shot positions in this file yet.', 'Groups come from SR Shooting datasheets that have their shots marked (Shots sheet, X/Y mm), for example after Score a target.');
+function anTicks(min, max, n = 4) {
+  const span = (max - min) || 1, s0 = span / n, mag = 10 ** Math.floor(Math.log10(s0)), st = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= s0);
+  const out = []; for (let v = Math.floor(min / st) * st; v <= Math.ceil(max / st) * st + st * 1e-9; v += st) out.push(+v.toFixed(10)); return out;
+}
+/* one y axis: dots + optional lines and vertical markers. o: { pts:[{x,y,c,tip}], xDate, x0, x1, y0, yFmt, xFmt, yLab, xLab, lines, vmarks, w, h } */
+function anPlot(o) {
+  if (!o.pts.length && !(o.lines || []).some(l => l.pts.length > 1)) return anEmpty('No data for this choice.', 'Pick another gun or a longer range.');
+  const Wd = o.w || 760, H = o.h || 270, l = 50, r = 70, tp = 14, bt = o.xLab ? 42 : 28;
+  const allX = o.pts.map(p => p.x).concat(...(o.lines || []).map(L => L.pts.map(p => p[0])), (o.vmarks || []).map(m => m.x));
+  const allY = o.pts.map(p => p.y).concat(...(o.lines || []).map(L => L.pts.map(p => p[1])));
+  let x0 = o.x0 != null ? o.x0 : Math.min(...allX), x1 = o.x1 != null ? o.x1 : Math.max(...allX); if (x0 === x1) { x0 -= o.xDate ? 15 * dayMs : 1; x1 += o.xDate ? 15 * dayMs : 1; }
+  const yt = anTicks(o.y0 != null ? o.y0 : Math.min(...allY), Math.max(...allY), 4), y0 = yt[0], y1 = yt[yt.length - 1] === y0 ? y0 + 1 : yt[yt.length - 1];
+  const X = v => l + (Wd - l - r) * (v - x0) / (x1 - x0), Y = v => tp + (H - tp - bt) * (1 - (v - y0) / (y1 - y0));
+  let s = `<svg viewBox="0 0 ${Wd} ${H}" width="100%" role="img" aria-label="${esc(o.aria || o.yLab || '')}">`;
+  yt.forEach(v => s += `<line class="grid-l" x1="${l}" x2="${Wd - r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${l - 6}" y="${Y(v) + 4}" text-anchor="end">${(o.yFmt || (z => z))(v)}</text>`);
+  if (o.xDate) {
+    const a = new Date(x0), b = new Date(x1), ms = [];
+    for (let d = new Date(Date.UTC(a.getUTCFullYear(), a.getUTCMonth() + 1, 1)); d <= b; d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1))) ms.push(d);
+    const every = Math.max(1, Math.ceil(ms.length / 9));
+    ms.forEach((d, i) => { if (i % every) return; const xx = X(+d); s += `<line class="grid-l" x1="${xx}" x2="${xx}" y1="${tp}" y2="${H - bt}" stroke-dasharray="2 3"/><text x="${xx}" y="${H - bt + 16}" text-anchor="middle">${MON[d.getUTCMonth()]}${d.getUTCMonth() === 0 ? " '" + String(d.getUTCFullYear()).slice(2) : ''}</text>`; });
+  } else anTicks(x0, x1, 6).filter(v => v >= x0 && v <= x1).forEach(v => s += `<text x="${X(v)}" y="${H - bt + 16}" text-anchor="middle">${(o.xFmt || fmtN)(v)}</text>`);
+  if (o.xLab) s += `<text x="${l + (Wd - l - r) / 2}" y="${H - 6}" text-anchor="middle">${esc(o.xLab)}</text>`;
+  if (o.yLab) s += `<text x="${l}" y="${tp - 3}" style="font-size:10.5px">${esc(o.yLab)}</text>`;
+  (o.vmarks || []).forEach(m => { const xx = X(m.x); s += `<line x1="${xx}" x2="${xx}" y1="${tp}" y2="${H - bt}" stroke="${m.c || 'var(--muted)'}" stroke-width="1.5" stroke-dasharray="5 3"><title>${esc(m.tip || m.label)}</title></line><text x="${xx + 4}" y="${tp + 10}" style="fill:var(--fg);font-size:10.5px">${esc(m.label)}</text>`; });
+  (o.lines || []).forEach(Ln => { if (Ln.pts.length < 2) return; s += `<polyline points="${Ln.pts.map(p => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' ')}" fill="none" stroke="${Ln.c}" stroke-width="2" ${Ln.dash ? 'stroke-dasharray="6 4"' : ''} stroke-linejoin="round"/>`;
+    if (Ln.label) { const e = Ln.pts[Ln.pts.length - 1]; s += `<text x="${X(e[0]) + 6}" y="${Y(e[1]) + 4}" style="fill:var(--fg);font-size:10.5px">${esc(Ln.label)}</text>`; } });
+  o.pts.forEach(p => { const cx = X(p.x).toFixed(1), cy = Y(p.y).toFixed(1); s += `<g><circle cx="${cx}" cy="${cy}" r="10" fill="transparent"/><circle cx="${cx}" cy="${cy}" r="4.5" fill="${p.c}" stroke="var(--surface)" stroke-width="2"/><title>${esc(p.tip)}</title></g>`; });
+  return s + '</svg>';
+}
+const anGun = A => { if (!A.groupGuns.includes(P.anGun)) P.anGun = A.groupGuns[0] || ''; return P.anGun; };
+const gunSegAn = A => A.groupGuns.length ? `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="eyebrow">Gun</span><div class="seg" role="group" aria-label="Gun">${A.groupGuns.map(id => `<button data-angun="${esc(id)}" aria-pressed="${P.anGun === id}"><span class="chip" style="--c:${gunCol(id)}"><i></i></span> ${esc(gunName(id))}</button>`).join('')}</div></div>` : '';
+
+function anPrecision(A) {
+  const w = anGun(A); if (!w) return NO_GROUPS;
+  const gs = A.groups.filter(g => g.w === w && inAn(g.date)), c = gunCol(w);
+  if (!gs.length) return anEmpty('No groups with this gun in this range.', 'Pick a longer range.');
+  const roll = gs.map((g, i) => [+dt(g.date), SRAN.mean(gs.slice(Math.max(0, i - 4), i + 1).map(x => x.mrad))]);
+  const k = Math.min(5, Math.floor(gs.length / 2)), first = SRAN.mean(gs.slice(0, k).map(g => g.mrad)), last = SRAN.mean(gs.slice(-k).map(g => g.mrad));
+  const L = SRAN.lin(gs.map(g => [SRAN.between(gs[0].date, g.date), g.mrad])), st = SRAN.strength(L ? L.r : 0, gs.length);
+  const svc = ST.D.gs.service.filter(s => s.weaponId === w && s.date >= gs[0].date && s.date <= today());
+  const best = gs.slice().sort((a, b) => a.mrad - b.mrad)[0], dists = [...new Set(gs.map(g => g.dist))].sort((a, b) => a - b);
+  const txt = gs.length < 2 ? `One group so far with the <b>${esc(gunName(w))}</b>: <b>${ang(gs[0].mrad)}</b> at ${mDist(gs[0].dist)}.`
+    : `Your groups with the <b>${esc(gunName(w))}</b> went from <b>${ang(first)}</b> to <b>${ang(last)}</b> (average of the first and last ${k}): <b>${Math.abs((last - first) / first * 100).toFixed(0)} % ${last < first ? 'smaller' : 'larger'}</b>.`;
+  return finding(txt, gs.length < 2 ? 'few' : st, gs.length < 8 ? 'Fewer than 8 groups: treat this as a first impression.' : 'See Barrel wear and Ammunition & lots for possible reasons.') + `<div class="grid g-wide">
+    <section class="panel"><header><h3>Group size</h3><span class="muted small">extreme spread, smaller is better</span><button class="btn" data-antable="1" style="font-size:13px;padding:4px 10px">${P.anTable ? 'Hide table' : 'Show as table'}</button></header>
+      ${anPlot({ pts: gs.map(g => ({ x: +dt(g.date), y: angV(g.mrad), c, tip: `${fmtD(g.date)} · ${ang(g.mrad)} = ${mm(g.esMm)} at ${mDist(g.dist)} · ${g.shots} shots · ${g.ammo}${g.lot ? ' ' + g.lot : ''}` })),
+        lines: gs.length > 2 ? [{ pts: roll.map(p => [p[0], angV(p[1])]), c: 'var(--fg)', label: 'avg of 5' }] : [], vmarks: svc.map(s => ({ x: +dt(s.date), label: s.clean ? 'cleaned' : 'service', tip: `${fmtD(s.date)} ${s.kind}: ${s.note}`, c: 'var(--c-gs)' })),
+        xDate: true, y0: 0, yFmt: v => v.toFixed(v < 1 ? 2 : 1), yLab: angU(), aria: 'Group size over time' })}
+      <div class="legend"><span class="chip" style="--c:${c}"><i style="border-radius:50%"></i>one group</span>${gs.length > 2 ? '<span class="chip" style="--c:var(--fg)"><i style="height:2px"></i>average of the last 5</span>' : ''}${svc.length ? '<span class="chip" style="--c:var(--c-gs)"><i style="height:2px"></i>GunSafe service log</span>' : ''}</div>
+      ${P.anTable ? `<div class="tw"><table><thead><tr><th>Date</th><th>Distance</th><th class="r">Group</th><th class="r">Spread</th><th class="r">Shots</th><th>Ammunition</th><th class="r">V0</th></tr></thead><tbody>${gs.slice().reverse().map(g => `<tr><td class="num">${fmtD(g.date)}</td><td class="num">${mDist(g.dist)}</td><td class="num r">${ang(g.mrad)}</td><td class="num r">${mm(g.esMm)}</td><td class="num r">${g.shots}</td><td class="small">${esc(g.ammo)}${g.lot ? ' · ' + esc(g.lot) : ''}</td><td class="num r">${mps(g.v0)}</td></tr>`).join('')}</tbody></table></div>` : ''}</section>
+    <section class="panel"><header><h3>${esc(gunName(w))}</h3></header>
+      ${anStats([['Groups', gs.length, dists.map(d => mDist(d)).join(', ')], ['Best', ang(best.mrad), fmtDs(best.date)], ['Average', ang(SRAN.mean(gs.map(g => g.mrad))), ''], ['Trend', L ? (L.b > 0 ? '+' : '') + angV(L.b * 30).toFixed(3) : '–', angU() + ' per month']], c)}
+      <div class="small muted">mrad does not depend on the distance, so all groups share one chart. 1 mrad = 10 mm at 10 m = 10 cm at 100 m. Imperial display shows MOA.</div>
+      ${usedSheets([['sh', 'Datasheets'], ['sh', 'Shots (X/Y mm)'], ['gs', 'GS_Service_Log']])}</section></div>`;
+}
+
+function anBarrel(A) {
+  const w = anGun(A); if (!w) return NO_GROUPS;
+  const gs = A.groups.filter(g => g.w === w && inAn(g.date) && g.barrel != null), c = gunCol(w);
+  const now = A.barrelRounds(w, today()), L = SRAN.lin(gs.map(g => [g.barrel, g.mrad])), st = SRAN.strength(L ? L.r : 0, gs.length);
+  const minX = gs.length ? Math.min(...gs.map(g => g.barrel)) : 0, maxX = gs.length ? Math.max(...gs.map(g => g.barrel)) : 0, span = maxX - minX;
+  let txt, sub = 'A pattern, not proof: ammunition, weather and your own form change too.';
+  if (gs.length < 3 || span < 200) txt = `The groups so far cover only <b>${fmtN(span)}</b> rounds of barrel use: too little to see wear.`;
+  else { txt = `Per 1 000 rounds on the barrel the groups ${L.b >= 0 ? 'grew' : 'shrank'} by about <b>${angV(Math.abs(L.b * 1000)).toFixed(3)} ${angU()}</b> (r = ${L.r.toFixed(2)}, ${gs.length} groups).`;
+    if (L.b < 0) sub = 'Groups got smaller while the barrel aged: most likely your skill improving, not the barrel.';
+    else if (now && now.life && L.b > 0) { const lim = L.a + L.b * now.life; sub = `If it goes on like this, the average group is about ${ang(lim, 2)} at the barrel's expected life of ${fmtN(now.life)} rounds. ` + sub; } }
+  const used = now && now.life ? Math.min(1, now.rounds / now.life) : null;
+  const changes = F => F.barrelsOf(w).filter(b => b.installed && inAn(b.installed));
+  return finding(txt, gs.length < 3 || span < 200 ? 'few' : st, sub) + `<div class="grid g-wide">
+    <section class="panel"><header><h3>Group size against barrel rounds</h3><span class="muted small">each dot one group</span></header>
+      ${anPlot({ pts: gs.map(g => ({ x: g.barrel, y: angV(g.mrad), c, tip: `${fmtD(g.date)} · ${g.barrelName}: ${fmtN(g.barrel)} rounds · ${ang(g.mrad)}` })),
+        lines: L && gs.length >= 3 && span >= 200 ? [{ pts: [[minX, angV(L.a + L.b * minX)], [maxX, angV(L.a + L.b * maxX)]], c: 'var(--fg)', dash: true, label: 'trend' }] : [],
+        y0: 0, yFmt: v => v.toFixed(v < 1 ? 2 : 1), xFmt: v => fmtN(v), yLab: angU(), xLab: 'rounds on the barrel that day', aria: 'Group size against barrel rounds' })}</section>
+    <section class="panel"><header><h3>Barrel now</h3></header>
+      ${now ? `<div style="display:flex;flex-direction:column;gap:4px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:14px"><span>${esc(now.name)}</span><span class="num small">${fmtN(now.rounds)}${now.life ? ' / ' + fmtN(now.life) : ''}</span></div>
+        ${used != null ? `<div class="bar" style="--c:${used > .8 ? 'var(--bad)' : used > .6 ? 'var(--warn)' : c}"><span style="width:${(used * 100).toFixed(1)}%"></span></div><span class="small muted">${(used * 100).toFixed(0)} % of the expected life</span>` : ''}</div>` : ''}
+      ${changes(ST.F).length ? `<div class="small">Barrel changes in this range: ${changes(ST.F).map(b => `${esc(b.name || b.id)} (${fmtDs(b.installed)})`).join(', ')}. Every barrel counts from its own start.</div>` : ''}
+      <div class="small muted">Rounds as in SR Shooting: rounds at install (or before the log) plus every training, rounds log and datasheet on that barrel. Expected life from Barrels › Expected life rds, else a typical value for the calibre.</div>
+      ${usedSheets([['sh', 'Trainings'], ['sh', 'Barrels'], ['sh', 'Rounds_Log'], ['sh', 'Datasheets + Shots']])}</section></div>`;
+}
+
+function anAmmo(A) {
+  const w = anGun(A); if (!w) return NO_GROUPS;
+  const gs = A.groups.filter(g => g.w === w && inAn(g.date)), c = gunCol(w);
+  if (!gs.length) return anEmpty('No groups with this gun in this range.', 'Pick a longer range.');
+  const key = g => (g.munitionId || g.ammo) + '|' + g.lot, keys = [...new Set(gs.map(key))];
+  const rows = keys.map(k => { const x = gs.filter(g => key(g) === k), v0s = x.map(g => g.v0).filter(v => v != null);
+    return { ammo: x[0].ammo, lot: x[0].lot, id: x[0].munitionId, x, n: x.length, m: SRAN.mean(x.map(g => g.mrad)), best: Math.min(...x.map(g => g.mrad)), v0: SRAN.mean(v0s), v0sd: SRAN.sdev(v0s), eur: x[0].munitionId ? A.priceOf(x[0].munitionId) : null }; }).sort((a, b) => a.m - b.m);
+  const byAm = {}; gs.forEach(g => (byAm[g.ammo] = byAm[g.ammo] || []).push(g.mrad));
+  const ams = Object.keys(byAm).sort((a, b) => SRAN.mean(byAm[a]) - SRAN.mean(byAm[b]));
+  let txt = `Only one kind of ammunition with groups for this gun (<b>${esc(ams[0])}</b>), so there is nothing to compare across makes yet.`, st = 'few';
+  if (ams.length > 1) { const a = ams[0], b = ams[ams.length - 1], d = SRAN.mean(byAm[b]) - SRAN.mean(byAm[a]), n = Math.min(byAm[a].length, byAm[b].length);
+    const pa = rows.find(r => r.ammo === a).eur, pb = rows.find(r => r.ammo === b).eur;
+    txt = `<b>${esc(a)}</b> grouped <b>${ang(d)}</b> smaller on average than ${esc(b)} (${byAm[a].length} against ${byAm[b].length} groups)${pa != null && pb != null ? (pa > pb ? `, and costs € ${(pa - pb).toFixed(2)} more per round` : ', and is not dearer') : ''}.`;
+    st = n < 3 ? 'few' : n < 5 ? 'weak' : d / SRAN.mean(byAm[b]) > .15 ? 'clear' : d / SRAN.mean(byAm[b]) > .05 ? 'weak' : 'none'; }
+  const mx = Math.max(...gs.map(g => g.mrad)) * 1.08, Wd = 760, l = 230, r = 20, rh = 30, H = rows.length * rh + 30, X = v => l + (Wd - l - r) * v / mx;
+  let s = `<svg viewBox="0 0 ${Wd} ${H}" width="100%" role="img" aria-label="Groups per ammunition and lot">`;
+  anTicks(0, mx, 5).filter(v => v <= mx).forEach(v => s += `<line class="grid-l" x1="${X(v)}" x2="${X(v)}" y1="4" y2="${H - 22}"/><text x="${X(v)}" y="${H - 6}" text-anchor="middle">${angV(v).toFixed(2)}</text>`);
+  rows.forEach((rw, i) => { const y = 4 + i * rh + rh / 2, lab = rw.ammo.length > 30 ? rw.ammo.slice(0, 29) + '…' : rw.ammo;
+    s += `<text x="0" y="${y + 4}" style="fill:var(--fg);font-size:12px">${esc(lab)}${rw.lot ? ' · ' + esc(rw.lot) : ''}</text><line x1="${l}" x2="${Wd - r}" y1="${y}" y2="${y}" stroke="var(--hair)"/>`;
+    rw.x.forEach(g => s += `<g><circle cx="${X(g.mrad)}" cy="${y}" r="10" fill="transparent"/><circle cx="${X(g.mrad)}" cy="${y}" r="4.5" fill="${c}" fill-opacity=".75" stroke="var(--surface)" stroke-width="2"/><title>${fmtD(g.date)} · ${ang(g.mrad)}</title></g>`);
+    s += `<line x1="${X(rw.m)}" x2="${X(rw.m)}" y1="${y - 10}" y2="${y + 10}" stroke="var(--fg)" stroke-width="2.5"><title>Average ${ang(rw.m)}</title></line>`; });
+  s += `<text x="${Wd - r}" y="${H - 6}" text-anchor="end" style="font-size:10px">${angU()}</text></svg>`;
+  return finding(txt, st, ams.length > 1 ? 'Shot on different days, so wind, light and your form are mixed in. Shoot both on the same day for a fair test.' : '') + `<section class="panel"><header><h3>Groups per ammunition and lot</h3><span class="muted small">dots = groups, bar = average, smaller is better</span></header>${s}
+    <div class="tw"><table><thead><tr><th>Ammunition</th><th>Lot</th><th class="r">Groups</th><th class="r">Average</th><th class="r">Best</th><th class="r">V0</th><th class="r">V0 spread</th><th class="r">€ / round</th></tr></thead><tbody>
+    ${rows.map(rw => `<tr><td>${esc(rw.ammo)}</td><td class="small">${esc(rw.lot) || '<span class="muted">–</span>'}</td><td class="num r">${rw.n}</td><td class="num r">${ang(rw.m)}</td><td class="num r">${ang(rw.best)}</td><td class="num r">${mps(rw.v0)}</td><td class="num r">${rw.v0sd != null ? mps(rw.v0sd) : '–'}</td><td class="num r">${rw.eur != null ? rw.eur.toFixed(2) : '–'}</td></tr>`).join('')}</tbody></table></div>
+    <div class="small muted">Lot = one GunSafe purchase of that ammunition (the last purchase on or before the day; there is no lot column). V0 spread = standard deviation of the datasheets' V0 values.</div>
+    ${usedSheets([['sh', 'Datasheets + Shots'], ['sh', 'Munitions'], ['gs', 'GS_Munitions'], ['gs', 'GS_Ammo_Moves']])}</section>`;
+}
+
+function anFitness(A) {
+  const D = ST.D, F = ST.F;
+  if (!D.present.pf || !P.apps.pf) return anEmpty('No SR Physical Fitness data in this file.', 'Link SR Physical Fitness to the shared database.xlsx on the phone (and tick it in Settings) to compare fitness with shooting.');
+  const drill = A.drills.find(x => x.name === P.anDrill) || A.drills[0];
+  const from = P.anRange !== 'all' ? anFrom() : [drill ? drill.list[0].date : null, F.pf.doneDates.slice().sort()[0]].filter(Boolean).sort()[0] || SRAN.add(today(), -365);
+  const ws0 = (() => { const d = dt(from); return isoOf(new Date(+d - ((d.getUTCDay() + 6) % 7) * dayMs)); })();
+  const wk = []; for (let ws = ws0; ws <= today(); ws = SRAN.add(ws, 7)) wk.push(ws);
+  const perW = ws => F.pf.doneDates.filter(d => d >= ws && d < SRAN.add(ws, 7)).length;
+  const list = drill ? drill.list.filter(r => r.date >= from && r.date <= today()) : [];
+  const fit = d => A.fac.fit14(d), hi = list.filter(r => fit(r.date) >= 4), lo = list.filter(r => fit(r.date) < 4);
+  const L = SRAN.lin(list.map(r => [fit(r.date), r.time])), st = SRAN.strength(L ? L.r : 0, list.length);
+  const Wd = 1000, l = 50, r = 70, x0 = +dt(wk[0]), x1 = +dt(today()) + dayMs, X = v => l + (Wd - l - r) * (v - x0) / (x1 - x0);
+  const mxS = Math.max(3, ...wk.map(perW)), Hb = 90, Yb = v => 8 + (Hb - 22) * (1 - v / mxS), bw = Math.max(2, X(x0 + 7 * dayMs) - X(x0) - 2);
+  let row1 = `<svg viewBox="0 0 ${Wd} ${Hb}" width="100%" role="img" aria-label="Fitness sessions per week">`;
+  [0, Math.round(mxS / 2), mxS].forEach(v => row1 += `<line class="grid-l" x1="${l}" x2="${Wd - r}" y1="${Yb(v)}" y2="${Yb(v)}"/><text x="${l - 6}" y="${Yb(v) + 4}" text-anchor="end">${v}</text>`);
+  wk.forEach(ws => { const v = perW(ws); if (v) row1 += `<rect x="${X(+dt(ws)) + 1}" y="${Yb(v)}" width="${bw}" height="${Yb(0) - Yb(v)}" fill="var(--c-pf)"><title>Week of ${fmtD(ws)}: ${v} sessions</title></rect>`; });
+  row1 += `<text x="${Wd - r + 6}" y="${Yb(mxS / 2) + 4}" style="fill:var(--fg);font-size:10.5px">sessions</text></svg>`;
+  const row2 = drill ? anPlot({ pts: list.map(rr => ({ x: +dt(rr.date), y: rr.time, c: 'var(--c-dr)', tip: `${fmtD(rr.date)} · ${drill.name} ${rr.time.toFixed(2)} s${rr.hits != null ? `, ${rr.hits}/${rr.shots ?? ''} hits` : ''} · ${fit(rr.date)} fitness sessions in the 14 days before` })), x0, x1, w: Wd, xDate: true, yFmt: v => v.toFixed(1), yLab: 's · ' + drill.name, h: 170, aria: 'Drill time' })
+    : anEmpty('No drill results with a time yet.', 'Timed drills from SR Shooting (Drill_Results › Time s) show here.');
+  const wts = D.pf.weight.filter(x => x.date >= from), row3 = wts.length > 1 ? anPlot({ pts: [], lines: [{ pts: wts.map(x => [+dt(x.date), imp() ? x.kg * 2.20462 : x.kg]), c: 'var(--c-pf)', label: imp() ? 'lb' : 'kg' }], x0, x1, w: Wd, xDate: true, yFmt: v => v.toFixed(0), yLab: 'body weight', h: 130, aria: 'Body weight' }) : '';
+  const d = hi.length && lo.length ? SRAN.mean(lo.map(x => x.time)) - SRAN.mean(hi.map(x => x.time)) : null;
+  const txt = !drill ? 'No timed drills yet, so there is nothing to compare with your fitness.' : d == null ? `All ${list.length} ${esc(drill.name)} results fall on the same side of “4 or more fitness sessions in 14 days”, so there is nothing to compare yet.`
+    : `After 14 days with <b>4 or more fitness sessions</b>, your ${esc(drill.name)} was <b>${Math.abs(d).toFixed(2)} s ${d > 0 ? 'faster' : 'slower'}</b> on average (${hi.length} results) than after fewer sessions (${lo.length} results).`;
+  const cmp = (lab, a, c) => { const m = SRAN.mean(a.map(x => x.time)), mx = Math.max(...list.map(x => x.time)); return `<div style="display:grid;grid-template-columns:minmax(150px,220px) minmax(0,1fr) 120px;gap:10px;align-items:center;font-size:14px"><span>${lab}</span><div class="bar" style="--c:${c};height:14px"><span style="width:${m != null ? (m / mx * 100).toFixed(1) : 0}%"></span></div><span class="num">${m != null ? m.toFixed(2) + ' s' : '–'} <span class="muted small">n = ${a.length}</span></span></div>`; };
+  return finding(txt, d == null ? 'few' : st, 'You may also have shot more in those weeks, so this is a hint, not proof. Find patterns shows how strong each link is.') + `
+  <section class="panel"><header><h3>Fitness and drill speed on one time line</h3>${A.drills.length > 1 ? `<div class="seg" role="group" aria-label="Drill">${A.drills.slice(0, 5).map(x => `<button data-andrill="${esc(x.name)}" aria-pressed="${x === drill}">${esc(x.name)}</button>`).join('')}</div>` : ''}</header>
+    <div class="eyebrow" style="color:var(--c-pf)">SR Physical Fitness · sessions done per week</div>${row1}
+    <div class="eyebrow" style="color:var(--c-dr)">SR Shooting · drill time, smaller is better</div>${row2}
+    ${row3 ? `<div class="eyebrow" style="color:var(--c-pf)">SR Physical Fitness · body weight</div>${row3}` : ''}</section>
+  ${drill && list.length ? `<section class="panel"><header><h3>${esc(drill.name)} by fitness</h3><span class="muted small">average time, smaller is better</span></header>
+    ${cmp('4+ sessions in the 14 days before', hi, 'var(--c-pf)')}${cmp('0–3 sessions', lo, 'var(--muted)')}
+    <div class="small muted">Sessions done in the 14 days before the drill day; the day itself is left out.</div>
+    ${usedSheets([['pf', 'PF_Sessions'], ['pf', 'PF_Weight'], ['sh', 'Drill_Results']])}</section>` : ''}`;
+}
+
+function anCosts(A) {
+  const D = ST.D, F = ST.F, end = dt(today()), n = P.anRange === 'h' ? 6 : P.anRange === 'y' ? 12 : 24, months = [];
+  for (let i = n - 1; i >= 0; i--) months.push(isoOf(new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - i, 1))).slice(0, 7));
+  const evs = F.ev.filter(e => e.date.slice(0, 7) >= months[0] && e.date <= today()), priced = evs.filter(e => A.evPrice(e) != null);
+  const guns = F.guns.map(g => g.id).filter(id => evs.some(e => e.w === id));
+  if (!evs.length) return anEmpty('No rounds in this range.', 'Pick a longer range.');
+  const hasP = priced.length > 0, val = e => hasP ? (A.evPrice(e) || 0) * e.r : e.r;
+  const data = months.map(m => { const o = {}; guns.forEach(id => o[id] = evs.filter(e => e.w === id && e.date.slice(0, 7) === m).reduce((a, e) => a + val(e), 0)); return o; });
+  const tot = data.map(o => Object.values(o).reduce((a, b) => a + b, 0)), top = anTicks(0, Math.max(1, ...tot), 4).pop();
+  const Wd = 760, H = 230, l = 54, r = 8, tp = 12, bt = 26, cw = (Wd - l - r) / months.length, bw = cw * .62, Y = v => tp + (H - tp - bt) * (1 - v / top);
+  const fv = v => hasP ? '€ ' + fmtN(v) : fmtN(v);
+  let s = `<svg viewBox="0 0 ${Wd} ${H}" width="100%" role="img" aria-label="${hasP ? 'Ammunition cost' : 'Rounds'} per month">`;
+  anTicks(0, top, 4).forEach(v => s += `<line class="grid-l" x1="${l}" x2="${Wd - r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${l - 6}" y="${Y(v) + 4}" text-anchor="end">${fv(v)}</text>`);
+  data.forEach((o, i) => { let acc = 0; const x = l + i * cw + (cw - bw) / 2;
+    guns.forEach(id => { const v = o[id]; if (!v) return; s += `<rect x="${x}" y="${Y(acc + v)}" width="${bw}" height="${Math.max(0, Y(acc) - Y(acc + v) - 1.5)}" fill="${gunCol(id)}"><title>${esc(gunName(id))}: ${fv(v)}</title></rect>`; acc += v; });
+    if (tot[i] && cw > 34) s += `<text x="${x + bw / 2}" y="${Y(tot[i]) - 4}" text-anchor="middle" style="fill:var(--fg)">${fmtN(tot[i])}</text>`;
+    const mo = +months[i].slice(5) - 1; if (n <= 12 || i % 2 === 0) s += `<text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${MON[mo]}${mo === 0 ? " '" + months[i].slice(2, 4) : ''}</text>`; });
+  s += '</svg>';
+  const trs = D.sr.trainings.filter(t => !t.dry && t.date.slice(0, 7) >= months[0] && t.date <= today());
+  const trCost = t => t.guns.reduce((a, g) => { const p = g.w ? A.gunPrice(g.w) : null; return a + (p || 0) * g.r; }, 0);
+  const sumC = priced.reduce((a, e) => a + A.evPrice(e) * e.r, 0), sumR = evs.reduce((a, e) => a + e.r, 0), hrs = trs.reduce((a, t) => a + t.h, 0);
+  const y0 = today().slice(0, 4) + '-01-01', ytd = F.ev.filter(e => e.date >= y0 && e.date <= today() && A.evPrice(e) != null).reduce((a, e) => a + A.evPrice(e) * e.r, 0), doy = SRAN.between(y0, today()) + 1;
+  const unpriced = evs.filter(e => A.evPrice(e) == null).reduce((a, e) => a + e.r, 0);
+  const byT = {}; trs.forEach(t => { const k = t.trainer || 'Own training', o = byT[k] || (byT[k] = { n: 0, eur: 0, r: 0, h: 0 }); o.n++; o.eur += trCost(t); o.r += roundsOfTr(t); o.h += t.h; });
+  const txt = hasP ? `So far in ${today().slice(0, 4)} you shot ammunition worth about <b>€ ${fmtN(ytd)}</b>. At this pace the year ends near <b>€ ${fmtN(ytd / doy * 365)}</b>.`
+    : `You fired <b>${fmtN(sumR)}</b> rounds in ${trs.length} trainings and ${fmtN(hrs)} hours on the range (${hrs ? fmtN(sumR / hrs) : '–'} rounds per hour). There are no GunSafe purchases with prices yet, so no costs.`;
+  return finding(txt, 'calc', (hasP ? 'Price per round: the ammunition used (if the entry names it), else the average purchase price for the gun\'s calibre in GunSafe. ' : '') + (unpriced && hasP ? `${fmtN(unpriced)} rounds have no price and are left out of the costs. ` : '') + 'Range fees and courses are not in the data.') + `
+  <div class="grid g-wide"><section class="panel"><header><h3>${hasP ? 'Ammunition cost' : 'Rounds'} per month</h3><span class="muted small">by gun</span></header>${s}
+    <div class="legend">${guns.map(id => `<span class="chip" style="--c:${gunCol(id)}"><i></i>${esc(gunName(id))}${A.gunPrice(id) != null ? ' · € ' + A.gunPrice(id).toFixed(2) + '/round' : ''}</span>`).join('')}</div></section>
+    <section class="panel"><header><h3>${P.anRange === 'all' ? 'Last 24 months' : 'Last ' + AN_RANGES[P.anRange][0]}</h3></header>
+      ${anStats([hasP ? ['Ammo cost', '€ ' + fmtN(sumC), trs.length + ' trainings', 'var(--c-gs)'] : ['Trainings', trs.length, 'live fire', 'var(--c-sh)'], hasP ? ['Per training', '€ ' + fmtN(trs.length ? trs.reduce((a, t) => a + trCost(t), 0) / trs.length : 0), 'average', 'var(--c-gs)'] : ['Hours', fmtN(hrs), 'on the range', 'var(--c-sh)'],
+        ['Rounds', fmtN(sumR), 'all guns', 'var(--c-sh)'], ['Rounds / hour', hrs ? fmtN(trs.reduce((a, t) => a + roundsOfTr(t), 0) / hrs) : '–', 'trainings', 'var(--c-sh)']], 'var(--c-sh)')}
+      ${usedSheets([['sh', 'Trainings'], ['sh', 'Rounds_Log'], ['gs', 'GS_Rounds_Log'], ['gs', 'GS_Ammo_Moves']])}</section></div>
+  ${trs.length ? `<section class="panel"><header><h3>By trainer / organizer</h3><span class="muted small">what each kind of training takes</span></header>
+    <div class="tw"><table><thead><tr><th>Trainer / organizer</th><th class="r">Trainings</th><th class="r">Hours</th><th class="r">Rounds</th><th class="r">Rounds / h</th>${hasP ? '<th class="r">Ammo €</th><th class="r">€ / training</th>' : ''}</tr></thead><tbody>
+    ${Object.entries(byT).sort((a, b) => b[1].r - a[1].r).map(([k, o]) => `<tr><td>${esc(k)}</td><td class="num r">${o.n}</td><td class="num r">${+o.h.toFixed(2)}</td><td class="num r">${fmtN(o.r)}</td><td class="num r">${o.h ? fmtN(o.r / o.h) : '–'}</td>${hasP ? `<td class="num r">${fmtN(o.eur)}</td><td class="num r">${fmtN(o.eur / o.n)}</td>` : ''}</tr>`).join('')}</tbody></table></div></section>` : ''}`;
+}
+
+function anPatterns(A) {
+  const F_ = A.FACTORS.filter(f => P.apps[f.app]), R_ = A.RESULTS;
+  if (!R_.length) return anEmpty('No results to compare yet.', 'Groups (datasheets with marked shots) or timed drills from SR Shooting are needed: at least 3 of one kind.');
+  const cellKey = (r, f) => r.k + '|' + f.k;
+  if (!R_.some(r => F_.some(f => cellKey(r, f) === P.anCell))) P.anCell = cellKey(R_[0], F_[0]);
+  const from = anFrom(), info = (r, f) => { const p = A.pairs(r, f, from); return { p, L: SRAN.lin(p.map(q => [q.x, q.y])) }; };
+  const cell = (r, f) => { if (f.onlyGun && !r.w) return '<td class="r muted small" style="text-align:center">–</td>';
+    const { p, L } = info(r, f), rv = L ? L.r : 0, few = p.length < 8 || !L, a = few ? 0 : Math.round(Math.min(1, Math.abs(rv)) * 70), cc = rv < 0 ? 'var(--c-fk)' : 'var(--c-gs)';
+    return `<td style="padding:0"><button class="mcell" data-ancell="${esc(cellKey(r, f))}" aria-pressed="${P.anCell === cellKey(r, f)}" style="background:${few ? 'repeating-linear-gradient(45deg,var(--raised) 0 4px,var(--surface) 4px 8px)' : `color-mix(in srgb, ${cc} ${a}%, var(--surface))`};color:${a > 42 ? '#fff' : 'var(--fg)'}" title="${esc(f.name)} / ${esc(r.name)}: ${L ? 'r = ' + rv.toFixed(2) + ', ' : ''}n = ${p.length}">${few ? 'few' : (rv > 0 ? '+' : '−') + Math.abs(rv).toFixed(2)}</button></td>`; };
+  const [rk, fk] = P.anCell.split('|'), R = R_.find(r => r.k === rk), Fc = F_.find(f => f.k === fk), { p, L } = info(R, Fc), st = SRAN.strength(L ? L.r : 0, p.length);
+  const yv = v => R.kind === 'group' ? angV(v) : v, fx = v => Fc.k === 'weight' ? kg(v) : fmtN(v) + ' ' + Fc.unit, fy = v => R.kind === 'group' ? ang(v) : v.toFixed(2) + ' s';
+  const txt = !L ? `Not enough data for <b>${esc(Fc.name)}</b> and <b>${esc(R.name)}</b> (${p.length} pairs).` : `<b>${esc(Fc.name)}</b> and <b>${esc(R.name)}</b>: r = <b>${L.r.toFixed(2)}</b> over ${p.length} days. ${Math.abs(L.r) < .3 ? 'No clear link.' : L.r < 0 ? 'More of it went with <b>better</b> results.' : 'More of it went with <b>worse</b> results.'}`;
+  const xs = p.map(q => q.x), mn = Math.min(...xs), mx = Math.max(...xs);
+  return finding(txt, st, 'r runs from −1 to +1. Every result here is “smaller is better”, so a negative r means the factor goes with better shooting. A link is not a cause.') + `
+  <section class="panel"><header><h3>What goes with better shooting?</h3><span class="muted small">click a cell to see its dots</span></header>
+    <div class="tw"><table class="matrix"><thead><tr><th>Factor (on the day)</th>${R_.map(r => `<th class="r">${esc(r.name.replace('Group size · ', 'Group · '))}</th>`).join('')}</tr></thead><tbody>
+    ${F_.map(f => `<tr><td><span class="chip" style="--c:var(--c-${f.app})"><i></i></span> ${esc(f.name)}</td>${R_.map(r => cell(r, f)).join('')}</tr>`).join('')}</tbody></table></div>
+    <div class="legend small"><span class="chip" style="--c:var(--c-fk)"><i></i>goes with better results (r below 0)</span><span class="chip" style="--c:var(--c-gs)"><i></i>goes with worse results (r above 0)</span><span class="chip"><i style="background:repeating-linear-gradient(45deg,var(--raised) 0 3px,var(--surface) 3px 6px);border:1px solid var(--hair)"></i>fewer than 8 days</span><span class="muted">Stronger colour = stronger link.</span></div></section>
+  <section class="panel"><header><h3>${esc(Fc.name)} → ${esc(R.name)}</h3></header>
+    ${anPlot({ pts: p.map(q => ({ x: q.x, y: yv(q.y), c: R.w ? gunCol(R.w) : 'var(--c-dr)', tip: `${fmtD(q.e.date)} · ${fx(q.x)} · ${fy(q.y)}` })), w: 1000,
+      lines: L && Math.abs(L.r) >= .3 && p.length >= 8 ? [{ pts: [[mn, yv(L.a + L.b * mn)], [mx, yv(L.a + L.b * mx)]], c: 'var(--fg)', dash: true, label: 'trend' }] : [],
+      xFmt: v => Fc.k === 'weight' && imp() ? (v * 2.20462).toFixed(0) : fmtN(v), yFmt: v => v.toFixed(R.kind === 'group' ? 2 : 1), yLab: R.kind === 'group' ? angU() : 's', xLab: Fc.name + (Fc.k === 'weight' ? (imp() ? ' (lb)' : ' (kg)') : ''), h: 260, aria: Fc.name + ' against ' + R.name })}</section>`;
+}
+
+function pageAnalysis() {
+  const A = ST.A || (ST.A = SRAN.build(ST.D, ST.F));
+  if (!AN_TABS[P.anTab]) P.anTab = 'precision';
+  const body = { precision: anPrecision, barrel: anBarrel, ammo: anAmmo, fitness: anFitness, costs: anCosts, patterns: anPatterns }[P.anTab];
+  return head('var(--fg)', 'Across all apps · read only', 'Analysis', `<div class="seg" role="group" aria-label="Range">${Object.entries(AN_RANGES).map(([k, v]) => `<button data-anrange="${k}" aria-pressed="${P.anRange === k}">${v[0]}</button>`).join('')}</div>`) + `
+  <div class="antabs" role="tablist" aria-label="Analyses">${Object.entries(AN_TABS).map(([k, v]) => `<button role="tab" data-antab="${k}" aria-selected="${P.anTab === k}">${v}</button>`).join('')}</div>
+  ${['precision', 'barrel', 'ammo'].includes(P.anTab) ? gunSegAn(A) : ''}
+  ${body(A)}`;
 }
 
 /* ---------- gun card ---------- */
@@ -430,13 +659,13 @@ function gunCard(id) {
 }
 
 /* ---------- render ---------- */
-const PAGES = { overview: pageOverview, shooting: pageShooting, gunsafe: pageGunSafe, fieldkit: pageFieldKit, fitness: pageFitness, thoughts: pageThoughts, datafile: pageData, preferences: pageSettings };
+const PAGES = { overview: pageOverview, analysis: pageAnalysis, shooting: pageShooting, gunsafe: pageGunSafe, fieldkit: pageFieldKit, fitness: pageFitness, thoughts: pageThoughts, datafile: pageData, preferences: pageSettings };
 const version = () => { try { return N ? N.version() : 'browser'; } catch (e) { return ''; } };
 function renderNav() {
   const D = ST.D, F = ST.F;
   const it = (page, label, c, cnt) => `<button data-go="${page}" style="--c:${c}" ${ST.page === page ? 'aria-current="page"' : ''}><span class="sw"></span>${label}${cnt != null && cnt !== '' ? `<span class="cnt">${cnt}</span>` : ''}</button>`;
   const cnt = !D ? {} : { sh: D.sr.trainings.length, gs: F.guns.length, fk: D.fk.points.length, pf: F.pf.plan ? Math.min(F.pf.week, 12) + '/12' : '', dt: D.dt.favs.length };
-  $('#nav').innerHTML = `<span class="grp">Dashboard</span>${it('overview', 'Overview', 'var(--fg)')}<span class="grp">Apps</span>
+  $('#nav').innerHTML = `<span class="grp">Dashboard</span>${it('overview', 'Overview', 'var(--fg)')}${P.apps.sh ? it('analysis', 'Analysis', 'var(--c-dt)') : ''}<span class="grp">Apps</span>
     ${APPS.filter(a => P.apps[a.k]).map(a => it(a.page, a.short, a.c, cnt[a.k])).join('')}
     <span class="spacer"></span><span class="grp">File</span>${it('datafile', 'Data file', 'var(--muted)')}${it('preferences', 'Settings', 'var(--muted)')}`;
 }
@@ -463,7 +692,7 @@ let tt; function toast(t) { clearTimeout(tt); let el = $('.toast'); if (!el) { e
 function useBytes(bytes, file) {
   try {
     const D = SRD.read(bytes), F = SRD.figures(D);
-    ST.D = D; ST.F = F; ST.err = ''; ST.file = file; ST.readAt = new Date();
+    ST.D = D; ST.F = F; ST.A = null; ST.err = ''; ST.file = file; ST.readAt = new Date();
     if (ST.page && !PAGES[ST.page]) ST.page = 'overview';
     return true;
   } catch (e) {
@@ -486,8 +715,12 @@ async function choose() {
 window.SRDash = { useBytes: (b, f) => { const ok = useBytes(b, f || { name: 'database.xlsx' }); render(); return ok; }, state: ST, prefs: P, render };
 
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-go],[data-period],[data-gun],[data-close],[data-sort],[data-units],[data-theme-set],[data-act],[data-app],[data-lrange],[data-lstep]');
+  const t = e.target.closest('[data-antab],[data-angun],[data-anrange],[data-ancell],[data-andrill],[data-antable],[data-go],[data-period],[data-gun],[data-close],[data-sort],[data-units],[data-theme-set],[data-act],[data-app],[data-lrange],[data-lstep]');
   if (!t) return;
+  if (t.dataset.antab || t.dataset.angun || t.dataset.anrange || t.dataset.ancell || t.dataset.andrill || t.dataset.antable) {
+    const d = t.dataset; if (d.antab) P.anTab = d.antab; if (d.angun) P.anGun = d.angun; if (d.anrange) P.anRange = d.anrange; if (d.ancell) P.anCell = d.ancell; if (d.andrill) P.anDrill = d.andrill; if (d.antable) P.anTable = !P.anTable;
+    savePrefs(); render(); return;
+  }
   if (t.dataset.go) { ST.page = t.dataset.go; render(); $('#main').scrollTop = 0; }
   else if (t.dataset.period) { P.period = t.dataset.period; savePrefs(); render(); }
   else if (t.dataset.gun) { e.stopPropagation(); gunCard(t.dataset.gun); }

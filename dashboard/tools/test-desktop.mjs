@@ -43,7 +43,7 @@ a = await launch();
 ok(cfg().xlsx === XF && !cfg().pending, "the installer's choice is used and remembered");
 let t = await text(a);
 ok(/Overview/i.test(t) && /SR GunSafe/i.test(t) && /Rounds per month/i.test(t) && /Activity across apps/i.test(t), 'overview with tiles, rounds per month and activity');
-for (const pg of ['shooting', 'gunsafe', 'fieldkit', 'fitness', 'thoughts', 'datafile', 'preferences', 'overview']) {
+for (const pg of ['analysis', 'shooting', 'gunsafe', 'fieldkit', 'fitness', 'thoughts', 'datafile', 'preferences', 'overview']) {
   await a.page.click(`nav [data-go="${pg}"]`); await a.page.waitForTimeout(150);
 }
 ok(!a.errors.length, 'every page draws without errors ' + a.errors.join(' | '));
@@ -62,6 +62,29 @@ await a.page.click('tr[data-gun="W-002"] button'); await a.page.waitForTimeout(1
 ok(/SIG Sauer 516/.test(await a.page.evaluate(() => document.querySelector('.drawer').innerText)), 'gun card opens');
 await a.page.keyboard.press('Escape');
 ok(!(await a.page.$('.drawer')), 'Escape closes the gun card');
+// Analysis page: every tab, gun and range, a pattern cell, imperial display
+await a.page.click('nav [data-go="analysis"]'); await a.page.waitForTimeout(150);
+for (const tab of ['precision', 'barrel', 'ammo', 'fitness', 'costs', 'patterns']) {
+  await a.page.click(`[data-antab="${tab}"]`); await a.page.waitForTimeout(120);
+  if (['precision', 'barrel', 'ammo'].includes(tab)) for (const g of ['W-004', 'W-001', 'W-002']) { const b = await a.page.$(`[data-angun="${g}"]`); if (b) { await b.click(); await a.page.waitForTimeout(80); } }
+  for (const r of ['h', 'y', 'all']) { await a.page.click(`[data-anrange="${r}"]`); await a.page.waitForTimeout(60); }
+}
+ok(!a.errors.length, 'Analysis: all six tabs draw for every gun and range ' + a.errors.join(' | '));
+await a.page.click('[data-antab="precision"]'); await a.page.click('[data-angun="W-002"]'); t = await text(a);
+ok(/Your groups with the SIG Sauer 516/.test(t) && /mrad/.test(t) && /Clear pattern|Weak pattern|No pattern/.test(t), 'Analysis › Precision: finding in mrad for the SIG 516');
+await a.page.click('[data-antab="ammo"]'); t = await text(a);
+ok(/Fiocchi/.test(t) && /PPU/.test(t) && /Lot \d{4}|Older stock/.test(t), 'Analysis › Ammunition & lots: both makes and their lots');
+await a.page.click('[data-antab="fitness"]'); t = await text(a);
+ok(/4 or more fitness sessions/.test(t) && /Bill Drill/.test(t), 'Analysis › Fitness × shooting: drill time against fitness');
+await a.page.click('[data-antab="costs"]'); t = await text(a);
+ok(/worth about € [\d ]+/.test(t), 'Analysis › Volume & costs: ammunition cost from GunSafe prices');
+await a.page.click('[data-antab="patterns"]'); const cells = await a.page.$$('.mcell');
+ok(cells.length >= 12, 'Analysis › Find patterns: matrix of factors × results (' + cells.length + ' cells)');
+await a.page.click('[data-ancell="g:W-002|barrel"]'); t = await text(a);
+ok(/Rounds on the barrel and Group size · SIG/.test(t) && cfg().anCell === 'g:W-002|barrel' && cfg().anTab === 'patterns', 'a pattern cell shows its dots and the choice is kept');
+await a.page.click('nav [data-go="preferences"]'); await a.page.click('[data-units="imperial"]'); await a.page.click('nav [data-go="analysis"]'); await a.page.click('[data-antab="precision"]'); t = await text(a);
+ok(/went from [\d.]+ MOA to [\d.]+ MOA/.test(t) && /Best\s+[\d.]+ MOA/i.test(t), 'imperial display shows MOA on the Analysis page');
+await a.page.click('nav [data-go="preferences"]'); await a.page.click('[data-units="metric"]'); await a.page.click('nav [data-go="overview"]');
 // lane toggles
 await a.page.click('[data-lrange="year"]'); await a.page.click('[data-lstep="month"]'); await a.page.waitForTimeout(100);
 ok(!a.errors.length && cfg().laneRange === 'year' && cfg().laneStep === 'month', 'activity range/step toggles work and are kept');
