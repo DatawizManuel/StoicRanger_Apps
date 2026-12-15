@@ -28,8 +28,10 @@ SR_Comms benutzt auf dem Tailnet die Ports **9443** (Matrix) und **9444** (Push)
    curl -fsSL https://get.docker.com | sh
    sudo usermod -aG docker $USER      # danach einmal ab- und wieder anmelden
    ```
-3. **Server-Paket** auf den Pi kopieren: den Ordner `server` aus `sr-comms-server-0.1.0.zip` (Release-Ordner)
-   nach `~/sr-comms/` entpacken.
+3. **Server-Paket** `sr-comms-server-0.1.0.zip` (Release-Ordner) auf den Pi kopieren, z. B. mit WinSCP, dann:
+   ```
+   unzip sr-comms-server-0.1.0.zip && mv server ~/sr-comms && chmod +x ~/sr-comms/*.sh
+   ```
 
 ## 2. Einmalig: Server einrichten
 
