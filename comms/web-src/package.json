@@ -1,0 +1,19 @@
+{
+  "name": "sr-comms-lib",
+  "private": true,
+  "description": "Bundles the Matrix client (matrix-js-sdk + Rust crypto WASM) and the QR libraries into www/lib for SR_Comms.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@matrix-org/matrix-sdk-crypto-wasm": "19.1.0",
+    "jsqr": "1.4.0",
+    "matrix-js-sdk": "45.3.0",
+    "qrcode-generator": "2.0.4"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "playwright": "1.63.0"
+  }
+}

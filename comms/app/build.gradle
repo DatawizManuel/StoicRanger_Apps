@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'at.stoicranger.comms'        // = package name. It can never change after the first install/upload.
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'at.stoicranger.comms'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0'
+    }
+
+    signingConfigs {
+        // Stoic Ranger signing key (the same as SR Field Kit, needed for the app link). Keep the keystore and its
+        // passwords outside the repository, e.g. in ~/.gradle/gradle.properties.
+        release {
+            if (project.hasProperty('SR_UPLOAD_STORE')) {
+                storeFile file(SR_UPLOAD_STORE)
+                storePassword SR_UPLOAD_STORE_PASSWORD
+                keyAlias SR_UPLOAD_KEY_ALIAS
+                keyPassword SR_UPLOAD_KEY_PASSWORD
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (project.hasProperty('SR_UPLOAD_STORE')) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    androidResources {
+        noCompress 'woff2', 'wasm'
+    }
+}

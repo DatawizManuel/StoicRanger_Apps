@@ -1,0 +1,8 @@
+# never commit build output or any signing key
+build/
+*.keystore
+*.jks
+local.properties
+.gradle/
+web-src/node_modules/
+__pycache__/

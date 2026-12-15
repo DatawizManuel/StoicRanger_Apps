@@ -1,0 +1,628 @@
+package at.stoicranger.comms;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.app.KeyguardManager;
+import android.content.ClipData;
+import android.content.ClipDescription;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PersistableBundle;
+import android.os.Vibrator;
+import android.provider.OpenableColumns;
+import android.util.Base64;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+import android.webkit.ConsoleMessage;
+import android.webkit.GeolocationPermissions;
+import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.lang.ref.WeakReference;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * SR_Comms Android shell (same design as the other Stoic Ranger apps): one WebView with the app in assets/www,
+ * served from https://appassets.androidplatform.net/ (a secure origin, needed for WebCrypto, IndexedDB and WASM).
+ * The page talks only to the group's own Matrix server (the address the user entered, over Tailscale); every other
+ * web address is blocked. Native code does only what a page can't, and what security needs:
+ *  - FLAG_SECURE always (no screenshots, content hidden in the recent-apps view)
+ *  - app lock with the phone's own lock (fingerprint or PIN) on start and after 30 s in the background
+ *  - small state encrypted with an Android Keystore key (Store); no Android backup (allowBackup=false)
+ *  - keyboard without learning (incognito), clipboard entries marked sensitive and cleared after 60 s
+ *  - camera only for scanning QR codes, location only when the user shares it, both asked at that moment
+ *  - files: pick, save, open with another app (temporary copy, wiped on lock and start)
+ *  - Nextcloud for Vault packages and maps (WebDAV in Java; the app password never reaches the page)
+ *  - push through UnifiedPush/ntfy (Push), offline maps in the Field Kit format (MapFiles, MapDl)
+ *  - Back button: the page decides (SRC.back in js/app.js); only a plain false closes the app.
+ * No Java lambdas or method references anywhere: the cloud build (dx) turns them into LambdaMetafactory calls that
+ * Android does not have, so the app would crash (tools/build-debug.sh stops the build if one slips in).
+ */
+public class MainActivity extends Activity {
+    static final String ORIGIN = "https://appassets.androidplatform.net";
+    static final String FIELD_KIT = "at.stoicranger.fieldkit";
+    static final String FIELD_KIT_LINK = "content://at.stoicranger.fieldkit.link";
+    private static final int REQ_CAMERA = 21, REQ_LOCATION = 22, REQ_NOTIFY = 23, REQ_PICK = 31, REQ_SAVE = 32, REQ_UNLOCK = 41;
+    private static final long LOCK_AFTER_MS = 30000, CLIP_CLEAR_MS = 60000;
+    private static final long PICK_MAX = 100L * 1024 * 1024;
+
+    static volatile boolean inForeground;
+    private static WeakReference<MainActivity> current = new WeakReference<MainActivity>(null);
+
+    private SrWebView web;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private volatile String serverHost = "";
+    private boolean lockOn = true, locked = false, authRunning = false;
+    private long stoppedAt = 0;
+    private String camCb, locCb, pickCb, saveCb;
+    private long pickMax = PICK_MAX;
+    private volatile byte[] picked;
+    private final ByteArrayOutputStream tx = new ByteArrayOutputStream();
+    private final Map<String, byte[]> rx = new HashMap<String, byte[]>();
+    private byte[] saveBytes;
+    private PermissionRequest pendingCam;
+    private String geoOrigin;
+    private GeolocationPermissions.Callback geoCallback;
+    private String pendingInvite;
+
+    /** Runs JavaScript in the page if the app is open (used by Push). */
+    static void js(final String code) {
+        final MainActivity a = current.get();
+        if (a == null) return;
+        a.ui.post(new Runnable() { @Override public void run() { if (a.web != null) a.web.evaluateJavascript(code, null); } });
+    }
+
+    /** WebView whose keyboard does not learn words (incognito keyboard, switchable). */
+    static final class SrWebView extends WebView {
+        boolean incognito = true;
+        SrWebView(Context c) { super(c); }
+        @Override public InputConnection onCreateInputConnection(EditorInfo out) {
+            InputConnection ic = super.onCreateInputConnection(out);
+            if (incognito && out != null) out.imeOptions |= 0x01000000;   // EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING (API 26)
+            return ic;
+        }
+    }
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
+        current = new WeakReference<MainActivity>(this);
+        wipeShared();
+        serverHost = getSharedPreferences("src-shell", MODE_PRIVATE).getString("host", "");
+        lockOn = getSharedPreferences("src-shell", MODE_PRIVATE).getBoolean("lock", true);
+        web = new SrWebView(this);
+        web.incognito = getSharedPreferences("src-shell", MODE_PRIVATE).getBoolean("incognito", true);
+        setContentView(web);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setGeolocationEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setSaveFormData(false);
+        s.setTextZoom(100);
+        boolean debug = (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        WebView.setWebContentsDebuggingEnabled(debug);
+        web.addJavascriptInterface(new Bridge(), "SRNative");
+        web.setWebViewClient(new Client());
+        web.setWebChromeClient(new Chrome(debug));
+        takeIntent(getIntent());
+        locked = lockOn && deviceSecure();
+        web.loadUrl(ORIGIN + "/www/index.html");
+    }
+
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); if (takeIntent(i)) js("window.SRC && SRC.takeInvite && SRC.takeInvite()"); }
+
+    /** srcomms://invite?s=<server>&c=<code> from the invite link or QR. */
+    private boolean takeIntent(Intent i) {
+        if (i == null || i.getData() == null || !"srcomms".equals(i.getData().getScheme())) return false;
+        Uri u = i.getData();
+        String sv = u.getQueryParameter("s"), code = u.getQueryParameter("c");
+        if (sv == null || code == null || !sv.startsWith("https://") || code.length() > 200) return false;
+        try { pendingInvite = new JSONObject().put("server", sv).put("code", code).toString(); } catch (Exception e) { return false; }
+        return true;
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (!authRunning && lockOn && deviceSecure() && (locked || (stoppedAt > 0 && System.currentTimeMillis() - stoppedAt > LOCK_AFTER_MS))) {
+            locked = true;
+            js("window.SRC && SRC.locked && SRC.locked()");
+            askUnlock();
+        }
+    }
+    @Override protected void onResume() { super.onResume(); inForeground = true; js("window.SRC && SRC.resume && SRC.resume()"); }
+    @Override protected void onPause() { super.onPause(); inForeground = false; }
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (!authRunning) stoppedAt = System.currentTimeMillis();
+    }
+    @Override protected void onDestroy() { super.onDestroy(); wipeShared(); }
+
+    private boolean deviceSecure() {
+        KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+        return km != null && km.isDeviceSecure();
+    }
+    @SuppressWarnings("deprecation")
+    private void askUnlock() {
+        if (authRunning) return;
+        KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+        Intent i = km == null ? null : km.createConfirmDeviceCredentialIntent("SR_Comms entsperren", "Fingerabdruck, Muster oder PIN des Handys");
+        if (i == null) { setLocked(false); return; }      // no screen lock on the phone: nothing to ask
+        authRunning = true;
+        startActivityForResult(i, REQ_UNLOCK);
+    }
+    private void setLocked(boolean on) {
+        locked = on;
+        if (on) wipeShared();
+        js(on ? "window.SRC && SRC.locked && SRC.locked()" : "window.SRC && SRC.unlocked && SRC.unlocked()");
+    }
+
+    @Override
+    public void onBackPressed() {
+        web.evaluateJavascript("(window.SRC && SRC.back) ? SRC.back() : false", new ValueCallback<String>() { @Override public void onReceiveValue(String v) {
+            if ("false".equals(v)) finish();      // only a plain false closes the app
+        }});
+    }
+
+    // ---------- permissions and results ----------
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        if (req == REQ_CAMERA) {
+            boolean ok = has(Manifest.permission.CAMERA);
+            if (pendingCam != null) { if (ok) pendingCam.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE}); else pendingCam.deny(); pendingCam = null; }
+            if (camCb != null) { answer(camCb, okJson(ok, ok ? "" : "denied")); camCb = null; }
+        } else if (req == REQ_LOCATION) {
+            boolean ok = hasLocation();
+            if (geoCallback != null) { geoCallback.invoke(geoOrigin, ok, false); geoCallback = null; geoOrigin = null; }
+            if (locCb != null) { answer(locCb, okJson(ok, ok ? "" : "denied")); locCb = null; }
+        } else if (req == REQ_NOTIFY) {
+            Push.register(this);
+        }
+    }
+    private boolean has(String p) { return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
+    private boolean hasLocation() { return has(Manifest.permission.ACCESS_FINE_LOCATION) || has(Manifest.permission.ACCESS_COARSE_LOCATION); }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == REQ_UNLOCK) {
+            authRunning = false;
+            if (res == RESULT_OK) setLocked(false);
+            else { locked = true; js("window.SRC && SRC.locked && SRC.locked()"); }
+            return;
+        }
+        if (req == REQ_PICK) {
+            authRunning = false;
+            final String cb = pickCb; pickCb = null;
+            if (res != RESULT_OK || data == null || data.getData() == null) { answer(cb, okJson(false, "cancelled")); return; }
+            final Uri u = data.getData();
+            new Thread(new Runnable() { @Override public void run() { readPicked(u, cb); } }, "pick").start();
+            return;
+        }
+        if (req == REQ_SAVE) {
+            authRunning = false;
+            final String cb = saveCb; final byte[] b = saveBytes; saveCb = null; saveBytes = null;
+            if (res != RESULT_OK || data == null || data.getData() == null || b == null) { answer(cb, okJson(false, "cancelled")); return; }
+            try (OutputStream os = getContentResolver().openOutputStream(data.getData(), "wt")) { os.write(b); answer(cb, okJson(true, "")); }
+            catch (Exception e) { answer(cb, okJson(false, String.valueOf(e.getMessage()))); }
+        }
+    }
+
+    private void readPicked(Uri u, String cb) {
+        try (InputStream is = getContentResolver().openInputStream(u)) {
+            String name = displayName(u);
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] buf = new byte[131072]; int n; long tot = 0;
+            while ((n = is.read(buf)) > 0) { tot += n; if (tot > pickMax) throw new IOException("Die Datei ist zu groß (höchstens " + (pickMax / 1048576) + " MB)."); bo.write(buf, 0, n); }
+            picked = bo.toByteArray();
+            String type = getContentResolver().getType(u);
+            answer(cb, new JSONObject().put("ok", true).put("name", name == null ? "datei" : name).put("type", type == null ? mime(name == null ? "" : name) : type).put("size", picked.length).toString());
+        } catch (Exception e) { answer(cb, okJson(false, String.valueOf(e.getMessage()))); }
+    }
+    private String displayName(Uri u) {
+        try (Cursor c = getContentResolver().query(u, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst()) return c.getString(0);
+        } catch (Exception ignored) { }
+        return u.getLastPathSegment();
+    }
+
+    // ---------- page callbacks ----------
+    private void answer(String cb, String json) {
+        if (cb == null) return;
+        js("window.SRCallback && SRCallback(" + JSONObject.quote(cb) + "," + JSONObject.quote(json) + ")");
+    }
+    private static String okJson(boolean ok, String msg) {
+        try { return new JSONObject().put("ok", ok).put("msg", msg == null ? "" : msg).toString(); } catch (Exception e) { return "{\"ok\":false}"; }
+    }
+    private void wipeShared() {
+        File d = new File(getCacheDir(), "shared");
+        File[] fs = d.listFiles();
+        if (fs != null) for (File f : fs) f.delete();
+    }
+    private synchronized String keepRx(byte[] b) {
+        String id = "r" + System.nanoTime();
+        rx.put(id, b);
+        return id;
+    }
+
+    // ---------- the page's view of the phone (window.SRNative, see js/native.js) ----------
+    private final class Bridge {
+        @JavascriptInterface public String appInfo() {
+            try {
+                String v = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+                return new JSONObject().put("version", v).put("sdk", Build.VERSION.SDK_INT).put("device", Build.MODEL).toString();
+            } catch (Exception e) { return "{}"; }
+        }
+        @JavascriptInterface public String stateGet(String name) { return Store.get(MainActivity.this, name); }
+        @JavascriptInterface public boolean stateSet(String name, String value) {
+            if ("session".equals(name) && (value == null || value.isEmpty())) { Push.unregister(MainActivity.this); }
+            return Store.set(MainActivity.this, name, value);
+        }
+        /** The only web host the page may reach besides its own assets: the group's Matrix server. */
+        @JavascriptInterface public void setServer(String url) {
+            try {
+                Uri u = Uri.parse(url);
+                if (!"https".equals(u.getScheme()) || u.getHost() == null) return;
+                serverHost = u.getHost();
+                getSharedPreferences("src-shell", MODE_PRIVATE).edit().putString("host", serverHost).apply();
+            } catch (Exception ignored) { }
+        }
+        @JavascriptInterface public void setLock(final boolean on) {
+            ui.post(new Runnable() { @Override public void run() {
+                lockOn = on;
+                getSharedPreferences("src-shell", MODE_PRIVATE).edit().putBoolean("lock", on).apply();
+                if (locked && (!on || !deviceSecure())) setLocked(false);
+                else if (locked) js("window.SRC && SRC.locked && SRC.locked()");
+            }});
+        }
+        @JavascriptInterface public void lockNow() {
+            ui.post(new Runnable() { @Override public void run() { if (lockOn && deviceSecure()) { setLocked(true); askUnlock(); } } });
+        }
+        @JavascriptInterface public void unlock() { ui.post(new Runnable() { @Override public void run() { if (locked) askUnlock(); } }); }
+        @JavascriptInterface public boolean deviceLock() { return deviceSecure(); }
+        @JavascriptInterface public boolean isLocked() { return locked; }
+        @JavascriptInterface public void setIncognitoKeyboard(final boolean on) {
+            ui.post(new Runnable() { @Override public void run() {
+                web.incognito = on;
+                getSharedPreferences("src-shell", MODE_PRIVATE).edit().putBoolean("incognito", on).apply();
+            }});
+        }
+        /** Clipboard entry marked as sensitive (Android 13+ shows no preview), removed again after 60 s. */
+        @JavascriptInterface public boolean copySensitive(final String text) {
+            ui.post(new Runnable() { @Override public void run() {
+                final ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm == null) return;
+                ClipData clip = ClipData.newPlainText("SR_Comms", text);
+                if (Build.VERSION.SDK_INT >= 24) {
+                    try {
+                        PersistableBundle ex = new PersistableBundle();
+                        ex.putBoolean("android.content.extra.IS_SENSITIVE", true);
+                        ClipDescription.class.getMethod("setExtras", PersistableBundle.class).invoke(clip.getDescription(), ex);
+                    } catch (Exception ignored) { }
+                }
+                cm.setPrimaryClip(clip);
+                ui.postDelayed(new Runnable() { @Override public void run() {
+                    try {
+                        ClipData now = cm.getPrimaryClip();
+                        if (now == null || now.getItemCount() == 0 || now.getItemAt(0).getText() == null || !text.contentEquals(now.getItemAt(0).getText())) return;
+                        if (Build.VERSION.SDK_INT >= 28) ClipboardManager.class.getMethod("clearPrimaryClip").invoke(cm);
+                        else cm.setPrimaryClip(ClipData.newPlainText("", ""));
+                    } catch (Exception ignored) { }
+                }}, CLIP_CLEAR_MS);
+            }});
+            return true;
+        }
+        @JavascriptInterface public void openGeo(double lat, double lon, String label) {
+            String q = lat + "," + lon;
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("geo:" + q + "?q=" + q + (label == null || label.isEmpty() ? "" : "(" + Uri.encode(label) + ")")));
+            try { startActivity(i); } catch (Exception e) { js("window.SRC && SRC.toast && SRC.toast('Keine Karten-App gefunden. Position kopieren und in einem Kartendienst suchen.')"); }
+        }
+        @JavascriptInterface public void openUrl(String u) {
+            if (u == null || !u.startsWith("https://")) return;
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u))); } catch (Exception ignored) { }
+        }
+        @SuppressWarnings("deprecation")
+        @JavascriptInterface public void vibrate(int ms) {
+            try { Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE); if (v != null) v.vibrate(Math.max(10, Math.min(ms, 500))); } catch (Exception ignored) { }
+        }
+        @JavascriptInterface public void notify(String title, String text, String tag) { if (!inForeground) Push.notify(MainActivity.this, title, text, tag); }
+        @JavascriptInterface public boolean hasCamera() { return getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY); }
+        @JavascriptInterface public void askCamera(final String cb) {
+            ui.post(new Runnable() { @Override public void run() {
+                if (has(Manifest.permission.CAMERA)) { answer(cb, okJson(true, "")); return; }
+                camCb = cb; requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
+            }});
+        }
+        @JavascriptInterface public void askLocation(final String cb) {
+            ui.post(new Runnable() { @Override public void run() {
+                if (hasLocation()) { answer(cb, okJson(true, "")); return; }
+                locCb = cb; requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION);
+            }});
+        }
+        // files
+        @JavascriptInterface public void pickFile(final String cb, final double max) {
+            ui.post(new Runnable() { @Override public void run() {
+                picked = null; pickCb = cb; pickMax = max > 0 ? (long) max : PICK_MAX;
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                try { authRunning = true; startActivityForResult(i, REQ_PICK); } catch (Exception e) { authRunning = false; answer(cb, okJson(false, "Keine Dateiauswahl verfügbar")); }
+            }});
+        }
+        @JavascriptInterface public int pickedSize() { byte[] p = picked; return p == null ? 0 : p.length; }
+        @JavascriptInterface public String pickedRead(int off, int len) {
+            byte[] p = picked; if (p == null || off < 0 || off >= p.length) return "";
+            return Base64.encodeToString(p, off, Math.min(len, p.length - off), Base64.NO_WRAP);
+        }
+        @JavascriptInterface public void pickedClear() { picked = null; }
+        @JavascriptInterface public void blobStart() { synchronized (tx) { tx.reset(); } }
+        @JavascriptInterface public void blobAppend(String b64) { byte[] b = Base64.decode(b64, Base64.NO_WRAP); synchronized (tx) { tx.write(b, 0, b.length); } }
+        private byte[] takeTx() { synchronized (tx) { byte[] b = tx.toByteArray(); tx.reset(); return b; } }
+        @JavascriptInterface public void saveBlob(final String cb, final String name, final String type) {
+            final byte[] b = takeTx();
+            ui.post(new Runnable() { @Override public void run() {
+                saveCb = cb; saveBytes = b;
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type == null || type.isEmpty() ? "application/octet-stream" : type).putExtra(Intent.EXTRA_TITLE, safeName(name));
+                try { authRunning = true; startActivityForResult(i, REQ_SAVE); } catch (Exception e) { authRunning = false; answer(cb, okJson(false, "Speichern nicht möglich")); }
+            }});
+        }
+        /** Opens a received file with another app: a temporary copy in cache/shared, wiped on lock and on start. */
+        @JavascriptInterface public void openBlob(final String cb, final String name, final String type) {
+            final byte[] b = takeTx();
+            ui.post(new Runnable() { @Override public void run() {
+                try {
+                    File d = new File(getCacheDir(), "shared"); d.mkdirs();
+                    File f = new File(d, safeName(name));
+                    try (FileOutputStream os = new FileOutputStream(f)) { os.write(b); }
+                    Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(SharedFileProvider.uriFor(f), type == null || type.isEmpty() ? mime(f.getName()) : type)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(Intent.createChooser(i, "Öffnen mit"));
+                    answer(cb, okJson(true, ""));
+                } catch (Exception e) { answer(cb, okJson(false, "Keine App zum Öffnen gefunden")); }
+            }});
+        }
+        @JavascriptInterface public String blobRead(String id, int off, int len) {
+            byte[] b; synchronized (MainActivity.this) { b = rx.get(id); }
+            if (b == null || off < 0 || off >= b.length) return "";
+            return Base64.encodeToString(b, off, Math.min(len, b.length - off), Base64.NO_WRAP);
+        }
+        @JavascriptInterface public void blobClear(String id) { synchronized (MainActivity.this) { rx.remove(id); } }
+        // Nextcloud (Vault packages, maps): the password stays on the Java side
+        @JavascriptInterface public String ncGet() { return Store.ncConfig(MainActivity.this, false).toString(); }
+        @JavascriptInterface public boolean ncSet(String cfg, String password) {
+            try { return Store.ncSet(MainActivity.this, new JSONObject(cfg), password); } catch (Exception e) { return false; }
+        }
+        /** Takes over SR Field Kit's Nextcloud login (same signing key only: signature permission LINK). */
+        @JavascriptInterface public String ncFromFieldKit() {
+            try {
+                if (!Push.installed(MainActivity.this, FIELD_KIT)) return "{\"ok\":false,\"reason\":\"missing\"}";
+                Bundle b = getContentResolver().call(Uri.parse(FIELD_KIT_LINK), "storage", null, null);
+                JSONObject fk = new JSONObject(b == null ? "{}" : b.getString("json", "{}"));
+                if (!fk.optString("url").startsWith("https://") || fk.optString("password").isEmpty()) return "{\"ok\":false,\"reason\":\"Field Kit hat keine Nextcloud eingerichtet\"}";
+                JSONObject cfg = new JSONObject().put("url", fk.optString("url")).put("user", fk.optString("user")).put("folder", Store.folder(fk.optString("folder", "/Stoic Ranger/")) + "vault/");
+                Store.ncSet(MainActivity.this, cfg, fk.optString("password"));
+                return "{\"ok\":true}";
+            } catch (SecurityException e) {
+                return "{\"ok\":false,\"reason\":\"Field Kit ist mit einem anderen Schlüssel signiert\"}";
+            } catch (Exception e) { return "{\"ok\":false,\"reason\":\"missing\"}"; }
+        }
+        /** WebDAV / OCS request: → SRCallback(cb, {status, bodySize, rx, error}); body bytes from blobStart/blobAppend. */
+        @JavascriptInterface public void ncRequest(final String cb, final String method, final String path, final int hasBody, final String headers) {
+            final byte[] body = hasBody == 1 ? takeTx() : null;
+            new Thread(new Runnable() { @Override public void run() {
+                JSONObject out = new JSONObject();
+                try {
+                    JSONObject cfg = Store.ncConfig(MainActivity.this, true);
+                    JSONObject h = new JSONObject(headers == null || headers.isEmpty() ? "{}" : headers);
+                    byte[] data = new byte[0];
+                    if ("OCS-SHARE".equals(method)) {
+                        JSONObject r = NcClient.share(cfg, path, h.optString("expireDate", ""));
+                        out.put("status", r.optInt("status")).put("error", r.optString("error", ""));
+                        data = r.optString("text", "").getBytes(StandardCharsets.UTF_8);
+                    } else {
+                        if (!method.matches("GET|PUT|MKCOL|PROPFIND|DELETE")) throw new Exception("method");
+                        JSONObject r = NcClient.request(cfg, method, path, body, h.optString("ifMatch", null), h.optString("depth", null));
+                        out.put("status", r.optInt("status")).put("error", r.optString("error", "")).put("etag", r.optString("etag", ""));
+                        String b64 = r.optString("body", "");
+                        if (!b64.isEmpty()) data = Base64.decode(b64, Base64.NO_WRAP);
+                    }
+                    out.put("bodySize", data.length);
+                    if (data.length > 0) out.put("rx", keepRx(data));
+                } catch (Exception e) {
+                    try { out.put("status", 0).put("error", String.valueOf(e.getMessage())); } catch (Exception ignored) { }
+                }
+                answer(cb, out.toString());
+            }}, "nc").start();
+        }
+        /** Downloads a public Nextcloud link (a received Vault package). */
+        @JavascriptInterface public void ncPublic(final String cb, final String url, final String token) {
+            new Thread(new Runnable() { @Override public void run() {
+                byte[][] holder = new byte[1][];
+                JSONObject r = NcClient.publicGet(url, token, PICK_MAX + 64, holder);
+                try {
+                    if (holder[0] != null) r.put("bodySize", holder[0].length).put("rx", keepRx(holder[0]));
+                    else r.put("bodySize", 0);
+                } catch (Exception ignored) { }
+                answer(cb, r.toString());
+            }}, "ncpub").start();
+        }
+        // push (UnifiedPush through the ntfy app)
+        @JavascriptInterface public void pushRegister() {
+            ui.post(new Runnable() { @Override public void run() {
+                if (Build.VERSION.SDK_INT >= 33 && !has("android.permission.POST_NOTIFICATIONS")) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIFY);
+                else Push.register(MainActivity.this);
+            }});
+        }
+        @JavascriptInterface public void pushUnregister() { Push.unregister(MainActivity.this); }
+        @JavascriptInterface public String pushState() { return Push.state(MainActivity.this); }
+        @JavascriptInterface public void openNtfy() {
+            Intent i = getPackageManager().getLaunchIntentForPackage("io.heckel.ntfy");
+            try { if (i != null) startActivity(i); } catch (Exception ignored) { }
+        }
+        // offline maps (Field Kit format)
+        @JavascriptInterface public String mapList() { return maps(); }
+        @JavascriptInterface public String mapRead(String name, double off, int len) {
+            try { return Base64.encodeToString(MapFiles.read(MainActivity.this, name, (long) off, len), Base64.NO_WRAP); } catch (Exception e) { return null; }
+        }
+        @JavascriptInterface public boolean mapDelete(String id) {
+            boolean ok = true;
+            for (String f : new String[]{id + ".pmtiles", id + "-terrain.pmtiles"}) ok &= MapFiles.delete(MainActivity.this, f);
+            return ok;
+        }
+        @JavascriptInterface public String mapDownload(String job) { return MapDl.start(MainActivity.this, job).toString(); }
+        @JavascriptInterface public String mapJob() { return MapDl.state(MainActivity.this); }
+        @JavascriptInterface public void mapJobCancel() { MapDl.cancel(MainActivity.this); }
+        /** SR Field Kit does not share its map files with other apps yet (its link offers only status and storage). */
+        @JavascriptInterface public String fieldKitMaps() { return Push.installed(MainActivity.this, FIELD_KIT) ? "{\"ok\":false,\"reason\":\"fieldkit-old\"}" : "{\"ok\":false,\"reason\":\"missing\"}"; }
+        @JavascriptInterface public String takeInvite() { String s = pendingInvite; pendingInvite = null; return s == null ? "" : s; }
+        @JavascriptInterface public void exitApp() { ui.post(new Runnable() { @Override public void run() { finish(); } }); }
+    }
+
+    /** Own map files grouped into regions: <id>.pmtiles (map) and <id>-terrain.pmtiles (terrain). */
+    private String maps() {
+        try {
+            JSONArray files = new JSONArray(MapFiles.list(this));
+            Map<String, JSONObject> regions = new HashMap<String, JSONObject>();
+            android.content.SharedPreferences names = getSharedPreferences("src-mapnames", MODE_PRIVATE);
+            for (int i = 0; i < files.length(); i++) {
+                JSONObject f = files.getJSONObject(i);
+                String n = f.getString("name");
+                boolean terr = n.matches("(?i).*-terrain\\.pmtiles");
+                String id = n.replaceAll("(?i)(-terrain)?\\.pmtiles$", "");
+                JSONObject r = regions.get(id);
+                if (r == null) { r = new JSONObject().put("id", id).put("name", names.getString(id, id)).put("bytes", 0L).put("source", "own"); regions.put(id, r); }
+                r.put(terr ? "terrain" : "base", n).put("bytes", r.getLong("bytes") + f.getLong("bytes"));
+            }
+            JSONArray out = new JSONArray();
+            for (JSONObject r : regions.values()) out.put(r);
+            return out.toString();
+        } catch (Exception e) { return "[]"; }
+    }
+
+    // ---------- the page: assets, the group's server, nothing else ----------
+    private final class Client extends WebViewClient {
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+            Uri u = r.getUrl();
+            String host = u.getHost(), sc = u.getScheme();
+            if ("appassets.androidplatform.net".equals(host)) {
+                String path = u.getPath();
+                if (path == null || !path.startsWith("/www/") || path.contains("..")) return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", null, null);
+                try {
+                    InputStream is = getAssets().open(path.substring(1));
+                    String m = mime(path);
+                    WebResourceResponse resp = new WebResourceResponse(m, m.startsWith("text") || m.endsWith("javascript") ? "utf-8" : null, is);
+                    Map<String, String> h = new HashMap<String, String>();
+                    h.put("Cache-Control", "no-cache");
+                    resp.setResponseHeaders(h);
+                    return resp;
+                } catch (IOException e) {
+                    return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", null, null);
+                }
+            }
+            // only https to the group's Matrix server (the page names it with setServer before it connects)
+            if ("https".equals(sc) && host != null && !serverHost.isEmpty() && host.equals(serverHost)) return null;
+            if ("http".equals(sc) || "https".equals(sc)) return new WebResourceResponse("text/plain", "utf-8", 403, "Blocked", null, null);
+            return null;
+        }
+        /** The page never navigates away; links go to the browser. (No @Override: API 24 method, cloud build uses API 23.) */
+        public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+            Uri u = r.getUrl();
+            if ("appassets.androidplatform.net".equals(u.getHost())) return false;
+            if ("https".equals(u.getScheme())) { try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) { } }
+            return true;
+        }
+        @SuppressWarnings("deprecation")
+        @Override public boolean shouldOverrideUrlLoading(WebView v, String url) {
+            if (url.startsWith(ORIGIN)) return false;
+            if (url.startsWith("https://")) { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) { } }
+            return true;
+        }
+    }
+
+    private final class Chrome extends WebChromeClient {
+        private final boolean debug;
+        Chrome(boolean debug) { this.debug = debug; }
+        /** The Matrix library logs room and user ids: nothing goes to the phone's log in release builds. */
+        @Override public boolean onConsoleMessage(ConsoleMessage m) {
+            if (debug) android.util.Log.d("SRComms", m.message());
+            return true;
+        }
+        /** Camera for QR scanning only, from our own page, after Android asked the user. */
+        @Override public void onPermissionRequest(final PermissionRequest req) {
+            ui.post(new Runnable() { @Override public void run() {
+                boolean ours = req.getOrigin() != null && ORIGIN.startsWith(req.getOrigin().toString().replaceAll("/$", ""));
+                boolean video = false;
+                for (String res : req.getResources()) if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) video = true;
+                if (!ours || !video) { req.deny(); return; }
+                if (has(Manifest.permission.CAMERA)) { req.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE}); return; }
+                pendingCam = req; requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
+            }});
+        }
+        @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
+            if (!ORIGIN.startsWith(origin.replaceAll("/$", ""))) { cb.invoke(origin, false, false); return; }
+            if (hasLocation()) { cb.invoke(origin, true, false); return; }
+            geoOrigin = origin; geoCallback = cb;
+            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION);
+        }
+    }
+
+    static String safeName(String n) {
+        n = n == null ? "" : n.replaceAll("[\\\\/:*?\"<>|\\x00-\\x1f]+", "_").trim();
+        if (n.isEmpty() || n.startsWith(".")) n = "datei" + n;
+        return n.length() > 120 ? n.substring(n.length() - 120) : n;
+    }
+
+    static String mime(String p) {
+        p = p.toLowerCase();
+        if (p.endsWith(".html")) return "text/html";
+        if (p.endsWith(".js") || p.endsWith(".mjs")) return "application/javascript";
+        if (p.endsWith(".css")) return "text/css";
+        if (p.endsWith(".json")) return "application/json";
+        if (p.endsWith(".svg")) return "image/svg+xml";
+        if (p.endsWith(".png")) return "image/png";
+        if (p.endsWith(".jpg") || p.endsWith(".jpeg")) return "image/jpeg";
+        if (p.endsWith(".woff2")) return "font/woff2";
+        if (p.endsWith(".wasm")) return "application/wasm";
+        if (p.endsWith(".txt") || p.endsWith(".md")) return "text/plain";
+        if (p.endsWith(".pdf")) return "application/pdf";
+        if (p.endsWith(".gpx")) return "application/gpx+xml";
+        if (p.endsWith(".xlsx")) return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        if (p.endsWith(".zip")) return "application/zip";
+        return "application/octet-stream";
+    }
+}
