@@ -58,3 +58,7 @@ Everything of format 1, plus:
   filled in by `normalize` when missing, so no migration step is needed and 0.1.x data opens unchanged. The Excel
   sheets got the `PF_` prefix (shared contract v1); 0.1.x files (no prefix) are still read. The Nextcloud storage
   setting and password are not in db.json (Android SharedPreferences, password encrypted with the Keystore).
+
+## App 0.5.0
+
+No format change (still 2). Plan › *Change start date* only rewrites `plans[].start` of the current block (with a new `at`, so sync and Excel merge pick it up). Sets are keyed by plan, week and session, so they keep belonging to the same sessions.

@@ -213,6 +213,22 @@ async function run(theme) {
   const rx = await p.evaluate(() => { const d = PF.xls.parse(new Uint8Array(PF.xls.build())); const e = PF.normalize(PF.emptyDb()); PF.xls.merge(e, d); return JSON.stringify(e.settings.remind); });
   ok(rx === '{"n":4,"start":"07:00","end":"21:00"}', 'reminder settings travel in PF_Settings ' + rx);
   await shot('18-reminders');
+  // ---------- 0.5.0 (remark #5): change the start date of the current block ----------
+  await go('#plan');
+  const b4 = await p.evaluate(() => { const pl = PF.plan.current(); return { id: pl.id, block: pl.block, start: pl.start, sets: PF.db.sets.filter(s => s.plan === pl.id).length, base: JSON.stringify(pl.base) }; });
+  await click('[data-editstart]'); ok(await p.$('#esDate') !== null, 'Plan › Change start date opens a date picker');
+  await click('[data-es="0"]'); ok(await p.$('#esDate') === null && await p.evaluate(() => PF.plan.current().start) === b4.start, 'Cancel changes nothing');
+  await click('[data-editstart]');
+  const nd = await p.evaluate(s => PF.iso(PF.addDays(PF.parseD(s), 14)), b4.start);
+  await p.fill('#esDate', nd); await shot('19-editstart'); await click('[data-es="1"]');
+  const af = await p.evaluate(() => { const pl = PF.plan.current(); return { id: pl.id, block: pl.block, start: pl.start, n: PF.db.plans.length, sets: PF.db.sets.filter(s => s.plan === pl.id).length, base: JSON.stringify(pl.base), wk: PF.plan.weekNo(pl), eyebrow: document.querySelector('.eyebrow').innerText }; });
+  ok(af.start === nd && af.id === b4.id && af.block === b4.block && af.n === 1, 'start date moved, same plan and block number (no new block)');
+  ok(af.sets === b4.sets && af.base === b4.base, 'logged sets and starting levels kept');
+  ok(af.wk < 1, 'block moved into the future: not started yet');
+  const xs = await p.evaluate(() => { const d = PF.xls.parse(new Uint8Array(PF.xls.build())); const e = PF.normalize(PF.emptyDb()); PF.xls.merge(e, d); return e.plans[0] && e.plans[0].start; });
+  ok(xs === nd, 'new start date travels in the Excel file');
+  await click('[data-editstart]'); await p.fill('#esDate', b4.start); await click('[data-es="1"]');
+  ok(await p.evaluate(s => PF.plan.current().start === s && PF.plan.weekNo(PF.plan.current()) === 1, b4.start), 'moved back: week 1 again');
   // persistence: reload keeps data
   await p.reload(); await p.waitForTimeout(300);
   ok(await p.evaluate(() => PF.db.sets.length >= 1 && PF.db.plans.length === 1 && PF.db.activities.length === 1), 'data survives reload');

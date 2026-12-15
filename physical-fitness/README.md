@@ -1,4 +1,4 @@
-# Stoic Ranger - Physical Fitness (Android) 0.4.0
+# Stoic Ranger - Physical Fitness (Android) 0.5.0
 
 Shown as **SR_Physical Fitness** under the launcher icon (Stoic Ranger emblem on steel blue #3E5765). Package id
 `at.stoicranger.fitness`, signed with the same key as the other Stoic Ranger apps. Works offline; all data stays on the
@@ -6,6 +6,13 @@ phone unless you switch on the optional Nextcloud sync (the only use of the inte
 
 Functional fitness on a time budget: whole body, stronger, more flexible, healthy.
 
+- **0.5.0** (versionCode 6, 2026-12-15):
+  - **Change start date** (remark #5): on the **Plan** tab, next to the dates at the top, *Change start date* opens a
+    date picker. The current block keeps its number, its starting levels from the assessment and its settings; only
+    the dates of the 12 weeks move. Logged sets stay with their week and session. Before 0.5.0 the date could only be
+    picked when a plan was created (*New plan* made it the next block). The change syncs like any other edit
+    (`start` in `PF_Plans`).
+  - Data format stays 2 (nothing converted).
 - **0.4.0** (versionCode 5, 2026-11-17):
   - **Drinking reminders** (Settings › Drinking reminders, remark #4): typical start and end of the day and the
     number of reminders per day (0 = off). They are spread evenly over the day, none right at the start, the last at
@@ -62,7 +69,7 @@ Functional fitness on a time budget: whole body, stronger, more flexible, health
   Saving changes while a plan runs asks: *current plan from this week on* or *only new plans*. Light / dark / like the phone.
 - **Assessment training** instead of beginner/intermediate/advanced: 7 strength tests (swing, goblet squat, press,
   pull-ups, push-ups, sit-ups, dead hang) and 4 mobility checks set the starting level of every movement.
-- **12-week plan**: pick the start date (default Monday next week). Phases Foundation (1–4), Build (5–8),
+- **12-week plan**: pick the start date (default Monday next week; later: Plan › *Change start date*). Phases Foundation (1–4), Build (5–8),
   Strength (9–11), Test (12); weeks 4 and 8 lighter. Sessions A / B / C fill movement slots (hinge, squat, push,
   pull, single leg, core, rotation, carry, power, grip, neck, feet, shoulder health) with exercises your equipment
   allows, as many as fit the minutes (warm-up and cool-down included). *Swap* changes an exercise from that week on.
@@ -94,7 +101,7 @@ phone is deleted unless it was deleted in an app (PF_Deleted / _Deleted). A copy
 
 ## Install the test build
 
-1. Copy `sr-physical-fitness-0.4.0-debug.apk` to the phone and open it in the Files app; allow installs from that app.
+1. Copy `sr-physical-fitness-0.5.0-debug.apk` to the phone and open it in the Files app; allow installs from that app.
 2. Play Protect may warn about an unknown app: *Install anyway* (debug build, Stoic Ranger test key).
 3. Open **SR_Physical Fitness**: Settings → Assessment → Create plan. Drinks and weight are on the Dashboard; start weight and goals under Settings › User profile.
 
