@@ -182,7 +182,7 @@
     const keys = P.sessionKeys(pl, w); const c = P.cfgAt(pl, w);
     const wkCls = x => { const ks = P.sessionKeys(pl, x); const d = ks.filter((k, i) => P.status(pl, x, i).done).length; return [d === ks.length ? 'done' : d ? 'part' : '', x === P.weekNo(pl) ? 'cur' : '', x === w ? 'sel' : ''].join(' '); };
     const hist = pl.cfgHist.length > 1 ? `<div class="small muted">Settings changed from week ${pl.cfgHist.slice(1).map(h => h.from).join(', ')} on.</div>` : '';
-    return `<div class="stack"><div class="eyebrow">${fmtD(pl.start)} – ${fmtDY(P.planEnd(pl))}</div><h1>12-week block ${pl.block}</h1>
+    return `<div class="stack"><div class="row wrap"><div class="eyebrow">${fmtD(pl.start)} – ${fmtDY(P.planEnd(pl))}</div><button type="button" class="btn xs" data-editstart="1">Change start date</button></div><h1>12-week block ${pl.block}</h1>
         <div class="small muted">${c.sessions} × ${c.minutes} min · ${c.days.join(', ')}</div><div class="small muted">Targets: ${esc(P.targetText(c.skip))} · <a href="#setup">change</a></div>${hist}</div>
       <div class="card stack"><div class="weeks" role="group" aria-label="Weeks">${Array.from({ length: 12 }, (_, i) => `<button type="button" data-pw="${i + 1}" class="${wkCls(i + 1)}" aria-label="Week ${i + 1}">${i + 1}</button>`).join('')}</div>
         <div class="phases">${P.PHASES.map(p => `<span>${p.n}</span>`).join('')}</div></div>
@@ -197,6 +197,25 @@
       'Strength: heavy, 5 reps, longer rests.', 'Test week: fewer sets and max-rep tests. Then the next block is proposed from your results.'][P.phaseOf(w)];
   }
   PF.on.pw = v => { PF.ui.planW = +v; PF.rerender(); };
+  /* 0.5.0 (remark #5): move the start date of the current block. Same block, same starting levels; logged sets are
+     kept by week and session, so they move with their sessions. Only the plan's start changes (synced like any edit). */
+  PF.on.editstart = () => {
+    if (!guard()) return; const pl = P.current(); if (!pl) return;
+    const n = PF.db.sets.filter(s => s.plan === pl.id).length;
+    PF.sheet(`<div class="mhead"><h3>Change start date</h3></div>
+      <div class="field"><label for="esDate">Block ${pl.block} starts on</label><input class="inp" type="date" id="esDate" value="${esc(pl.start)}"></div>
+      <div class="small muted">Same block and the same starting levels; only the dates of the 12 weeks move.${n ? ` Your ${n} logged set${n === 1 ? '' : 's'} stay with their week and session.` : ''}</div>
+      <div class="row"><button type="button" class="btn primary" data-es="1">Save</button><button type="button" class="btn" data-es="0">Cancel</button></div>`,
+      (e, close) => {
+        const b = e.target.closest('[data-es]'); if (!b) return;
+        if (b.dataset.es !== '1') return close();
+        const v = (document.getElementById('esDate') || {}).value || '';
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return PF.toast('Pick a date.', true);
+        close(); if (v === pl.start) return;
+        PF.put('plans', Object.assign(pl, { start: v })); PF.ui.planW = null;
+        PF.toast('Start date changed to ' + fmtDY(parseD(v))); PF.rerender();
+      });
+  };
 
   /* =====================================================================================================
      SESSION (logging)
