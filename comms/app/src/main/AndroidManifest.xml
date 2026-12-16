@@ -5,8 +5,9 @@
      Notifications: "Neue Nachricht" without content, woken by the ntfy app (UnifiedPush), no Google services.
      allowBackup="false": keys, tokens and chats never go into a phone or cloud backup.
      No enableOnBackInvokedCallback attribute (Stoic Ranger standard: the Back button goes through onBackPressed).
-     The Stoic Ranger signature permission is declared in every Stoic Ranger app (same signing key); SR_Comms uses it
-     to take over SR Field Kit's Nextcloud login, only when the user taps that button. -->
+     SR_Comms only USES the Stoic Ranger signature permission (declared by SR Field Kit). Since 0.2.0 it does not declare
+     it itself: a declaration clashes with a Field Kit signed by another key and Android then refuses the install
+     ("App not installed"). Granted only if Field Kit is installed first and signed with the same key. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
@@ -18,8 +19,6 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
-    <permission android:name="at.stoicranger.permission.LINK" android:protectionLevel="signature"
-        android:label="Link Stoic Ranger apps" />
     <uses-permission android:name="at.stoicranger.permission.LINK" />
 
     <!-- Android 11+: see the push distributor (ntfy), SR Field Kit and map apps for "In Karten-App" -->

@@ -1,6 +1,6 @@
 # SR_Comms – Anleitung für den Admin
 
-**Version 0.1.0 · Stand 15.12.2026** · gilt für App 0.1.0 und das Server-Paket 0.1.0
+**Version 0.2.0 · Stand 16.12.2026** · gilt für App 0.2.0 und das Server-Paket 0.1.0 (für 0.2.0 unverändert)
 Diese Anleitung wird mit jeder Änderung an App oder Server mit aktualisiert (siehe Änderungen am Ende).
 
 SR_Comms ist ein verschlüsselter Messenger für eine geschlossene Gruppe (bis 100 Personen). Der Server läuft
@@ -61,10 +61,18 @@ Belegter Port? Dann z. B. `MX_PORT=9543 NTFY_PORT=9544 ./setup.sh`.
 ## 3. Deine App einrichten
 
 1. APK auf dein Handy (siehe Release-Ordner) und installieren. Prüfsumme siehe README.
+   Jede APK ist mit dem gemeinsamen Stoic-Ranger-Schlüssel signiert (wie Field Kit), damit Updates drüber installieren.
+   War vorher eine anders signierte Test-Version drauf: diese erst deinstallieren, dann neu anmelden (dein Konto auf
+   dem Server bleibt).
 2. SR_Comms öffnen › **Anmelden** › Server-Adresse, Admin-Name, Passwort.
 3. Einmalig wird dein Schlüssel eingerichtet. In der Liste steht „Verbunden · geschlossener Server".
 4. Push: **ntfy** installieren (F-Droid oder Play Store), in ntfy unter *Einstellungen* den Standard-Server auf die
    Push-Adresse (`…:9444`) setzen. Dann in SR_Comms › Einstellungen › *Push über ntfy* antippen.
+
+5. Vault (Dateien über Nextcloud): SR_Comms › Einstellungen › *Nextcloud*. **Von SR Field Kit übernehmen** klappt nur,
+   wenn Field Kit vor SR_Comms installiert wurde und mit demselben Stoic-Ranger-Schlüssel signiert ist. Sonst sagt die
+   App genau, warum nicht, und du trägst Adresse, Benutzer und ein eigenes **Nextcloud-App-Passwort** von Hand ein
+   (Nextcloud › Einstellungen › Sicherheit › Neues App-Passwort; nie das Hauptpasswort).
 
 ## 4. Neue Person aufnehmen
 
@@ -124,3 +132,4 @@ iPhone und Laptop (später). Siehe Backlog `REMARKS.md`.
 | Version | Datum | Änderung |
 |---|---|---|
 | 0.1.0 | 15.12.2026 | Erste Fassung zu App und Server 0.1.0 |
+| 0.2.0 | 16.12.2026 | App 0.2.0: Signatur mit Stoic-Ranger-Schlüssel, Hinweis zu Test-Versionen (Abschnitt 3), Vault einrichten (Abschnitt 3, Punkt 5) mit klaren Meldungen, Logo olivgrün; Server unverändert |

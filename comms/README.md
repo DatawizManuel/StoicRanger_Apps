@@ -1,4 +1,4 @@
-# SR_Comms (Android) — 0.1.0
+# SR_Comms (Android) — 0.2.0
 
 "StoicRanger_Comms", launcher name **SR_Comms**, package `at.stoicranger.comms`. Secure messenger for a closed
 Stoic Ranger group (up to 100 people), like Signal or Threema, but on the group's own server: a Matrix homeserver
@@ -11,6 +11,7 @@ Guides (kept current and versioned with every change, Manuel 2026-12-15):
 
 ## Versions
 
+- **0.2.0** (versionCode 2, 2026-12-16): installs next to any SR Field Kit (SR_Comms no longer declares the LINK permission, only uses it); every APK signed with the shared Stoic Ranger key; clear reasons when "Von SR Field Kit übernehmen" is refused (REMARKS #23–#24); olive green logo background #4B5320 (#25); fix: a verification request right after a new member's first sync was lost, finished requests could pop up again after a restart.
 - **0.1.0** (versionCode 1, 2026-12-15): first version, everything decided in REMARKS #1–#22.
   - Closed server package for the Pi (`server/`): Synapse 1.167.0 + Postgres 16 + ntfy 2.14.0 in Docker, listening on
     127.0.0.1 only, offered to the tailnet with `tailscale serve` (HTTPS, *.ts.net certificate) on 9443 / 9444

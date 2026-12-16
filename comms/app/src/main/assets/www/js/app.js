@@ -1,11 +1,11 @@
-/* SR_Comms 0.1.0 — secure group messenger for a closed Stoic Ranger group.
+/* SR_Comms 0.2.0 — secure group messenger for a closed Stoic Ranger group.
    Matrix (matrix-js-sdk + Rust crypto, always end-to-end encrypted) against the group's own Synapse on the Pi,
    reached through Tailscale. Trust levels: green = verified in person by QR, orange = verified in a live call by
    comparing 7 symbols, grey = not verified (gets no keys). Everything the page keeps is in memory or in the encrypted
    crypto store (IndexedDB, key from the Android Keystore); small state goes through N.stateGet/N.stateSet. */
 import { sdk, cryptoApi, jsQR, qrcode } from '../lib/mx.js';
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 const T = sdk.EventType || {};
 const NS = 'at.stoicranger.comms';
 const EV_GREEN_ONLY = NS + '.green_only';          // room state {enabled: bool}
@@ -102,6 +102,8 @@ function confirmSheet(title, text, okLabel, danger) {
 
 /* ---------------------------------------------------------------- Matrix client */
 let client = null, session = S.get('session', null), syncState = 'STOPPED', isAdmin = false, syncedAt = 0;
+const seenTx = new Set(S.get('seenTx', []));
+function rememberTx(id) { seenTx.add(id); S.set('seenTx', [...seenTx].slice(-300)); }
 const verifs = new Map();   // requests in progress, by other user id
 
 async function startClient(pw) {
@@ -307,11 +309,20 @@ function render() {
 }
 const SCREENS = {}, MOUNT = {};
 
+/* Field Kit link: what each refusal really means (0.2.0) */
+const FK_REASONS = {
+  missing: 'SR Field Kit ist auf diesem Handy nicht installiert. Bitte unten von Hand eintragen.',
+  nolink: 'Keine Verknüpfung mit SR Field Kit: Field Kit ist mit einem anderen Schlüssel signiert oder wurde nach SR_Comms installiert. Bitte unten von Hand eintragen (Nextcloud-App-Passwort).',
+  fkold: 'Dieses SR Field Kit ist zu alt für die Verknüpfung (ab 0.8.0). Bitte unten von Hand eintragen.',
+  nonc: 'In SR Field Kit ist keine Nextcloud eingerichtet. Bitte unten von Hand eintragen.',
+  fkerror: 'SR Field Kit hat die Anfrage nicht beantwortet. Bitte unten von Hand eintragen.',
+};
+
 /* ---------------- setup: server, invite code or login */
 let setupMode = 'invite', pendingInvite = null;
 SCREENS.setup = () => `<div class="screen"><div class="scroll"><div class="pad stack" style="max-width:520px;margin:0 auto">
   <div style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:24px 0 8px">
-    <img src="img/emblem.svg" alt="" style="width:120px;height:120px;border-radius:60px;background:#0B0B0B">
+    <img src="img/emblem.svg" alt="" style="width:120px;height:120px;border-radius:60px;background:#4B5320">
     <div style="font-family:Cinzel,serif;font-weight:700;font-size:26px;letter-spacing:1px">SR_Comms</div>
     <div class="note" style="text-align:center">Verschlüsselte Nachrichten für die Gruppe. Läuft nur über deinen Server und Tailscale.</div>
   </div>
@@ -521,8 +532,14 @@ async function waitJoin(room, userId, ms) {
 }
 function onVerificationRequest(req) {
   if (req.isSelfVerification || req.initiatedByMe) return;   // our own requests are tracked where they were made
-  // at start the first sync replays old requests from the chat history: only take requests that arrive live
-  if (!syncedAt || Date.now() - syncedAt < 5000 || req.phase !== cryptoApi.VerificationPhase.Requested) return;
+  // The first sync (and every restart) replays requests from the chat history, even finished ones, as "requested".
+  // So: each request is taken only once (its transaction id is remembered), and in the first 5 s after the sync a
+  // request is looked at again after the 5 s instead of being dropped (0.2.0: a live request right after a new
+  // member's first sync was lost).
+  if (req.phase !== cryptoApi.VerificationPhase.Requested) return;
+  const wait = !syncedAt ? 5000 : 5000 - (Date.now() - syncedAt);
+  if (wait > 0) { setTimeout(() => onVerificationRequest(req), wait); return; }
+  if (req.transactionId) { if (seenTx.has(req.transactionId)) return; rememberTx(req.transactionId); }
   const from = req.otherUserId;
   const v = verifs.get(from); if (v && (v.req === req || (v.req.transactionId && v.req.transactionId === req.transactionId))) return;
   trackVerification(req, null);
@@ -1065,7 +1082,7 @@ function ncSheet() {
     <div class="err" id="nErr"></div>
     <div class="btns"><button class="btn line" data-a="x">Abbrechen</button><button class="btn" data-a="ok">Speichern</button></div>`, (el, close) => {
     el.querySelector('[data-a=x]').onclick = close;
-    el.querySelector('[data-a=fk]').onclick = () => { const r = N.ncFromFieldKit(); if (r.ok) { toast('Von Field Kit übernommen.'); close(); render(); } else el.querySelector('#nErr').textContent = r.reason === 'missing' ? 'SR Field Kit ist nicht installiert oder nicht verknüpft.' : 'Nicht möglich: ' + (r.reason || ''); };
+    el.querySelector('[data-a=fk]').onclick = () => { const r = N.ncFromFieldKit(); if (r.ok) { toast('Von Field Kit übernommen.'); close(); render(); } else el.querySelector('#nErr').textContent = FK_REASONS[r.reason] || ('Nicht möglich (' + (r.reason || 'unbekannt') + '). Bitte unten von Hand eintragen.'); };
     el.querySelector('[data-a=ok]').onclick = () => {
       const url = el.querySelector('#nUrl').value.trim().replace(/\/+$/, ''), user = el.querySelector('#nUser').value.trim(), pw = el.querySelector('#nPw').value, folder = el.querySelector('#nFolder').value.trim() || '/Stoic Ranger/vault/';
       if (!/^https:\/\//.test(url)) { el.querySelector('#nErr').textContent = 'Die Adresse muss mit https:// beginnen.'; return; }

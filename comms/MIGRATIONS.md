@@ -15,6 +15,9 @@ Standing rule: data is never lost. Migrations only add or convert, after a backu
 Chat history is not stored on the phone: it is fetched from the Pi at start and decrypted with the stored keys.
 Log out deletes the session, the trust levels and the crypto store. Nothing goes into Android backups.
 
+0.2.0: new key `seenTx` in `src-state` (ids of verification requests already shown, last 300). Nothing converted.
+An update from 0.1.0 signed with the Stoic Ranger key installs over it; a differently signed test build must be uninstalled first (log in again, the account stays on the server).
+
 Future versions: new keys only; `prefs` gains new fields with defaults (`Object.assign(defaults, saved)`).
 
 ## On the Pi (server 0.1.0)

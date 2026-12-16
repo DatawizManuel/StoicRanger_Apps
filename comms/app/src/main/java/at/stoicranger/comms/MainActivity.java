@@ -69,6 +69,7 @@ import java.util.Map;
 public class MainActivity extends Activity {
     static final String ORIGIN = "https://appassets.androidplatform.net";
     static final String FIELD_KIT = "at.stoicranger.fieldkit";
+    static final String LINK = "at.stoicranger.permission.LINK";
     static final String FIELD_KIT_LINK = "content://at.stoicranger.fieldkit.link";
     private static final int REQ_CAMERA = 21, REQ_LOCATION = 22, REQ_NOTIFY = 23, REQ_PICK = 31, REQ_SAVE = 32, REQ_UNLOCK = 41;
     private static final long LOCK_AFTER_MS = 30000, CLIP_CLEAR_MS = 60000;
@@ -426,19 +427,23 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean ncSet(String cfg, String password) {
             try { return Store.ncSet(MainActivity.this, new JSONObject(cfg), password); } catch (Exception e) { return false; }
         }
-        /** Takes over SR Field Kit's Nextcloud login (same signing key only: signature permission LINK). */
+        /** Takes over SR Field Kit's Nextcloud login (same signing key only: signature permission LINK, declared by Field Kit). */
         @JavascriptInterface public String ncFromFieldKit() {
+            if (!Push.installed(MainActivity.this, FIELD_KIT)) return "{\"ok\":false,\"reason\":\"missing\"}";
+            if (checkSelfPermission(LINK) != PackageManager.PERMISSION_GRANTED) return "{\"ok\":false,\"reason\":\"nolink\"}";
             try {
-                if (!Push.installed(MainActivity.this, FIELD_KIT)) return "{\"ok\":false,\"reason\":\"missing\"}";
                 Bundle b = getContentResolver().call(Uri.parse(FIELD_KIT_LINK), "storage", null, null);
                 JSONObject fk = new JSONObject(b == null ? "{}" : b.getString("json", "{}"));
-                if (!fk.optString("url").startsWith("https://") || fk.optString("password").isEmpty()) return "{\"ok\":false,\"reason\":\"Field Kit hat keine Nextcloud eingerichtet\"}";
+                if (fk.has("error")) return "{\"ok\":false,\"reason\":\"fkerror\"}";
+                if (!fk.optString("url").startsWith("https://") || fk.optString("password").isEmpty()) return "{\"ok\":false,\"reason\":\"nonc\"}";
                 JSONObject cfg = new JSONObject().put("url", fk.optString("url")).put("user", fk.optString("user")).put("folder", Store.folder(fk.optString("folder", "/Stoic Ranger/")) + "vault/");
                 Store.ncSet(MainActivity.this, cfg, fk.optString("password"));
                 return "{\"ok\":true}";
             } catch (SecurityException e) {
-                return "{\"ok\":false,\"reason\":\"Field Kit ist mit einem anderen Schlüssel signiert\"}";
-            } catch (Exception e) { return "{\"ok\":false,\"reason\":\"missing\"}"; }
+                return "{\"ok\":false,\"reason\":\"nolink\"}";
+            } catch (IllegalArgumentException e) {
+                return "{\"ok\":false,\"reason\":\"fkold\"}";
+            } catch (Exception e) { return "{\"ok\":false,\"reason\":\"fkerror\"}"; }
         }
         /** WebDAV / OCS request: → SRCallback(cb, {status, bodySize, rx, error}); body bytes from blobStart/blobAppend. */
         @JavascriptInterface public void ncRequest(final String cb, final String method, final String path, final int hasBody, final String headers) {
