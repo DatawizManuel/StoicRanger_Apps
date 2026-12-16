@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- SR_Comms colours (same as assets/www/css/app.css): near-black, ivory, bronze accent. Always dark. -->
+    <color name="black">#111111</color>
+    <color name="bronze">#C2A06A</color>
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/black</item>
+        <item name="android:statusBarColor">@color/black</item>
+        <item name="android:navigationBarColor">@color/black</item>
+        <item name="android:colorAccent">@color/bronze</item>
+        <item name="android:colorPrimary">@color/black</item>
+    </style>
+</resources>

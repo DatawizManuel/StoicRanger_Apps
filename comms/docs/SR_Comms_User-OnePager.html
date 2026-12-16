@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>SR_Comms – Kurzanleitung</title>
+<!-- Source of SR_Comms_User-OnePager.pdf (tools/make-docs.mjs). Version and changes: see footer. Update with every app change. -->
+<style>
+@font-face { font-family: Cinzel; src: url(../app/src/main/assets/www/css/fonts/cinzel-latin-700-normal.woff2); font-weight: 700; }
+@font-face { font-family: Barlow; src: url(../app/src/main/assets/www/css/fonts/barlow-semi-condensed-400.woff2); font-weight: 400; }
+@font-face { font-family: Barlow; src: url(../app/src/main/assets/www/css/fonts/barlow-semi-condensed-600.woff2); font-weight: 600; }
+@font-face { font-family: BarlowC; src: url(../app/src/main/assets/www/css/fonts/barlow-condensed-latin-600-normal.woff2); font-weight: 600; }
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Barlow, sans-serif; font-size: 10.6pt; line-height: 1.32; color: #111; background: #F4F3EE; }
+.page { width: 210mm; height: 297mm; padding: 11mm 13mm 9mm; display: flex; flex-direction: column; gap: 3.2mm; overflow: hidden; }
+header { display: flex; align-items: center; gap: 5mm; background: #111; color: #F4F3EE; margin: -11mm -13mm 0; padding: 6mm 13mm; }
+header img { width: 19mm; height: 19mm; }
+h1 { font-family: Cinzel, serif; font-size: 22pt; margin: 0; letter-spacing: .5pt; }
+header p { margin: 1mm 0 0; color: #C2A06A; font-family: BarlowC, sans-serif; text-transform: uppercase; letter-spacing: 1pt; font-size: 9.5pt; }
+h2 { font-family: BarlowC, sans-serif; text-transform: uppercase; letter-spacing: 1pt; font-size: 10.5pt; color: #8A6A35; margin: 0 0 1mm; }
+.step { display: grid; grid-template-columns: 8mm 1fr; gap: 2mm; }
+.n { width: 7mm; height: 7mm; border-radius: 50%; background: #111; color: #F4F3EE; display: grid; place-items: center; font-weight: 600; font-size: 10pt; }
+.step p, li { margin: 0 0 .8mm; }
+ul { margin: 0; padding-left: 4.5mm; }
+b { font-weight: 600; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+.levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; }
+.lv { border-radius: 2.5mm; padding: 2.5mm 3mm; border: .5mm solid; background: #fff; }
+.lv b { display: block; font-family: BarlowC, sans-serif; text-transform: uppercase; letter-spacing: .8pt; }
+.g { border-color: #5E8C4A; } .g b { color: #3F6B2E; } .o { border-color: #D08A2E; } .o b { color: #A8661A; } .x { border-color: #9A978F; } .x b { color: #6E6B64; }
+.shots { display: flex; gap: 4mm; justify-content: center; margin-top: 1mm; }
+.shots figure { margin: 0; text-align: center; font-size: 8.5pt; color: #555; }
+.shots img { width: 42mm; border-radius: 2.5mm; border: .4mm solid #111; display: block; margin-bottom: 1mm; }
+.box { background: #fff; border-left: 1.2mm solid #C2A06A; padding: 2.5mm 3.5mm; border-radius: 1.5mm; }
+code { font-family: monospace; font-size: 9.5pt; background: #E9E6DC; padding: 0 1mm; border-radius: .8mm; }
+footer { margin-top: auto; font-size: 8pt; color: #666; display: flex; justify-content: space-between; border-top: .3mm solid #bbb; padding-top: 1.5mm; }
+</style></head>
+<body><div class="page">
+<header><img src="../store/emblem-adaptive-foreground.svg" alt=""><div><h1>SR_Comms</h1><p>Kurzanleitung für Mitglieder · verschlüsselt · nur für unsere Gruppe</p></div></header>
+
+<div class="cols">
+<div>
+<h2>Einrichten (einmal, ca. 10 Minuten)</h2>
+<div class="step"><div class="n">1</div><div><p><b>Tailscale</b> installieren (Play Store), mit eigenem Konto anmelden und die <b>Einladung vom Admin annehmen</b>. Tailscale muss an sein, wenn du SR_Comms benutzt.</p></div></div>
+<div class="step"><div class="n">2</div><div><p><b>SR_Comms-App</b> (APK vom Admin) installieren. Android fragt einmal, ob Installationen aus dieser Quelle erlaubt sind: zulassen.</p></div></div>
+<div class="step"><div class="n">3</div><div><p><b>Einladungslink</b> antippen oder den Einladungs-QR mit der Kamera scannen: SR_Comms öffnet sich mit Server und Code. Benutzername, Anzeigename und ein Passwort (mind. 12 Zeichen) wählen › <b>Konto anlegen</b>.</p></div></div>
+<div class="step"><div class="n">4</div><div><p><b>Push:</b> App <b>ntfy</b> installieren, dort in den Einstellungen den Server vom Admin eintragen (endet auf <code>:9444</code>). In SR_Comms › Einstellungen › <b>Push über ntfy</b> antippen. Die Benachrichtigung zeigt nur „Neue Nachricht“.</p></div></div>
+<div class="step"><div class="n">5</div><div><p><b>Bestätigen lassen</b> (siehe rechts). Vorher bist du <b>Grau</b> und siehst noch nichts.</p></div></div>
+</div>
+<div>
+<h2>Bestätigen: wer ist wer?</h2>
+<div class="step"><div class="n">QR</div><div><p><b>Persönlich, unter 4 Augen</b> (der Normalfall): A tippt <b>Person hinzufügen › Code scannen</b>, B zeigt <b>Meinen Code</b>. B nimmt die Chat-Einladung an und wählt <b>„Persönlich per QR“</b>. A tippt <b>„Code am anderen Handy scannen“</b>, B bestätigt mit <b>„Ja“</b>. Ergebnis: <b>Grün</b>.</p></div></div>
+<div class="step"><div class="n">☎</div><div><p><b>Vorläufig per Anruf:</b> über Signal, Threema oder Telefon anrufen, die Stimme erkennen. „Per Anruf mit Symbolen“ wählen, die <b>7 Symbole</b> vorlesen. Nur wenn alle gleich sind: „Stimmt“. Ergebnis: <b>Orange</b>, später persönlich auf Grün.</p></div></div>
+<div class="shots">
+<figure><img src="img/03-request.png" alt=""><figcaption>Anfrage annehmen</figcaption></figure>
+<figure><img src="img/05-symbols.png" alt=""><figcaption>7 Symbole vergleichen</figcaption></figure>
+</div>
+</div>
+</div>
+
+<div>
+<h2>Was die Farben bedeuten</h2>
+<div class="levels">
+<div class="lv g"><b>Grün · persönlich</b>Volle Rechte: alle Chats und Gruppen, auch „Nur Grün“, Vault-Pakete (große Dateien), Standort.</div>
+<div class="lv o"><b>Orange · per Anruf</b>Darf schreiben und lesen, aber nicht in Gruppen „Nur Grün“, keine Vault-Pakete, keinen Standort.</div>
+<div class="lv x"><b>Grau · offen</b>Nicht bestätigt: bekommt keine Schlüssel, kann nichts lesen, Senden ist gesperrt.</div>
+</div>
+</div>
+
+<div class="cols">
+<div>
+<h2>Im Alltag</h2>
+<ul>
+<li><b>Sichtbar</b> (Knopf links neben dem Textfeld): pro Nachricht <i>immer</i>, 1 Std, 1 Tag oder 1 Woche. Danach verschwindet sie bei allen.</li>
+<li><b>Büroklammer:</b> Foto/Datei bis 20 MB, Vault-Paket bis 100 MB, Standort einmal oder live (15 Min, 1 Std, 8 Std).</li>
+<li><b>Position kopieren</b> bei einem Standort: für jede Karten-App. Die Zwischenablage wird nach 60 s gelöscht.</li>
+<li><b>Schild</b> oben rechts: Vertrauen prüfen, neu bestätigen, von Hand auf Grau zurückstufen.</li>
+</ul>
+</div>
+<div>
+<h2>Sicherheit – bitte beachten</h2>
+<div class="box"><ul>
+<li>Symbole stimmen nicht? <b>„Stimmt nicht“</b> tippen und nicht weiterschreiben, dem Admin melden.</li>
+<li>App-Sperre (Fingerabdruck/PIN) eingeschaltet lassen, keine Screenshots möglich.</li>
+<li>Es gibt keine Sicherung der Schlüssel: <b>Handy weg = alte Nachrichten weg.</b> Sofort dem Admin melden.</li>
+<li>Einladungscodes und APK nur vom Admin, nie weiterleiten.</li>
+</ul></div>
+</div>
+</div>
+
+<footer><span>SR_Comms · Kurzanleitung für Mitglieder · Version 0.2.0 · Stand 16.12.2026</span><span>Fragen: an den Admin der Gruppe</span></footer>
+</div></body></html>
