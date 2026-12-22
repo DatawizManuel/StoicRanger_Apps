@@ -1,4 +1,4 @@
-/* SR Field Kit 0.8.0 — Vault: encrypted files on the user's own Nextcloud, and "Send encrypted" (a separate encrypted
+/* SR Field Kit 0.9.0 — Vault: encrypted files on the user's own Nextcloud, and "Send encrypted" (a separate encrypted
    copy, a Nextcloud public link that expires, and a password the user sends another way).
    All encryption happens here in the page with WebCrypto: AES-256-GCM, keys from passwords with PBKDF2-SHA256
    (600,000 rounds). The phone side (Vault.java) only moves bytes; Nextcloud only ever stores scrambled data.
@@ -12,7 +12,15 @@
      <id>.bin    "SRV1" + iv + AES-GCM(vault key, file bytes); id is random, so names and types stay hidden
      shared/<sid>.bin  "SRS1" + iter(u32) + salt + iv + AES-GCM(key from the share password, u32 len + JSON {name,type,size} + bytes)
    Decrypt page (stoic-ranger.com/vault/): link = <page>#<nextcloud host>/<share token>. The part after # never
-   reaches any server. No lambdas in Java; this file is plain JS. */
+   reaches any server. No lambdas in Java; this file is plain JS.
+   0.9.0 safeguards (remarks #27, #28):
+     #27 After 3 wrong vault passwords in a row only the recovery key opens the vault (then a new password). Counted on
+         the phone (native prefs "fk-vault-guard", survive a wipe) and as keys.json "fails" (so every phone sees it);
+         reset by a correct password or a new password. Fingerprint unlock is not affected.
+     #28 Emergency wipe (opt-in under ⚙): "00" + the correct password does not open the vault. This phone forgets it
+         (fingerprint key, vault settings, temp copies, Nextcloud app password) and keys.json loses wrapPw, so the
+         password stops working on every phone; files and recovery key stay. Offline: a marker ("strip") finishes it
+         the next time this phone reaches that Nextcloud. Looks like a normal lock; next use needs the recovery key. */
 'use strict';
 (function () {
   const $ = id => document.getElementById(id);
@@ -66,7 +74,8 @@
 
   // ---------- settings (not secret, in db.json) ----------
   const DEF_PAGE = "https://stoic-ranger.com/vault/";
-  const set = Object.assign({ lockMin: 5, page: DEF_PAGE, folder: "" }, store.get("sr-vault", {}));
+  const SET0 = { lockMin: 5, page: DEF_PAGE, folder: "", wipe00: false };
+  const set = Object.assign({}, SET0, store.get("sr-vault", {}));
   const saveSet = () => store.set("sr-vault", set);
 
   // ---------- Nextcloud ----------
@@ -89,8 +98,9 @@
   function toNative(u8) { N.vaultBlobStart(); for (let i = 0; i < u8.length; i += CHUNK) if (!N.vaultBlobAppend(b64(u8.subarray(i, i + CHUNK)))) throw new Error("The file is larger than 100 MB."); if (!u8.length) N.vaultBlobAppend(""); return N.vaultBlobEnd(); }
   function fromNative() { const n = N.vaultBlobSize(), out = new Uint8Array(n); for (let i = 0; i < n; i += CHUNK * 2) out.set(unb64(N.vaultBlobRead(i, CHUNK * 2)), i); return out; }
   const netErr = r => r.status === 0 ? "No connection to your Nextcloud (" + (r.error || "offline") + ")." : r.status === 401 ? "Nextcloud did not accept the login. Check the app password under ⋯ › Where your data is stored." : "Nextcloud answered " + r.status + ".";
-  async function ncGet(path) { const r = await call(id => N.vaultNc("GET", path, "", id)); if (r.status === 200) return { bytes: fromNative(), etag: r.etag || "" }; if (r.status === 404) return null; throw new Error(netErr(r)); }
-  async function ncPut(path, u8, ifMatch) { toNative(u8); const r = await call(id => N.vaultNc("PUT", path, ifMatch || "", id)); if (r.status === 412) { const e = new Error("changed"); e.code = 412; throw e; } if (r.status < 200 || r.status > 299) throw new Error(netErr(r)); return r.etag || ""; }
+  const etag = e => String(e || "").replace(/-gzip"$/, '"');   // Apache's gzip ETag ("…-gzip") is refused by If-Match
+  async function ncGet(path) { const r = await call(id => N.vaultNc("GET", path, "", id)); if (r.status === 200) return { bytes: fromNative(), etag: etag(r.etag) }; if (r.status === 404) return null; throw new Error(netErr(r)); }
+  async function ncPut(path, u8, ifMatch) { toNative(u8); const r = await call(id => N.vaultNc("PUT", path, ifMatch || "", id)); if (r.status === 412) { const e = new Error("changed"); e.code = 412; throw e; } if (r.status < 200 || r.status > 299) throw new Error(netErr(r)); return etag(r.etag); }
   async function ncDel(path) { const r = await call(id => N.ncRequest("DELETE", path, "", "", "", id)); return r.status === 204 || r.status === 200 || r.status === 404; }
   async function ncMkdirs(path) { let p = ""; for (const seg of path.split("/").filter(Boolean)) { p += "/" + seg; await call(id => N.ncRequest("MKCOL", p + "/", "", "", "", id)); } }
   async function shareApi(method, sub, form) {
@@ -108,6 +118,90 @@
   let rawBox = null, rawKey = null;   // the raw vault key, sealed with a one-time key while open (only to re-wrap it)
   async function loadKeys() { const r = await ncGet(dir() + "keys.json"); if (!r) { S.keys = null; return false; } S.keys = JSON.parse(td.decode(r.bytes)); S.keysEtag = r.etag; return true; }
   async function saveKeys(newFile) { S.keysEtag = await ncPut(dir() + "keys.json", te.encode(JSON.stringify(S.keys, null, 1)), newFile ? "*new*" : S.keysEtag); }
+  /** Change keys.json; if another phone changed it meanwhile, load theirs and apply the change again. */
+  async function editKeys(fn) {
+    for (let i = 0; i < 3; i++) {
+      if (!S.keys) throw new Error("The vault could not be found on Nextcloud.");
+      const old = S.keys, next = Object.assign({}, old); fn(next); S.keys = next;
+      try { await saveKeys(false); return; } catch (e) { S.keys = old; if (e.code !== 412) throw e; await loadKeys(); }
+    }
+    throw new Error("The vault keeps changing on another device. Try again.");
+  }
+
+  // ---------- safeguards (0.9.0): wrong-password counter (#27), emergency wipe (#28) ----------
+  // Kept in the app's own Android storage, apart from db.json and the vault settings, so the wipe can't reset them.
+  const G = {
+    get: k => (N && N.vaultGuardGet ? N.vaultGuardGet(k) : (window.__vtGuard || {})[k]) || "",
+    put: (k, v) => { v = v == null ? "" : String(v); if (N && N.vaultGuardSet) N.vaultGuardSet(k, v); else { const g = window.__vtGuard = window.__vtGuard || {}; if (v) g[k] = v; else delete g[k]; } }
+  };
+  const MAX_FAILS = 3;
+  const vid = () => account() + "|" + dir();
+  const localFails = () => +G.get("fails:" + vid()) || 0;
+  const failCount = () => Math.max(localFails(), +(S.keys && S.keys.fails) || 0);
+  const needRec = () => G.get("needRec") === "1" || !!(S.keys && !S.keys.wrapPw);
+  const blocked = () => needRec() || failCount() >= MAX_FAILS;
+  /** A wrong vault password: count it here and in keys.json. Returns the new count. */
+  async function noteFail() {
+    const n = failCount() + 1;
+    G.put("fails:" + vid(), n);
+    try { await editKeys(K => { K.fails = Math.max(+K.fails || 0, n); }); } catch (e) { }
+    return Math.max(n, failCount());
+  }
+  async function clearFails() {
+    G.put("fails:" + vid(), "");
+    if (S.keys && S.keys.fails) { try { await editKeys(K => { delete K.fails; }); } catch (e) { } }
+  }
+  async function tryPw(pw) {
+    const K = S.keys; if (!K || !K.wrapPw) return null;
+    try { return await unseal(await kdf(pw, unb64(K.salt), K.iter), unb64(K.wrapPw)); } catch (e) { return null; }
+  }
+  /** Passwords for the vault: at least 12 characters, and never starting with 00 (that is the emergency wipe). */
+  function pwProblem(p1, p2) {
+    if (p1.length < 12) return "The password needs at least 12 characters.";
+    if (/^00/.test(p1)) return "The vault password can't start with 00 (that is kept for the emergency wipe).";
+    if (p1 !== p2) return "The two passwords are different. Type them again.";
+    return "";
+  }
+  // keys.json files whose vault password still has to be switched off after an emergency wipe (offline at the time)
+  const strips = () => { try { return JSON.parse(G.get("strip") || "[]"); } catch (e) { return []; } };
+  const sameT = (a, b) => a.url === b.url && a.user === b.user && a.dir === b.dir;
+  function addStrip(t) { const l = strips().filter(x => !sameT(x, t)); l.push(t); G.put("strip", JSON.stringify(l)); }
+  function dropStrip(t) { const l = strips().filter(x => !sameT(x, t)); G.put("strip", l.length ? JSON.stringify(l) : ""); }
+  /** Switch off the vault password in keys.json (remove wrapPw) for every pending wipe of the Nextcloud account in use. */
+  async function finishStrips() {
+    const C = cfg();
+    if (!strips().length || why()) return;
+    for (const t of strips()) {
+      if (t.url !== String(C.url || "") || t.user !== String(C.user || "")) continue;
+      for (let i = 0; i < 3; i++) {
+        try {
+          const r = await ncGet(t.dir + "keys.json");
+          if (!r) { dropStrip(t); break; }
+          const K = JSON.parse(td.decode(r.bytes));
+          // only the password that was seen at the wipe; a new one chosen since (with the recovery key) stays
+          if (!K.wrapPw || K.wrapPw.slice(0, 24) !== t.tag) { dropStrip(t); if (t.dir === dir()) { S.keys = K; S.keysEtag = r.etag; } break; }
+          delete K.wrapPw; delete K.fails; K.pwOff = new Date().toISOString();
+          const et = await ncPut(t.dir + "keys.json", te.encode(JSON.stringify(K, null, 1)), r.etag || "");
+          dropStrip(t); if (t.dir === dir()) { S.keys = K; S.keysEtag = et; }
+          break;
+        } catch (e) { if (e.code !== 412) break; }
+      }
+    }
+  }
+  /** "00" + the right password (#28): forget the vault on this phone and switch the password off on Nextcloud. */
+  async function emergencyWipe(raw) {
+    raw.fill(0);
+    const C = cfg(), t = { url: String(C.url || ""), user: String(C.user || ""), dir: dir(), tag: String(S.keys.wrapPw).slice(0, 24) };
+    G.put("needRec", "1"); G.put("fails:" + vid(), "");
+    addStrip(t);
+    await finishStrips();
+    if (N && N.vaultBioOff) N.vaultBioOff();
+    if (N && N.vaultWipe) N.vaultWipe();
+    S.lastSend = null; S.bioAsked = false; S.bioPending = false; rawBox = null; rawKey = null;
+    Object.keys(set).forEach(k => delete set[k]); Object.assign(set, SET0); store.set("sr-vault", {});
+    if (N && N.syncSet && C.url) { const c = Object.assign({}, C); delete c.hasPassword; delete c.password; N.syncSet(JSON.stringify(c), "", ""); }
+    S.decoy = true; S.decoyDir = t.dir; S.lockMsg = ""; renderLocked();
+  }
   async function loadIndex() {
     const r = await ncGet(dir() + "index.bin");
     if (!r) { S.index = { files: [], shares: [] }; S.indexEtag = ""; return; }
@@ -182,8 +276,9 @@
     const w = why();
     if (w) { v.innerHTML = '<h2>Vault</h2><p class="lede">Encrypted files on your own Nextcloud. Send one with a link that expires and a password.</p><div class="vtbox">' + esc(w) + '</div>'; return; }
     if (isOpen()) return renderOpen();
+    S.decoy = false;
     v.innerHTML = '<h2>Vault</h2><p class="note" id="vtLoad">Checking your Nextcloud …</p>';
-    loadKeys().then(async has => {
+    finishStrips().then(loadKeys).then(async has => {
       if (location.hash !== "#vault" || isOpen()) return;
       if (has) return renderLocked();
       const mv = await movedTo(dir());
@@ -207,11 +302,10 @@
       <div class="actions start"><button type="button" class="button" id="vtCreate">Create vault</button></div>`;
     $("vtLockSel").value = String(set.lockMin);
     $("vtFolderC").onclick = folderSheet;
-    $("vtP1").oninput = () => { const s = strength($("vtP1").value), m = $("vtMeter"); m.style.width = s + "%"; m.dataset.l = s < 60 ? "bad" : s < 85 ? "mid" : "ok"; $("vtHint").textContent = $("vtP1").value.length < 12 ? "At least 12 characters." : s < 85 ? "OK. Longer is stronger." : "Strong."; };
+    $("vtP1").oninput = () => { const s = strength($("vtP1").value), m = $("vtMeter"); m.style.width = s + "%"; m.dataset.l = s < 60 ? "bad" : s < 85 ? "mid" : "ok"; $("vtHint").textContent = $("vtP1").value.length < 12 ? "At least 12 characters." : /^00/.test($("vtP1").value) ? "Can't start with 00." : s < 85 ? "OK. Longer is stronger." : "Strong."; };
     $("vtCreate").onclick = async () => {
       const p1 = $("vtP1").value, p2 = $("vtP2").value, m = $("vtSetMsg"), btn = $("vtCreate");
-      if (p1.length < 12) { m.textContent = "The password needs at least 12 characters."; return; }
-      if (p1 !== p2) { m.textContent = "The two passwords are different. Type them again."; return; }
+      const bad = pwProblem(p1, p2); if (bad) { m.textContent = bad; return; }
       set.lockMin = +$("vtLockSel").value; saveSet();
       btn.disabled = true; m.classList.remove("bad"); m.textContent = "Creating the vault …";
       try {
@@ -221,6 +315,7 @@
         S.keys = { format: "SR-Vault-1", kdf: "PBKDF2-SHA256", iter: ITER, salt: b64(salt), wrapPw: b64(await seal(kp, raw)), recSalt: b64(recSalt), wrapRec: b64(await seal(kr, raw)), created: new Date().toISOString() };
         await ncMkdirs(dir() + "shared/");
         await saveKeys(true);
+        G.put("needRec", ""); G.put("fails:" + vid(), "");
         S.master = await importKey(raw); await keepRaw(raw); raw.fill(0);
         S.index = { files: [], shares: [] }; S.indexEtag = "";
         await editIndex(() => { });
@@ -241,14 +336,18 @@
   }
 
   function renderLocked() {
-    const fp = bioReady(), stale = bioStale();
+    const fp = !S.decoy && bioReady(), stale = !S.decoy && bioStale(), block = !S.decoy && blocked();
+    const lede = S.lockMsg || (block ? (needRec() ? "Open the vault with your recovery key, then choose a new vault password." : "3 wrong vault passwords in a row. The password is blocked: open the vault with your recovery key, then choose a new vault password.") + (fp ? " Fingerprint unlock still works." : "")
+      : fp ? "Use your fingerprint or type your vault password to open it." : "Type your vault password to open it.");
     V().innerHTML = `<h2>Vault locked</h2>
-      <p class="lede">${esc(S.lockMsg || (fp ? "Use your fingerprint or type your vault password to open it." : "Type your vault password to open it."))}</p>
-      ${fp ? '<div class="actions start"><button type="button" class="button" id="vtBio">Unlock with fingerprint</button></div>' : ""}
-      ${stale ? '<p class="note">The phone was restarted, so the vault password is needed once. Fingerprint unlock works again after that.</p>' : ""}
-      <div class="field"><label for="vtPw">Vault password</label><input id="vtPw" type="password" autocomplete="current-password"></div>
+      <p class="lede">${esc(lede)}</p>
+      ${fp ? `<div class="actions start"><button type="button" class="button${block ? " ghost" : ""}" id="vtBio">Unlock with fingerprint</button></div>` : ""}
+      ${stale && !block ? '<p class="note">The phone was restarted, so the vault password is needed once. Fingerprint unlock works again after that.</p>' : ""}
+      ${block ? `<p class="note bad" id="vtLkMsg" aria-live="polite"></p>
+      <div class="actions start"><button type="button" class="button" id="vtRecUse">Use recovery key</button></div>`
+      : `<div class="field"><label for="vtPw">Vault password</label><input id="vtPw" type="password" autocomplete="current-password"></div>
       <p class="note bad" id="vtLkMsg" aria-live="polite"></p>
-      <div class="actions start"><button type="button" class="button${fp ? " ghost" : ""}" id="vtUnlock">Unlock</button><button type="button" class="button ghost" id="vtForgot">Forgot password?</button></div>
+      <div class="actions start"><button type="button" class="button${fp ? " ghost" : ""}" id="vtUnlock">Unlock</button><button type="button" class="button ghost" id="vtForgot">Forgot password?</button></div>`}
       ${folderLine()}`;
     S.lockMsg = "";
     $("vtFolderC").onclick = folderSheet;
@@ -257,22 +356,48 @@
       // ask for the fingerprint by itself once: right away when the app is in front, else when it comes back
       if (!S.bioAsked) { S.bioAsked = true; if (!S.paused && document.visibilityState === "visible") setTimeout(bioUnlock, 250); else S.bioPending = true; }
     }
+    if (block) { $("vtRecUse").onclick = recoverySheet; return; }
     $("vtPw").onkeydown = e => { if (e.key === "Enter") $("vtUnlock").click(); };
     $("vtUnlock").onclick = async () => {
       const m = $("vtLkMsg"), btn = $("vtUnlock"); btn.disabled = true; m.classList.remove("bad"); m.textContent = "Checking …";
       try { await unlock($("vtPw").value, false); }
-      catch (e) { btn.disabled = false; m.classList.add("bad"); m.textContent = e.wrong ? "Wrong password. Try again, or use your recovery key." : e.message; }
+      catch (e) {
+        if (e.blocked && location.hash === "#vault" && !isOpen()) return renderLocked();
+        btn.disabled = false; m.classList.add("bad"); $("vtPw").value = "";
+        m.textContent = !e.wrong ? e.message : e.left > 0 ? "Wrong password. " + e.left + (e.left === 1 ? " try" : " tries") + " left, then only the recovery key opens the vault." : "Wrong password. Try again, or use your recovery key.";
+      }
     };
     $("vtForgot").onclick = recoverySheet;
   }
+  const wrongErr = left => { const x = new Error("wrong"); x.wrong = true; x.left = left; return x; };
   async function unlock(secret, useRec) {
     if (!S.keys) await loadKeys();
     const K = S.keys;
-    let raw;
-    try { raw = await unseal(await kdf(useRec ? normRec(secret).replace(/-/g, "") : secret, unb64(useRec ? K.recSalt : K.salt), K.iter), unb64(useRec ? K.wrapRec : K.wrapPw)); }
-    catch (e) { const x = new Error("wrong"); x.wrong = true; throw x; }
+    if (!K) throw new Error("The vault could not be found on Nextcloud.");
+    if (useRec) {
+      let raw;
+      try { raw = await unseal(await kdf(normRec(secret).replace(/-/g, ""), unb64(K.recSalt), K.iter), unb64(K.wrapRec)); }
+      catch (e) { throw wrongErr(0); }
+      await openWith(raw);
+      newPasswordSheet(true);
+      return;
+    }
+    if (S.decoy) { await kdf(secret, rnd(16), K.iter); throw wrongErr(0); }   // after an emergency wipe: looks like any lock
+    if (blocked()) { const x = new Error("blocked"); x.blocked = true; throw x; }
+    let raw = null;
+    if (set.wipe00 && secret.length > 2 && secret.startsWith("00")) {
+      raw = await tryPw(secret.slice(2));
+      if (raw) return emergencyWipe(raw);
+    }
+    raw = await tryPw(secret);
+    if (!raw) {
+      const n = await noteFail();
+      if (n >= MAX_FAILS) { const x = new Error("blocked"); x.blocked = true; throw x; }
+      throw wrongErr(MAX_FAILS - n);
+    }
     await openWith(raw);
-    if (useRec) newPasswordSheet(true); else afterOpen(true);
+    clearFails();
+    afterOpen(true);
   }
   async function openWith(raw) {
     S.master = await importKey(raw); await keepRaw(raw); raw.fill(0);
@@ -330,7 +455,7 @@
 
   // ---------- vault folder (0.8.0, remark #26) ----------
   function folderLine() {
-    return `<p class="note vtfolder">Vault folder on Nextcloud: <span class="mono">${esc(dir())}</span> <button type="button" class="linkbtn" id="vtFolderC">Change</button></p>`;
+    return `<p class="note vtfolder">Vault folder on Nextcloud: <span class="mono">${esc(S.decoy && S.decoyDir || dir())}</span> <button type="button" class="linkbtn" id="vtFolderC">Change</button></p>`;
   }
   async function peekKeys(d) { return !!(await ncGet(d + "keys.json")); }
   async function movedTo(d) { try { const r = await ncGet(d + "moved.json"); if (!r) return ""; const j = JSON.parse(td.decode(r.bytes)); return normFolder(j.movedTo) || ""; } catch (e) { return ""; } }
@@ -428,8 +553,7 @@
     else q(bg, "#vtNNo").onclick = () => bg.remove();
     q(bg, "#vtNGo").onclick = async () => {
       const p1 = q(bg, "#vtN1").value, p2 = q(bg, "#vtN2").value, m = q(bg, "#vtNMsg");
-      if (p1.length < 12) { m.textContent = "At least 12 characters."; return; }
-      if (p1 !== p2) { m.textContent = "The two passwords are different."; return; }
+      const bad = pwProblem(p1, p2); if (bad) { m.classList.add("bad"); m.textContent = bad; return; }
       busy(bg, true); m.classList.remove("bad"); m.textContent = "Saving …";
       try { await rewrap("pw", p1); bg.remove(); toast("New vault password saved"); renderOpen(); }
       catch (e) { busy(bg, false); m.classList.add("bad"); m.textContent = e.message; }
@@ -442,8 +566,10 @@
     const salt = rnd(16), key = await kdf(which === "rec" ? secret.replace(/-/g, "") : secret, salt, ITER);
     const next = Object.assign({}, K, which === "rec" ? { recSalt: b64(salt), wrapRec: b64(await seal(key, raw)) } : { salt: b64(salt), wrapPw: b64(await seal(key, raw)), iter: ITER });
     raw.fill(0);
+    if (which === "pw") { delete next.fails; delete next.pwOff; }   // a new password ends the block (#27, #28)
     const old = S.keys; S.keys = next;
     try { await saveKeys(false); } catch (e) { S.keys = old; throw e.code === 412 ? new Error("The vault was changed on another device. Lock it, unlock again and retry.") : e; }
+    if (which === "pw") { G.put("needRec", ""); G.put("fails:" + vid(), ""); }
   }
   // The raw vault key is kept only while it is needed to re-wrap it; it is stored sealed with a one-time key while open.
   async function keepRaw(raw) { rawKey = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]); rawBox = await seal(rawKey, raw); }
@@ -652,6 +778,8 @@
       <p class="note">The page from the release folder (folder vault), put on your website. Default ${esc(DEF_PAGE)}</p>
       ${bio().avail ? `<label class="check setrow"><input type="checkbox" id="vtSBio"${bioMine(bio()) ? " checked" : ""}> Unlock with fingerprint</label>
       <p class="note">The vault key is then also kept on this phone, locked by the fingerprint sensor (Android Keystore). After a phone restart, or when a fingerprint is added on the phone, the vault password is needed again.</p>` : (N && N.vaultBioState ? '<p class="note">Fingerprint unlock: set up a fingerprint and a screen lock on this phone (Android 9 or newer) to use it.</p>' : "")}
+      <label class="check setrow"><input type="checkbox" id="vtSWipe"${set.wipe00 ? " checked" : ""}> Emergency wipe with 00</label>
+      <p class="note">If someone forces you to open the vault: type 00 in front of your vault password and the vault is wiped from this phone instead of opening.</p>
       ${folderLine()}
       <div class="vtbtns"><button type="button" class="button" id="vtSSave">Save</button><button type="button" class="button ghost" id="vtSPwC">Change vault password</button><button type="button" class="button ghost" id="vtSRec">Make a new recovery key</button></div>
       <p class="note" id="vtSetMsg2" aria-live="polite"></p>`);
@@ -667,6 +795,10 @@
       if (!/^https:\/\/[^\s#]+$/.test(p)) { q(bg, "#vtSetMsg2").textContent = "The page address must start with https:// and have no # in it."; return; }
       set.lockMin = +q(bg, "#vtSLock").value; set.page = p; saveSet(); S.left = set.lockMin * 60; bg.remove(); toast("Saved");
     };
+    q(bg, "#vtSWipe").onchange = e => {
+      if (e.target.checked) { e.target.checked = false; wipeSheet(); }
+      else { set.wipe00 = false; saveSet(); toast("Emergency wipe is off"); }
+    };
     q(bg, "#vtSPwC").onclick = () => newPasswordSheet(false);
     q(bg, "#vtSRec").onclick = async () => {
       busy(bg, true); q(bg, "#vtSetMsg2").textContent = "Making a new key …";
@@ -675,8 +807,34 @@
     };
   }
 
+  /** Turning on the emergency wipe (#28): a clear warning, and the vault password once to confirm it. */
+  function wipeSheet() {
+    const bg = sheet(`<h3>Emergency wipe with 00</h3>
+      <p>When this is on, typing <b class="mono">00</b> in front of your vault password (for example <span class="mono">00</span> + your password) does <b>not</b> open the vault. Instead:</p>
+      <ul class="vtwarn"><li>this phone forgets the vault: fingerprint unlock, the vault settings, temporary copies and your Nextcloud app password are removed from this phone;</li>
+      <li>your vault password is switched off on Nextcloud, so it stops working on every phone (if the phone is offline, this happens the next time it reaches your Nextcloud);</li>
+      <li>your files stay on Nextcloud. Only the recovery key opens the vault again, then you choose a new password.</li></ul>
+      <p>The screen looks like a normal lock. Make sure you have your recovery key on paper before you turn this on.</p>
+      <div class="field"><label for="vtWPw">Your vault password, to confirm</label><input id="vtWPw" type="password" autocomplete="current-password"></div>
+      <p class="note bad" id="vtWMsg" aria-live="polite"></p>
+      <div class="actions start"><button type="button" class="button" id="vtWGo">Turn on</button><button type="button" class="button ghost" id="vtWNo">Cancel</button></div>`);
+    q(bg, "#vtWNo").onclick = () => { bg.remove(); settingsSheet(); };
+    q(bg, "#vtWGo").onclick = async () => {
+      const pw = q(bg, "#vtWPw").value, m = q(bg, "#vtWMsg");
+      if (/^00/.test(pw)) { m.textContent = "Your vault password starts with 00. Change it first (⚙ › Change vault password)."; return; }
+      busy(bg, true); m.classList.remove("bad"); m.textContent = "Checking …";
+      const raw = await tryPw(pw);
+      if (!raw) { busy(bg, false); m.classList.add("bad"); m.textContent = "That is not the vault password."; return; }
+      raw.fill(0);
+      set.wipe00 = true; saveSet(); bg.remove(); toast("Emergency wipe is on");
+    };
+  }
+
   // ---------- hooks ----------
   window.FKVault = { render, lock, isOpen, state: S };
+  // a wipe that happened offline: finish it as soon as this phone reaches that Nextcloud again
+  if (strips().length) setTimeout(() => { finishStrips(); }, 1500);
+  { const prev = window.FK && FK.resume; if (window.FK) FK.resume = () => { if (strips().length) finishStrips(); if (prev) prev(); }; }
   const homeLine = () => { const e = $("hVt"); if (e) e.textContent = why() ? "Needs your Nextcloud" : isOpen() ? "Open · " + S.index.files.length + " file" + (S.index.files.length === 1 ? "" : "s") : "Locked"; };
   window.addEventListener("hashchange", () => { if (location.hash === "#vault") render(); if ((location.hash || "#home") === "#home") homeLine(); });
   homeLine();

@@ -1,4 +1,4 @@
-// SR Field Kit 0.8.0 vault tests (no phone needed): node field-kit/tools/test-vault.mjs
+// SR Field Kit 0.9.0 vault tests (no phone needed): node field-kit/tools/test-vault.mjs
 // Runs the real page with a fake Android bridge: blob, an in-memory Nextcloud (WebDAV + share API), share menu.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -15,7 +15,7 @@ const URL0 = `http://127.0.0.1:${srv.address().port}/index.html`;
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
 const BRIDGE = () => {
-  const st = window.__b = { bio: { avail: true, on: false, account: '', boot: 5, bootNow: 5, key: '', answer: 'ok', prompts: 0 }, db: '', files: {}, etags: {}, shares: {}, nextShare: 7, blob: new Uint8Array(0), building: null, shared: [], opened: [], saved: [], secure: [], wipes: 0, pick: null, calls: [] };
+  const st = window.__b = { bio: { avail: true, on: false, account: '', boot: 5, bootNow: 5, key: '', answer: 'ok', prompts: 0 }, db: '', files: {}, etags: {}, shares: {}, nextShare: 7, blob: new Uint8Array(0), building: null, shared: [], opened: [], saved: [], secure: [], wipes: 0, pick: null, calls: [], guard: {}, login: true, offline: false, syncSets: [] };
   const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return btoa(s); };
   const unb64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
   st.b64 = b64; st.unb64 = unb64;
@@ -25,8 +25,11 @@ const BRIDGE = () => {
     loadDb: () => st.db, loadDbBackup: () => '', saveDb: t => { st.db = t; return true; }, backupDb: () => true,
     isNight: () => false, appInfo: () => JSON.stringify({ version: '0.7.0', code: 11 }), keepScreenOn: () => {}, hasLocation: () => false,
     srStatus: () => JSON.stringify({ installed: false }), srCall: () => '{}',
-    syncGet: () => JSON.stringify({ mode: 'local', url: 'https://cloud.example.com', user: 'u', folder: '/Stoic Ranger/', hasPassword: true }), syncSet: () => true,
+    syncGet: () => JSON.stringify({ mode: 'local', url: 'https://cloud.example.com', user: 'u', folder: '/Stoic Ranger/', hasPassword: st.login }),
+    syncSet: (j, pw, ch) => { st.syncSets.push([j, pw]); if (pw === '') st.login = false; return true; },
+    vaultGuardGet: k => st.guard[k] || '', vaultGuardSet: (k, v) => { if (v) st.guard[k] = v; else delete st.guard[k]; },
     ncRequest: (m, path, body, ifm, depth, cb) => { st.calls.push(m + ' ' + path);
+      if (st.offline) return later(cb, { status: 0, error: 'offline' });
       if (m === 'MKCOL') return later(cb, { status: 201 });
       if (m === 'PROPFIND') { const n = Object.keys(st.files).filter(k => k.startsWith(path)).length; return later(cb, { status: 207, body: btoa('<d:multistatus>' + '<d:response></d:response>'.repeat(n + 1) + '</d:multistatus>') }); }
       if (m === 'DELETE') { const had = path in st.files; delete st.files[path]; return later(cb, { status: had ? 204 : 404 }); }
@@ -37,6 +40,7 @@ const BRIDGE = () => {
     vaultBlobEnd: () => { const n = st.building.reduce((a, x) => a + x.length, 0), o = new Uint8Array(n); let p = 0; st.building.forEach(x => { o.set(x, p); p += x.length; }); st.blob = o; st.building = null; return n; },
     vaultWipe: () => { st.blob = new Uint8Array(0); st.wipes++; },
     vaultNc: (m, path, ifm, cb) => { st.calls.push('V' + m + ' ' + path);
+      if (st.offline) return later(cb, { status: 0, error: 'offline' });
       if (m === 'GET') { if (!(path in st.files)) return later(cb, { status: 404 }); st.blob = st.files[path].slice(); return later(cb, { status: 200, etag: st.etags[path], size: st.blob.length }); }
       if (ifm === '*new*' && path in st.files) return later(cb, { status: 412 });
       if (ifm && ifm !== '*new*' && st.etags[path] !== ifm) return later(cb, { status: 412 });
@@ -245,6 +249,76 @@ ok(await B(() => __b.bio.on), 'fingerprint unlock kept after the move (same vaul
 await p.click('.vtrow'); await W('#vtDel'); await p.click('#vtDel'); await p.click('#vtDelYes');
 await W('.vtempty');
 ok(await B(() => !Object.keys(__b.files).some(k => /vault\/[0-9a-f]{32}\.bin$/.test(k))), 'Delete removes the file from Nextcloud');
+
+// ---------- 0.9.0 #27: 3 wrong passwords, then only the recovery key ----------
+const KJ = '/Private/Vault/keys.json';
+const keysNow = () => B(k => JSON.parse(new TextDecoder().decode(__b.files[k])), KJ);
+const wrongMsg = re => p.waitForFunction(r => new RegExp(r).test((document.getElementById('vtLkMsg') || {}).textContent || ''), re, { timeout: 20000 });
+await B(() => { __b.bio.answer = 'cancel'; }); await p.click('#vtLockNow'); await W('#vtUnlock'); await p.waitForTimeout(200);
+await p.fill('#vtPw', 'wrong one here'); await p.click('#vtUnlock'); await wrongMsg('2 tries left');
+ok(true, 'first wrong password: 2 tries left');
+ok((await keysNow()).fails === 1 && await B(() => __b.guard['fails:https://cloud.example.com|u|/Private/Vault/'] === '1'), 'wrong password counted on the phone and in keys.json');
+await p.fill('#vtPw', 'wrong two here'); await p.click('#vtUnlock'); await wrongMsg('1 try left');
+await p.fill('#vtPw', 'wrong three!!'); await p.click('#vtUnlock'); await W('#vtRecUse', 20000);
+ok(!(await p.$('#vtPw')) && /3 wrong/.test(await p.textContent('#v-vault')) && (await keysNow()).fails === 3, 'after 3 wrong passwords the password field is gone, only the recovery key is offered');
+await B(() => { delete __b.guard['fails:https://cloud.example.com|u|/Private/Vault/']; location.hash = '#home'; }); await p.waitForTimeout(100);
+await B(() => { location.hash = '#vault'; }); await W('#vtRecUse');
+ok(!(await p.$('#vtPw')), 'the block also comes from keys.json (other phones see it)');
+ok(await p.isVisible('#vtBio'), 'fingerprint unlock still offered');
+await B(() => { __b.bio.answer = 'ok'; }); await p.click('#vtBio'); await W('#vtAdd', 10000);
+ok(true, 'fingerprint unlock is not affected by the block');
+await B(() => { __b.bio.answer = 'cancel'; }); await p.click('#vtLockNow'); await W('#vtRecUse');
+ok(true, 'still blocked after a fingerprint unlock');
+await p.click('#vtRecUse'); await W('#vtRcIn');
+await p.fill('#vtRcIn', REC); await p.click('#vtRcGo'); await W('#vtN1', 30000);
+await p.fill('#vtN1', '00secret password'); await p.fill('#vtN2', '00secret password'); await p.click('#vtNGo');
+ok(/can't start with 00/.test(await p.textContent('#vtNMsg')), '#28 a new password starting with 00 is refused');
+const PW3 = 'third vault password';
+await p.fill('#vtN1', PW3); await p.fill('#vtN2', PW3); await p.click('#vtNGo'); await W('#vtAdd', 30000);
+ok(!('fails' in await keysNow()) && await B(() => !Object.keys(__b.guard).some(k => k.startsWith('fails:'))), 'recovery key + new password clears the counter');
+await p.click('#vtLockNow'); await W('#vtUnlock'); await p.fill('#vtPw', PW3); await p.click('#vtUnlock'); await W('#vtAdd', 30000);
+ok(true, 'new password opens the vault');
+
+// ---------- 0.9.0 #28: emergency wipe with 00 ----------
+await p.click('#vtLockNow'); await W('#vtUnlock'); await p.fill('#vtPw', '00' + PW3); await p.click('#vtUnlock'); await wrongMsg('Wrong password');
+ok(true, 'emergency wipe off (default): 00 + password is just a wrong password');
+await p.fill('#vtPw', PW3); await p.click('#vtUnlock'); await W('#vtAdd', 30000);
+await p.click('#vtSet'); await W('#vtSWipe'); await p.click('#vtSWipe'); await W('#vtWGo');
+ok(/stops working on every phone/.test(await p.textContent('.vtsheet')), 'turning it on shows the warning');
+await p.fill('#vtWPw', 'not it at all'); await p.click('#vtWGo');
+await p.waitForFunction(() => /not the vault password/.test(document.getElementById('vtWMsg').textContent), null, { timeout: 20000 });
+await p.fill('#vtWPw', PW3); await p.click('#vtWGo'); await p.waitForFunction(() => !document.getElementById('vtWGo'), null, { timeout: 20000 });
+ok(await B(() => FKStore.get('sr-vault', {}).wipe00 === true), 'emergency wipe turned on after confirming the password');
+await B(() => { __b.bio.answer = 'cancel'; });
+await p.click('#vtLockNow'); await W('#vtUnlock'); await p.waitForTimeout(200);
+await p.fill('#vtPw', '00' + PW3); await p.click('#vtUnlock');
+await p.waitForFunction(() => !__b.bio.on && __b.syncSets.length > 0, null, { timeout: 30000 }); await p.waitForTimeout(200);
+const kw = await keysNow();
+ok(!(await B(() => FKVault.isOpen())) && await p.isVisible('#vtPw') && !(await p.textContent('#vtLkMsg')) && /\/Private\/Vault\//.test(await p.textContent('.vtfolder')), '00 + password: vault not opened, screen looks like a normal lock');
+ok(!kw.wrapPw && kw.wrapRec && kw.pwOff, 'vault password switched off in keys.json on Nextcloud (recovery key kept)');
+ok(await B(() => !__b.bio.on && __b.guard.needRec === '1' && __b.syncSets[__b.syncSets.length - 1][1] === '' && !FKStore.get('sr-vault', {}).folder && __b.wipes > 0), 'phone forgot fingerprint key, vault settings, temp copies and the Nextcloud app password');
+ok(await B(() => Object.keys(__b.files).some(k => k.startsWith('/Private/Vault/') && k.endsWith('index.bin'))), 'files stay on Nextcloud');
+await p.fill('#vtPw', PW3); await p.click('#vtUnlock'); await wrongMsg('Wrong password');
+ok(true, 'after the wipe the old password is refused');
+// login entered again, vault folder chosen again: recovery key needed
+await B(() => { __b.login = true; location.hash = '#home'; }); await p.waitForTimeout(100);
+await B(() => { location.hash = '#vault'; }); await W('#vtMvUse'); await p.click('#vtMvUse'); await W('#vtRecUse');
+ok(!(await p.$('#vtPw')) && !(await p.$('#vtBio')), 'next use of the vault demands the recovery key');
+await p.click('#vtRecUse'); await W('#vtRcIn'); await p.fill('#vtRcIn', REC); await p.click('#vtRcGo'); await W('#vtN1', 30000);
+const PW4 = 'fourth vault password';
+await p.fill('#vtN1', PW4); await p.fill('#vtN2', PW4); await p.click('#vtNGo'); await W('#vtAdd', 30000);
+const k4 = await keysNow();
+ok(k4.wrapPw && !k4.pwOff && await B(() => !__b.guard.needRec), 'recovery key + new password: vault works normally again');
+// offline wipe: finished the next time the phone reaches Nextcloud
+await p.click('#vtSet'); await W('#vtSWipe'); await p.click('#vtSWipe'); await W('#vtWGo'); await p.fill('#vtWPw', PW4); await p.click('#vtWGo');
+await p.waitForFunction(() => !document.getElementById('vtWGo'), null, { timeout: 20000 });
+await p.click('#vtLockNow'); await W('#vtUnlock'); await B(() => { __b.offline = true; });
+await p.fill('#vtPw', '00' + PW4); await p.click('#vtUnlock');
+await p.waitForFunction(() => __b.syncSets.length > 1 && !__b.login, null, { timeout: 30000 });
+ok((await keysNow()).wrapPw && await B(() => JSON.parse(__b.guard.strip || '[]').length === 1), 'offline: a marker to finish the wipe stays on the phone');
+await B(() => { __b.offline = false; __b.login = true; FK.resume(); });
+await p.waitForFunction(() => !__b.guard.strip, null, { timeout: 10000 });
+ok(!(await keysNow()).wrapPw, 'back online: the vault password is switched off on Nextcloud');
 
 // leaving the vault page locks it
 await p.evaluate(() => { location.hash = '#home'; }); await p.waitForTimeout(200);

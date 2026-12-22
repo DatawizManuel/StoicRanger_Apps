@@ -52,6 +52,7 @@ const BRIDGE = () => {
     vaultShare: (m, sub, form, id) => { window.ncCall('share', m, sub, null, '', form).then(r => cb(id, { status: r.status, body: r.text, error: r.error })); },
     vaultPick: id => { st.blob = st.pick.bytes; cb(id, { ok: true, msg: JSON.stringify({ name: st.pick.name, type: st.pick.type, size: st.pick.bytes.length }) }); },
     vaultShareText: (t, title) => st.shared.push([title, t]), vaultSecure: () => {}, vaultOpen: () => {}, vaultSave: () => {},
+    vaultGuardGet: k => (st.guard || {})[k] || '', vaultGuardSet: (k, v) => { st.guard = st.guard || {}; if (v) st.guard[k] = v; else delete st.guard[k]; }, vaultBioOff: () => {},
   };
 };
 
@@ -71,6 +72,7 @@ const B = (f, a) => p.evaluate(f, a);
 await W('#vtCreate');
 const PW = 'test vault password one';
 await p.fill('#vtP1', PW); await p.fill('#vtP2', PW); await p.click('#vtCreate'); await W('#vtRecKey');
+const REC = (await p.textContent('#vtRecKey')).trim();
 await p.check('#vtRecOk'); await p.click('#vtRecGo'); await W('#vtAdd');
 const keys = await ncCall('dav', 'GET', '/Stoic Ranger/vault/keys.json');
 ok(keys.status === 200 && keys.text.includes('SR-Vault-1') && !keys.text.includes('test vault'), 'keys.json on Nextcloud, no password in it');
@@ -153,6 +155,27 @@ const after = JSON.parse((await ncCall('share', 'GET', '', null, '', '')).text).
 ok(after.length === 0, 'Cancel link removed the Nextcloud link');
 const rp2 = await rctx.newPage(); await rp2.goto(link); await rp2.waitForSelector('#sGone:not([hidden]), #sManual:not([hidden])', { timeout: 20000 });
 ok(await rp2.isVisible('#sGone') || await rp2.isVisible('#sManual'), 'after cancelling, the link no longer gives the file' + (await rp2.isVisible('#sGone') ? ' ("no longer works")' : ' (Nextcloud answered without 404)'));
+
+// 0.9.0 #27 wrong-password counter and #28 emergency wipe against the real keys.json (If-Match writes)
+const KP = '/Private Test/My Vault/keys.json', kj = async () => JSON.parse((await ncCall('dav', 'GET', KP)).text);
+await p.click('#vtDone').catch(() => {}); await p.click('#vtLockNow'); await W('#vtUnlock');
+await p.fill('#vtPw', 'wrong password here'); await p.click('#vtUnlock');
+await p.waitForFunction(() => /2 tries left/.test(document.getElementById('vtLkMsg').textContent), null, { timeout: 30000 });
+ok((await kj()).fails === 1, 'real Nextcloud: wrong password counted in keys.json');
+await p.fill('#vtPw', PW); await p.click('#vtUnlock'); await W('#vtLockNow');
+await p.waitForTimeout(1500);
+ok(!('fails' in await kj()), 'real Nextcloud: right password clears the count');
+await p.click('#vtSet'); await W('#vtSWipe'); await p.click('#vtSWipe'); await W('#vtWGo'); await p.fill('#vtWPw', PW); await p.click('#vtWGo');
+await p.waitForFunction(() => !document.getElementById('vtWGo'), null, { timeout: 30000 });
+await p.click('#vtLockNow'); await W('#vtUnlock'); await p.fill('#vtPw', '00' + PW); await p.click('#vtUnlock');
+await p.waitForFunction(() => window.__b.guard && window.__b.guard.needRec === '1' && !window.__b.guard.strip, null, { timeout: 30000 });
+const kw = await kj();
+ok(!kw.wrapPw && kw.wrapRec && kw.pwOff && !(await B(() => FKVault.isOpen())), 'real Nextcloud: 00 + password wiped instead of opening, vault password removed from keys.json');
+await B(() => { location.hash = '#home'; }); await p.waitForTimeout(100); await B(() => { location.hash = '#vault'; });
+await W('#vtMvUse'); await p.click('#vtMvUse'); await W('#vtRecUse'); await p.click('#vtRecUse'); await W('#vtRcIn');
+await p.fill('#vtRcIn', REC); await p.click('#vtRcGo'); await W('#vtN1', 60000);
+await p.fill('#vtN1', PW + ' new'); await p.fill('#vtN2', PW + ' new'); await p.click('#vtNGo'); await W('#vtLockNow', 60000);
+ok(!!(await kj()).wrapPw && (await p.textContent('#vtFList')).includes('Range card.txt'), 'real Nextcloud: recovery key + new password, files still there');
 
 ok(errors.length === 0 && rerr.length === 0, 'no script errors' + (errors.concat(rerr).length ? ': ' + errors.concat(rerr).join(' | ') : ''));
 await browser.close(); srv.close();

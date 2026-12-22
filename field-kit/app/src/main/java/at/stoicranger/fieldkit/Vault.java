@@ -115,8 +115,9 @@ final class Vault {
             }
             int st = c.getResponseCode();
             out.put("status", st);
-            String et = c.getHeaderField("ETag"); if (et == null) et = c.getHeaderField("OC-ETag");
-            out.put("etag", et == null ? "" : et);
+            // OC-ETag first: Android asks for gzip by itself, and Apache then answers ETag "…-gzip", which If-Match refuses (0.9.0)
+            String et = c.getHeaderField("OC-ETag"); if (et == null) et = c.getHeaderField("ETag");
+            out.put("etag", et == null ? "" : et.replace("-gzip\"", "\""));
             if ("GET".equals(method) && st == 200) {
                 ByteArrayOutputStream b = new ByteArrayOutputStream();
                 try (InputStream in = c.getInputStream()) {

@@ -25,6 +25,11 @@ Unknown keys are kept unchanged.
 
 ## Changes
 
+- 0.9.0 (format 1, add-only): `sr-vault.wipe00` is new (missing = off). New app-private preferences
+  `fk-vault-guard` (not in db.json, not backed up, kept by the emergency wipe): `fails:<account>|<folder>`, `needRec`,
+  `strip` (pending wipes: Nextcloud address, user, folder and the first 24 characters of the wrapped key, never a
+  password). keys.json may now hold `fails` (wrong attempts) and, after an emergency wipe, no `wrapPw` plus `pwOff`
+  (time); 0.8.0 phones then simply refuse the password and the recovery key still works. Nothing is converted.
 - 0.8.0 (format 1, add-only): `sr-vault.folder` is new (missing = default, so 0.7.0 vaults open unchanged). Fingerprint
   unlock keeps its encrypted copy of the vault key in the app's private preferences `fk-vault-bio` (not in db.json,
   never synced), locked by the Keystore key `fk-vault-bio`. On Nextcloud a moved vault leaves `moved.json`

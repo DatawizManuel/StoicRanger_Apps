@@ -830,6 +830,21 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void vaultBioOff() { Bio.forget(MainActivity.this); }
 
+        /** Vault safeguards (0.9.0, remarks #27/#28): wrong-password count, "recovery key needed" and pending
+         *  wipe markers. App-private prefs, apart from db.json and the vault settings, so an emergency wipe keeps them.
+         *  Never holds a password or key. */
+        @JavascriptInterface
+        public String vaultGuardGet(String key) {
+            return getSharedPreferences("fk-vault-guard", MODE_PRIVATE).getString(key == null ? "" : key, "");
+        }
+        @JavascriptInterface
+        public void vaultGuardSet(String key, String value) {
+            if (key == null || key.isEmpty()) return;
+            android.content.SharedPreferences.Editor e = getSharedPreferences("fk-vault-guard", MODE_PRIVATE).edit();
+            if (value == null || value.isEmpty()) e.remove(key); else e.putString(key, value);
+            e.commit();
+        }
+
         /** While the vault is open: no screenshots and a blank preview in the recent-apps list. */
         @JavascriptInterface
         public void vaultSecure(final boolean on) {

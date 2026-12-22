@@ -1,4 +1,4 @@
-# SR Field Kit (Android) — 0.8.0
+# SR Field Kit (Android) — 0.9.0
 
 "Stoic Ranger - Field Kit", launcher name **SR_Field Kit**, package `at.stoicranger.fieldkit`.
 Android port of the web Field Kit (stoic-ranger.com, Release 1.5) plus the Shooting helpers spec, in the
@@ -8,6 +8,23 @@ WebView itself stays offline (other web requests are blocked, only the Java side
 
 ## Versions
 
+- **0.9.0** (versionCode 13, 2026-12-22): vault safeguards, remarks #27 and #28, as Manuel decided on 2026-12-19/21.
+  - **3 wrong passwords** (#27): after 3 wrong vault passwords in a row the password field disappears and only
+    "Use recovery key" is offered (then a new password). Counted on the phone (app-private prefs `fk-vault-guard`)
+    and in keys.json (`fails`), so every phone sees the block. A correct password resets the count; a new password
+    (after the recovery key, or ⚙ › Change vault password) ends the block. Fingerprint unlock is not affected.
+    Honest limit: someone who copies keys.json can still guess offline; the counter only stops guessing in the app.
+  - **Emergency wipe with 00** (#28), opt-in under ⚙ with a warning and the vault password to confirm. Typing `00`
+    in front of the correct vault password does not open the vault. Instead the phone forgets it: fingerprint key,
+    vault settings, temporary copies and the Nextcloud app password are removed, and `wrapPw` is removed from
+    keys.json (`pwOff` set), so the password stops working on every phone. Files and the recovery key stay. The
+    screen looks like a normal lock; the next use of the vault always needs the recovery key, then a new password.
+    Offline at the time: a marker (`strip`, survives the wipe) finishes it the next time this phone reaches that
+    Nextcloud (after the login is entered again); it only removes the password seen at the wipe, never a newer one.
+    Vault passwords can no longer start with `00` (setup and password change).
+  - Fix: ETags. Android asks for gzip by itself and Apache then answers `ETag "…-gzip"`, which Nextcloud's If-Match
+    refuses (412). keys.json writes (change password, new recovery key, the new safeguards) now use the plain ETag
+    (OC-ETag first). Found by the real-Nextcloud test.
 - **0.8.0** (versionCode 12, 2026-11-27): vault remarks #24 and #26, as Manuel chose on 2026-11-25/27.
   - **Fingerprint unlock** (#24b): ⚙ › "Unlock with fingerprint". The vault key is then also kept on the phone,
     encrypted with an Android Keystore key that works only right after a fingerprint check (Bio.java,
