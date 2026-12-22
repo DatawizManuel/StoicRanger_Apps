@@ -106,7 +106,7 @@ try {
   await M.click('#sGo');
   await M.waitForSelector('#rkKey', { timeout: 60000 });
   ok(/^[1-9A-HJ-NP-Za-km-z]{4}( [1-9A-HJ-NP-Za-km-z]{4}){11}$/.test((await M.innerText('#rkKey')).replace(/\u200b/g, '').trim()), 'new account: recovery key shown (12 groups of 4)');
-  await shot(M, '06-recovery-key');
+  await shot(M, '11-recovery-key');
   M.rk = await finishSetup(M, PC);
   ok(true, 'admin logs in, keys set up (cross-signing), recovery key written down, passcode set, chat list shown');
   ok(await M.evaluate(async () => { const c = SRC._debug().client; return (await c.getCrypto().isSecretStorageReady()) && !!(await c.getCrypto().getActiveSessionBackupVersion()); }), 'admin: secret storage ready and key backup active on the server');
@@ -297,7 +297,7 @@ try {
   ok(await level(M, cId) === 'grey', 'no automatic change back after downgrade');
 
   /* ---------------- Back button (standard 8.1) */
-  await backTo(M, 'list'); await M.click('#bSet'); await M.waitForSelector('#pLock');
+  await backTo(M, 'list'); await M.click('#bSet'); await M.waitForSelector('#pPc');
   ok(await M.evaluate(() => SRC.back()) === true && (await M.evaluate(() => document.querySelector('#app').dataset.screen)) === 'list', 'Back: settings → chat list');
   ok(await M.evaluate(() => SRC.back()) === true && /noch einmal/.test(await M.innerText('#toastText')), 'Back on the list: "Zum Schließen noch einmal Zurück drücken"');
   ok(await M.evaluate(() => SRC.back()) === false, 'second Back within 2 s closes the app');
@@ -306,7 +306,7 @@ try {
   /* ---------------- retention (admin only) */
   await backTo(M, 'list'); await shot(M, '08-list'); await M.click('#bSet'); ok(await M.isVisible('#pRet'), 'admin sees "Server löscht Nachrichten nach"');
   await shot(M, '09-settings');
-  await backTo(B, 'list'); await B.click('#bSet'); await B.waitForSelector('#pLock');
+  await backTo(B, 'list'); await B.click('#bSet'); await B.waitForSelector('#pPc');
   ok(!(await B.isVisible('#pRet')), 'non-admin does not see the retention setting');
   await B.evaluate(() => SRC.back());
   await M.click('#pRet'); await M.waitForTimeout(1500);
@@ -327,7 +327,7 @@ try {
   /* ---------------- restart: encrypted local store keeps the keys */
   await B.reload(); await B.waitForSelector('#lkIn', { timeout: 20000 });
   ok(!(await B.$('#bAdd')) && (await B.innerText('#app')).trim() === '', 'after restart: lock screen, nothing of the app behind it');
-  await shot(B, '07-lock');
+  await shot(B, '12-lock');
   await unlock(B, '111111');
   await B.waitForFunction(() => /Noch 2 Versuche/.test(document.querySelector('#lkMsg').innerText), null, { timeout: 20000 });
   ok(true, 'wrong passcode: "Falscher Code. Noch 2 Versuche."');
@@ -343,7 +343,7 @@ try {
   for (const w of ['000000', '123456', '999999']) { await unlock(B, w); await B.waitForFunction(() => !document.querySelector('#lkGo') || !document.querySelector('#lkGo').disabled, null, { timeout: 20000 }); }
   await B.waitForSelector('#lkRk', { timeout: 20000 });
   ok(!(await B.$('#lkIn')) && /3 falsche Codes/.test(await B.innerText('#lock')), 'after 3 wrong passcodes only the recovery key is offered');
-  await shot(B, '08-blocked');
+  await shot(B, '13-blocked');
   ok((await B.evaluate(async () => (await N.lockTry('246810', true)).blocked)), 'blocked: even the right passcode does not open any more');
   await B.fill('#lkRk', 'EsTx xxxx xxxx'); await B.click('#lkRkGo'); await B.waitForTimeout(500);
   ok(/kein gültiger|passt nicht/.test(await B.innerText('#lkMsg')), 'wrong recovery key refused');
@@ -369,7 +369,7 @@ try {
   await B.waitForFunction(() => !document.querySelector('.veil'), null, { timeout: 30000 });
   ok(await B.evaluate(() => N.lockInfo().fails) === 0, 'passcode changed, counter reset');
   ok(/Notlöschung/.test(await B.innerText('#app')) && /Fingerabdruck/.test(await B.innerText('#app')), 'settings show fingerprint switch info and the "00" emergency wipe switch');
-  await shot(B, '09-settings-lock');
+  await shot(B, '14-settings-lock');
   ok(await level(B, adminId) === 'green', 'after restart the trust level is still green');
   const dbs = await B.evaluate(async () => (await indexedDB.databases()).map(d => d.name));
   ok(dbs.some(n => /^srcomms-/.test(n)), 'crypto store is the SR_Comms one (' + dbs.filter(n => /srcomms/.test(n)).length + ' databases)');
@@ -395,7 +395,7 @@ try {
   await B.click('#mLogin'); await B.fill('#sServer', HS); await B.fill('#sUser', 'bert' + RUN); await B.fill('#sPw', PW); await B.click('#sGo');
   await B.waitForSelector('#rkIn', { timeout: 60000 });
   ok(true, 'after the wipe the next login asks for the recovery key');
-  await shot(B, '10-recovery-enter');
+  await shot(B, '15-recovery-enter');
   await B.fill('#rkIn', M.rk); await B.click('#rkGo');
   await B.waitForFunction(() => /passt nicht/.test(document.querySelector('#toastText').innerText), null, { timeout: 30000 });
   ok(await B.$('#rkIn') !== null, 'another account\'s recovery key is refused');
@@ -407,8 +407,10 @@ try {
   ok(true, 'for the admin Bert stays green on his new device');
   await openChatWith(B, adminName); await seeText(B, 'Treffpunkt 0600 Parkplatz', 60000);
   ok(true, 'recovery key: old messages readable again (key backup on the server)');
+  while (await B.$('.veil')) await B.evaluate(() => SRC.back());   // an old verification request replayed after the fresh login (< 10 min old here)
   await send(B, 'Wieder da nach Notlöschung');
-  await backTo(M, 'list'); await openChatWith(M, 'Bert'); await seeText(M, 'Wieder da nach Notlöschung', 40000);
+  const dmId = await B.evaluate(() => document.querySelector('#app').dataset.screen.replace(/^chat/, ''));
+  await backTo(M, 'list'); await M.evaluate(id => SRC._test.openRoom(id), dmId); await M.waitForSelector('#msgs'); await seeText(M, 'Wieder da nach Notlöschung', 40000);
   ok(true, 'new device writes encrypted messages the admin can read');
   await backTo(M, 'list'); await backTo(B, 'list');
 
@@ -434,7 +436,7 @@ try {
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 } catch (e) {
   fails++; console.log('FAIL exception:', e.message.split('\n').slice(0, 6).join('\n'));
-  for (const p of phones) { try { console.log('  [' + p.who + '] screen=' + (await p.evaluate(() => document.querySelector('#app').dataset.screen)) + ' toast="' + (await p.innerText('#toastText')) + '" sheet="' + ((await p.$('.veil')) ? (await p.locator('.veil').last().innerText()).replace(/\s+/g, ' ').slice(0, 120) : '') + '"'); console.log('    ' + JSON.stringify(await p.evaluate(() => { const c = SRC._debug().client; return c && { sync: c.getSyncState(), rooms: c.getRooms().map(r => r.name + ':' + r.getMyMembership() + ':' + r.getMembers().map(m => m.userId.slice(1, 6) + '=' + m.membership).join(',')) }; }))); } catch (x) { console.log(x.message); } }
+  for (const p of phones) { try { if (process.env.SRC_FAILSHOT) await p.screenshot({ path: process.env.SRC_FAILSHOT + '-' + p.who + '.png' }).catch(() => { }); console.log('  [' + p.who + '] screen=' + (await p.evaluate(() => document.querySelector('#app').dataset.screen)) + ' toast="' + (await p.innerText('#toastText')) + '" sheet="' + ((await p.$('.veil')) ? (await p.locator('.veil').last().innerText()).replace(/\s+/g, ' ').slice(0, 120) : '') + '"'); console.log('    ' + JSON.stringify(await p.evaluate(() => { const c = SRC._debug().client; return c && { sync: c.getSyncState(), rooms: c.getRooms().map(r => r.name + ':' + r.getMyMembership() + ':' + r.getMembers().map(m => m.userId.slice(1, 6) + '=' + m.membership).join(',')) }; }))); } catch (x) { console.log(x.message); } }
 } finally {
   await browser.close(); srv.close();
 }

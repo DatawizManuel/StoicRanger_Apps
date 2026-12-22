@@ -184,7 +184,7 @@ function authWith(pw) {
 const GATES = ['rkshow', 'rkenter', 'pcset'];
 let gateDone = null;
 /** Full screens the setup must pass (recovery key, passcode). Resolves with what the screen returns. */
-function gate(name, args) { return new Promise(res => { gateDone = res; nav.closers.splice(0).forEach(c => { try { c(); } catch (e) { } }); nav.stack = [Object.assign({ name }, args || {})]; render(); }); }
+function gate(name, args) { return new Promise(res => { gateDone = res; busy(false); nav.closers.splice(0).forEach(c => { try { c(); } catch (e) { } }); nav.stack = [Object.assign({ name }, args || {})]; app.dataset.screen = ''; render(); }); }
 function passGate(v) { const f = gateDone; gateDone = null; if (f) f(v); }
 
 /** After login (or the update from 0.2.0): recovery key (new, or the account's existing one), then the passcode. */
@@ -255,7 +255,7 @@ const pcRule = pc => !pc || pc.length < 6 ? 'Der Code braucht mindestens 6 Zeich
 const groupKey = k => esc(k).replace(/ /g, '&#8203; ');
 
 SCREENS.rkshow = (t) => `<div class="screen"><div class="scroll"><div class="pad stack" style="max-width:520px;margin:0 auto">
-  <h2 style="font-family:Cinzel,serif;margin:16px 0 0">Wiederherstellungsschlüssel</h2>
+  <h2 style="font-family:Cinzel,serif;margin:16px 0 0;font-size:22px;overflow-wrap:anywhere;hyphens:auto">Wiederherstellungsschlüssel</h2>
   <div class="note">Schreib diesen Schlüssel auf Papier ab und bewahre ihn sicher auf, nicht im Handy und nicht in einer Cloud. Du brauchst ihn nach 3 falschen Codes, nach der Notlöschung „00“, nach dem Abmelden und auf einem neuen Handy. Damit kommen deine Bestätigungen (Grün/Orange) und alte Nachrichten zurück.</div>
   <div class="rkey mono" id="rkKey">${groupKey(t.key)}</div>
   <button class="btn line" id="rkCopy">Kopieren (wird nach 60 s gelöscht)</button>
@@ -272,7 +272,7 @@ MOUNT.rkshow = (t) => {
   };
 };
 SCREENS.rkenter = () => `<div class="screen"><div class="scroll"><div class="pad stack" style="max-width:520px;margin:0 auto">
-  <h2 style="font-family:Cinzel,serif;margin:16px 0 0">Wiederherstellungsschlüssel eingeben</h2>
+  <h2 style="font-family:Cinzel,serif;margin:16px 0 0;font-size:22px;overflow-wrap:anywhere;hyphens:auto">Wiederherstellungsschlüssel eingeben</h2>
   <div class="note">Dieses Konto hat schon einen Wiederherstellungsschlüssel (von früher, vor dem Abmelden oder der Notlöschung, oder von einem anderen Handy). Gib ihn ein: Dann bist du für die anderen weiter bestätigt, und deine Bestätigungen und alten Nachrichten kommen zurück.</div>
   <label class="f">Wiederherstellungsschlüssel<textarea id="rkIn" rows="3" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" class="mono"></textarea></label>
   <button class="btn wide" id="rkGo">Weiter</button>
@@ -287,7 +287,7 @@ MOUNT.rkenter = () => {
 SCREENS.pcset = (t) => {
   const li = N.lockInfo();
   return `<div class="screen"><div class="scroll"><div class="pad stack" style="max-width:520px;margin:0 auto">
-  <h2 style="font-family:Cinzel,serif;margin:16px 0 0">Code für SR_Comms</h2>
+  <h2 style="font-family:Cinzel,serif;margin:16px 0 0;font-size:22px;overflow-wrap:anywhere;hyphens:auto">Code für SR_Comms</h2>
   <div class="note">Dieser Code öffnet SR_Comms: beim Start und nach 30 Sekunden im Hintergrund. Er gilt nur für SR_Comms auf diesem Handy, nicht für das Handy selbst. Mindestens 6 Zeichen, nicht mit 00 am Anfang. Nach 3 falschen Codes hintereinander öffnet nur noch der Wiederherstellungsschlüssel.</div>
   <label class="f">Code<input id="pc1" type="password" inputmode="numeric" autocomplete="new-password"></label>
   <label class="f">Code wiederholen<input id="pc2" type="password" inputmode="numeric" autocomplete="new-password"></label>
@@ -454,6 +454,7 @@ function render() {
   const fn = SCREENS[t.name] || SCREENS.list;
   if (t.name === 'chat' && app.dataset.screen === 'chat' + t.roomId && $('msgs')) { updateChat(t, atBottom); return; }
   if (t.name === 'map' && app.dataset.screen === 'map' + t.key) return;
+  if (GATES.includes(t.name) && app.dataset.screen === t.name) return;   // setup screens: keep what was typed
   app.dataset.screen = t.name + (t.roomId || t.key || '');
   app.innerHTML = fn(t);
   const ns = app.querySelector('.scroll'); if (ns && scrollTop) ns.scrollTop = scrollTop;
@@ -691,6 +692,9 @@ function onVerificationRequest(req) {
   if (req.phase !== cryptoApi.VerificationPhase.Requested) return;
   const wait = !syncedAt ? 5000 : 5000 - (Date.now() - syncedAt);
   if (wait > 0) { setTimeout(() => onVerificationRequest(req), wait); return; }
+  if (typeof req.timeout === 'number' && req.timeout <= 0) return;                 // expired (requests live 10 min)
+  try { const room = req.roomId && client.getRoom(req.roomId); const ev = room && req.transactionId && room.findEventById(req.transactionId); if (ev && Date.now() - ev.getTs() > 10 * 60e3) return; } catch (e) { }   // replayed from the history (e.g. after a wipe)
+  if (GATES.includes(top().name)) { setTimeout(() => onVerificationRequest(req), 3000); return; }   // first the setup (0.3.0)
   if (req.transactionId) { if (seenTx.has(req.transactionId)) return; rememberTx(req.transactionId); }
   const from = req.otherUserId;
   const v = verifs.get(from); if (v && (v.req === req || (v.req.transactionId && v.req.transactionId === req.transactionId))) return;

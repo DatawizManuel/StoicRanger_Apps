@@ -74,7 +74,7 @@
         let f = fails(); if (f >= MAX) return { ok: false, blocked: true, fails: f, max: MAX };
         lsx('fails', ++f);
         input = input || '';
-        if (allowWipe && lg('wipe') && input.length > 2 && input.startsWith('00') && await unwrapPc(lg('pc'), input.slice(2))) { await w.wipe(); return { ok: false, wipe: true }; }
+        if (allowWipe && lg('wipe') && input.length > 2 && input.startsWith('00')) { const wk = await unwrapPc(lg('pc'), input.slice(2)); if (wk) { K = wk; await openAll(); await w.wipe(); return { ok: false, wipe: true }; } }
         const k = await unwrapPc(lg('pc'), input);
         if (k) { K = k; lsx('fails', 0); await openAll(); if (allowWipe) { w.locked = false; window.SRC && SRC.unlocked && SRC.unlocked(); } return { ok: true, fails: 0, max: MAX }; }
         if (f >= MAX) { w.locked = true; window.SRC && SRC.locked && SRC.locked(); }
