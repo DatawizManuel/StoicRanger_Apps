@@ -6,6 +6,9 @@
 // decoding through a fake camera), call verification with 7 symbols (orange), end-to-end encrypted chat, send rules,
 // "Nur Grün" groups, self-deleting messages, encrypted attachments, location once/live + copy position (MGRS),
 // manual downgrade to grey, Back button, retention, restart with the encrypted local store, content-free push via ntfy.
+// 0.3.0: recovery key + own passcode at setup, lock screen, 3 wrong passcodes → recovery key → new passcode, change
+// passcode, "00" emergency wipe (device logged out on the server), login again with the recovery key (cross-signing,
+// trust levels and old messages come back), vault folder following moved.json.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, extname, dirname } from 'node:path';
@@ -63,6 +66,23 @@ async function send(p, text, timerClicks) {
   for (let i = 0; i < (timerClicks || 0); i++) await p.click('#cTimer');
   await p.fill('#draft', text); await p.click('#cSend');
 }
+const PC = '246810';
+/** After login/registration (0.3.0): write down the recovery key (or type it in), then set the passcode. */
+async function finishSetup(p, pc, rk) {
+  await p.waitForFunction(() => document.querySelector('#rkGo') || document.querySelector('#pcGo') || document.querySelector('#bAdd') || (document.querySelector('#sErr') && document.querySelector('#sErr').innerText), null, { timeout: 60000 });
+  let key = rk || null;
+  if (await p.$('#rkKey')) {
+    key = (await p.innerText('#rkKey')).replace(/\u200b/g, '').trim();
+    await p.fill('#rkLast', 'xxxx'); await p.click('#rkGo');
+    if (!(await p.innerText('#rkErr'))) throw new Error('wrong last 4 accepted');
+    await p.fill('#rkLast', key.replace(/\s+/g, '').slice(-4)); await p.click('#rkGo');
+  } else if (await p.$('#rkIn')) { await p.fill('#rkIn', rk); await p.click('#rkGo'); }
+  await p.waitForSelector('#pcGo', { timeout: 60000 });
+  await p.fill('#pc1', pc); await p.fill('#pc2', pc); await p.click('#pcGo');
+  await waitHome(p);
+  return key;
+}
+async function unlock(p, pc) { await p.waitForSelector('#lkIn', { timeout: 20000 }); await p.fill('#lkIn', pc); await p.click('#lkGo'); }
 async function waitHome(p) {
   await p.waitForFunction(() => document.querySelector('#bAdd') || (document.querySelector('#sErr') && document.querySelector('#sErr').innerText) || /fehlgeschlagen/.test(document.body.innerText), null, { timeout: 60000 });
   if (!(await p.$('#bAdd'))) throw new Error(p.who + ': not started: ' + ((await p.$('#sErr')) ? await p.innerText('#sErr') : await p.innerText('#app')));
@@ -84,8 +104,14 @@ try {
   await M.click('#mLogin');
   await M.fill('#sServer', HS); await M.fill('#sUser', adminName); await M.fill('#sPw', PW);
   await M.click('#sGo');
-  await waitHome(M);
-  ok(true, 'admin logs in, keys set up (cross-signing), chat list shown');
+  await M.waitForSelector('#rkKey', { timeout: 60000 });
+  ok(/^[1-9A-HJ-NP-Za-km-z]{4}( [1-9A-HJ-NP-Za-km-z]{4}){11}$/.test((await M.innerText('#rkKey')).replace(/\u200b/g, '').trim()), 'new account: recovery key shown (12 groups of 4)');
+  await shot(M, '06-recovery-key');
+  M.rk = await finishSetup(M, PC);
+  ok(true, 'admin logs in, keys set up (cross-signing), recovery key written down, passcode set, chat list shown');
+  ok(await M.evaluate(async () => { const c = SRC._debug().client; return (await c.getCrypto().isSecretStorageReady()) && !!(await c.getCrypto().getActiveSessionBackupVersion()); }), 'admin: secret storage ready and key backup active on the server');
+  const sealed = await M.evaluate(() => localStorage.getItem('src-session'));
+  ok(/^k1:/.test(sealed) && !sealed.includes('syt_'), 'session stored sealed with the passcode key (no access token readable)');
   await M.waitForFunction(() => document.querySelector('.bar .sub') && /Verbunden/.test(document.querySelector('.bar .sub').innerText), null, { timeout: 20000 });
   ok(true, 'status shows "Verbunden · geschlossener Server"');
   ok(await M.evaluate(() => SRC._debug().client.getCrypto().isCrossSigningReady()), 'admin: cross-signing ready');
@@ -106,7 +132,7 @@ try {
     await p.evaluate(([s, c]) => SRC.invite(s, c), [HS, code]);
     ok(await p.inputValue('#sServer') === HS && await p.inputValue('#sCode') === code, p.who + ': invite link fills in server and code');
     await p.fill('#sUser', user); await p.fill('#sName', name); await p.fill('#sPw', PW); await p.fill('#sPw2', PW);
-    await p.click('#sGo'); await waitHome(p);
+    await p.click('#sGo'); p.rk = await finishSetup(p, PC);
   }
   const B = await phone('bert'), C = await phone('clara');
   await register(B, 'bert' + RUN, 'Bert Huber', invB.code);
@@ -299,17 +325,107 @@ try {
   ok(!/Geheimer|Inhalt|Bert|bert/.test(pushed), 'push holds no message content and no sender: ' + pushed.slice(0, 160));
 
   /* ---------------- restart: encrypted local store keeps the keys */
-  await B.reload(); await B.waitForFunction(() => window.SRC_READY); await waitHome(B);
+  await B.reload(); await B.waitForSelector('#lkIn', { timeout: 20000 });
+  ok(!(await B.$('#bAdd')) && (await B.innerText('#app')).trim() === '', 'after restart: lock screen, nothing of the app behind it');
+  await shot(B, '07-lock');
+  await unlock(B, '111111');
+  await B.waitForFunction(() => /Noch 2 Versuche/.test(document.querySelector('#lkMsg').innerText), null, { timeout: 20000 });
+  ok(true, 'wrong passcode: "Falscher Code. Noch 2 Versuche."');
+  await unlock(B, PC); await waitHome(B);
+  ok(await B.evaluate(() => N.lockInfo().fails) === 0, 'right passcode opens, the counter is back at 0');
   await openChatWith(B, adminName); await seeText(B, 'Treffpunkt 0600 Parkplatz', 40000);
   ok(true, 'after restart B still reads old messages (keys from the encrypted local store)');
+  await backTo(B, 'list'); await B.click('#bLock'); await B.waitForSelector('#lkIn');
+  ok(true, 'lock button locks the running app'); await unlock(B, PC); await B.waitForFunction(() => document.querySelector('#lock').classList.contains('hidden'), null, { timeout: 20000 });
+
+  /* ---------------- 3 wrong passcodes → recovery key → new passcode (#29) */
+  await B.click('#bLock');
+  for (const w of ['000000', '123456', '999999']) { await unlock(B, w); await B.waitForFunction(() => !document.querySelector('#lkGo') || !document.querySelector('#lkGo').disabled, null, { timeout: 20000 }); }
+  await B.waitForSelector('#lkRk', { timeout: 20000 });
+  ok(!(await B.$('#lkIn')) && /3 falsche Codes/.test(await B.innerText('#lock')), 'after 3 wrong passcodes only the recovery key is offered');
+  await shot(B, '08-blocked');
+  ok((await B.evaluate(async () => (await N.lockTry('246810', true)).blocked)), 'blocked: even the right passcode does not open any more');
+  await B.fill('#lkRk', 'EsTx xxxx xxxx'); await B.click('#lkRkGo'); await B.waitForTimeout(500);
+  ok(/kein gültiger|passt nicht/.test(await B.innerText('#lkMsg')), 'wrong recovery key refused');
+  await B.fill('#lkRk', B.rk); await B.click('#lkRkGo');
+  await B.waitForSelector('#lkN1', { timeout: 20000 });
+  await B.fill('#lkN1', '00112233'); await B.fill('#lkN2', '00112233'); await B.click('#lkNew'); await B.waitForTimeout(300);
+  ok(/00/.test(await B.innerText('#lkMsg')), 'a new passcode starting with 00 is refused');
+  const PC2 = '13579135';
+  await B.fill('#lkN1', PC2); await B.fill('#lkN2', PC2); await B.click('#lkNew');
+  await B.waitForFunction(() => document.querySelector('#lock').classList.contains('hidden'), null, { timeout: 30000 });
+  ok(await B.evaluate(() => { const i = N.lockInfo(); return i.fails === 0 && !i.newpc && !i.blocked; }), 'recovery key + new passcode: open again, counter reset');
+  await B.reload(); await unlock(B, PC); await B.waitForFunction(() => /Noch 2/.test(document.querySelector('#lkMsg').innerText), null, { timeout: 20000 });
+  ok(true, 'the old passcode no longer works');
+  await unlock(B, PC2); await waitHome(B);
+  ok(true, 'the new passcode opens after a restart');
+
+  /* ---------------- change passcode in the settings */
+  await B.click('#bSet'); await B.click('#pPc');
+  await B.fill('#cpOld', 'falsch1'); await B.fill('#cp1', PC); await B.fill('#cp2', PC); await lastSheet(B).locator('[data-a=ok]').click();
+  await B.waitForFunction(() => /falsch/.test(document.querySelector('#cpErr').innerText), null, { timeout: 20000 });
+  ok(true, 'change passcode: wrong current passcode refused and counted');
+  await B.fill('#cpOld', PC2); await lastSheet(B).locator('[data-a=ok]').click();
+  await B.waitForFunction(() => !document.querySelector('.veil'), null, { timeout: 30000 });
+  ok(await B.evaluate(() => N.lockInfo().fails) === 0, 'passcode changed, counter reset');
+  ok(/Notlöschung/.test(await B.innerText('#app')) && /Fingerabdruck/.test(await B.innerText('#app')), 'settings show fingerprint switch info and the "00" emergency wipe switch');
+  await shot(B, '09-settings-lock');
   ok(await level(B, adminId) === 'green', 'after restart the trust level is still green');
   const dbs = await B.evaluate(async () => (await indexedDB.databases()).map(d => d.name));
   ok(dbs.some(n => /^srcomms-/.test(n)), 'crypto store is the SR_Comms one (' + dbs.filter(n => /srcomms/.test(n)).length + ' databases)');
 
+  /* ---------------- "00" emergency wipe (#30) */
+  const oldToken = await B.evaluate(() => SRC._debug().session.token);
+  await B.click('#pWipe'); await lastSheet(B).locator('[data-a=yes]').click();
+  ok(await B.evaluate(() => N.lockInfo().wipe), 'emergency wipe switched on (after the warning)');
+  await B.reload(); await unlock(B, '00999999');
+  await B.waitForFunction(() => /Noch 2/.test(document.querySelector('#lkMsg').innerText), null, { timeout: 20000 });
+  ok(true, '"00" + a wrong passcode does not wipe (counts as a wrong attempt)');
+  await unlock(B, '00' + PC);
+  await B.waitForSelector('#mInvite', { timeout: 30000 });
+  ok(true, '"00" + the right passcode wipes: the app starts like a fresh install');
+  const left = await B.evaluate(async () => ({ ls: Object.keys(localStorage).filter(k => !/^src-(wipe-pending|lastServer)$/.test(k)), idb: (await indexedDB.databases()).map(d => d.name).filter(n => /srcomms/.test(n)) }));
+  ok(left.ls.length === 0, 'wipe: no session, keys, passcode or settings left (' + JSON.stringify(left.ls) + ')');
+  let st = 0; for (let i = 0; i < 20 && st !== 401; i++) { await sleep(500); st = (await fetch(HS + '/_matrix/client/v3/account/whoami', { headers: { Authorization: 'Bearer ' + oldToken } })).status; }
+  ok(st === 401, 'wipe: this device is logged out on the server (old access token refused)');
+  await B.waitForFunction(async () => (await indexedDB.databases()).every(d => !/srcomms/.test(d.name)), null, { timeout: 20000 }).catch(() => { });
+  ok((await B.evaluate(async () => (await indexedDB.databases()).filter(d => /srcomms/.test(d.name)).length)) === 0, 'wipe: encrypted crypto store deleted');
+
+  /* ---------------- login again: the recovery key is required, everything comes back */
+  await B.click('#mLogin'); await B.fill('#sServer', HS); await B.fill('#sUser', 'bert' + RUN); await B.fill('#sPw', PW); await B.click('#sGo');
+  await B.waitForSelector('#rkIn', { timeout: 60000 });
+  ok(true, 'after the wipe the next login asks for the recovery key');
+  await shot(B, '10-recovery-enter');
+  await B.fill('#rkIn', M.rk); await B.click('#rkGo');
+  await B.waitForFunction(() => /passt nicht/.test(document.querySelector('#toastText').innerText), null, { timeout: 30000 });
+  ok(await B.$('#rkIn') !== null, 'another account\'s recovery key is refused');
+  await finishSetup(B, PC, B.rk);
+  ok(await B.evaluate(() => SRC._debug().client.getCrypto().isCrossSigningReady()), 'recovery key: cross-signing back (same identity, no new verification needed)');
+  await B.waitForFunction(u => SRC._test.level(u) === 'green', adminId, { timeout: 30000 });
+  ok(true, 'recovery key: trust levels back (admin green again)');
+  await M.waitForFunction(u => SRC._test.level(u) === 'green', bId, { timeout: 30000 });
+  ok(true, 'for the admin Bert stays green on his new device');
+  await openChatWith(B, adminName); await seeText(B, 'Treffpunkt 0600 Parkplatz', 60000);
+  ok(true, 'recovery key: old messages readable again (key backup on the server)');
+  await send(B, 'Wieder da nach Notlöschung');
+  await backTo(M, 'list'); await openChatWith(M, 'Bert'); await seeText(M, 'Wieder da nach Notlöschung', 40000);
+  ok(true, 'new device writes encrypted messages the admin can read');
+  await backTo(M, 'list'); await backTo(B, 'list');
+
+  /* ---------------- vault folder follows a moved vault (#28) */
+  const fm = await M.evaluate(async () => {
+    const files = { '/Stoic Ranger/vault/moved.json': { movedTo: '/Privat/Vault' }, '/Privat/Vault/moved.json': { movedTo: '/Privat/Vault2/' }, '/A/moved.json': { movedTo: '/B/' }, '/B/moved.json': { movedTo: '/A/' } };
+    const get = async p => files[p] ? { status: 200, body: new TextEncoder().encode(JSON.stringify(files[p])) } : { status: 404, body: new Uint8Array(0) };
+    return [await SRC._test.followMoved('/Stoic Ranger/vault/', get), await SRC._test.followMoved('Eigener/Ordner', get), await SRC._test.followMoved('/A/', get)];
+  });
+  ok(fm[0].folder === '/Privat/Vault2/' && fm[0].moved, 'vault folder follows moved.json, also two moves in a row');
+  ok(fm[1].folder === '/Eigener/Ordner/' && !fm[1].moved, 'own vault folder kept and normalised');
+  ok(fm[2].folder === '/B/', 'moved.json loop stops');
+
   /* ---------------- log out wipes the device */
   await backTo(C, 'list'); await C.click('#bSet'); await C.click('#pOut'); await lastSheet(C).locator('[data-a=yes]').click();
   await C.waitForSelector('#mInvite', { timeout: 30000 });
-  ok(await C.evaluate(() => localStorage.getItem('src-session')) === null, 'log out: session removed, back on the setup screen');
+  ok(await C.evaluate(() => localStorage.getItem('src-session')) === null && !(await C.evaluate(() => N.lockInfo().set)), 'log out: session and passcode removed, back on the setup screen');
 
   /* ---------------- map download job (Field Kit format FK-2, split files) */
   const job = await M.evaluate(() => SRC._test_mapJobFor({ id: 'tirol', name: 'Tirol', base: { file: 'tirol.pmtiles', bytes: 300, sha256: 'ab', parts: [{ file: 'tirol.pmtiles.001', bytes: 200, sha256: 'x' }, { file: 'tirol.pmtiles.002', bytes: 100, sha256: 'y' }] }, terrain: { file: 'tirol-terrain.pmtiles', bytes: 50 } }, '/StoicRanger_Maps/', true));

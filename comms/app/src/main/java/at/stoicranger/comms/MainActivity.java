@@ -3,7 +3,6 @@ package at.stoicranger.comms;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.KeyguardManager;
 import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
@@ -55,7 +54,8 @@ import java.util.Map;
  * The page talks only to the group's own Matrix server (the address the user entered, over Tailscale); every other
  * web address is blocked. Native code does only what a page can't, and what security needs:
  *  - FLAG_SECURE always (no screenshots, content hidden in the recent-apps view)
- *  - app lock with the phone's own lock (fingerprint or PIN) on start and after 30 s in the background
+ *  - own passcode (Lock, 0.3.0) on start and after 30 s in the background; fingerprint optional and switchable;
+ *    3 wrong passcodes → recovery key; optional "00" emergency wipe
  *  - small state encrypted with an Android Keystore key (Store); no Android backup (allowBackup=false)
  *  - keyboard without learning (incognito), clipboard entries marked sensitive and cleared after 60 s
  *  - camera only for scanning QR codes, location only when the user shares it, both asked at that moment
@@ -71,7 +71,7 @@ public class MainActivity extends Activity {
     static final String FIELD_KIT = "at.stoicranger.fieldkit";
     static final String LINK = "at.stoicranger.permission.LINK";
     static final String FIELD_KIT_LINK = "content://at.stoicranger.fieldkit.link";
-    private static final int REQ_CAMERA = 21, REQ_LOCATION = 22, REQ_NOTIFY = 23, REQ_PICK = 31, REQ_SAVE = 32, REQ_UNLOCK = 41;
+    private static final int REQ_CAMERA = 21, REQ_LOCATION = 22, REQ_NOTIFY = 23, REQ_PICK = 31, REQ_SAVE = 32;
     private static final long LOCK_AFTER_MS = 30000, CLIP_CLEAR_MS = 60000;
     private static final long PICK_MAX = 100L * 1024 * 1024;
 
@@ -81,7 +81,7 @@ public class MainActivity extends Activity {
     private SrWebView web;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private volatile String serverHost = "";
-    private boolean lockOn = true, locked = false, authRunning = false;
+    private boolean locked = false, authRunning = false;
     private long stoppedAt = 0;
     private String camCb, locCb, pickCb, saveCb;
     private long pickMax = PICK_MAX;
@@ -120,7 +120,6 @@ public class MainActivity extends Activity {
         current = new WeakReference<MainActivity>(this);
         wipeShared();
         serverHost = getSharedPreferences("src-shell", MODE_PRIVATE).getString("host", "");
-        lockOn = getSharedPreferences("src-shell", MODE_PRIVATE).getBoolean("lock", true);
         web = new SrWebView(this);
         web.incognito = getSharedPreferences("src-shell", MODE_PRIVATE).getBoolean("incognito", true);
         setContentView(web);
@@ -140,7 +139,8 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome(debug));
         takeIntent(getIntent());
-        locked = lockOn && deviceSecure();
+        locked = Lock.isSet(this);          // a new window always starts locked
+        finishWipeLater();
         web.loadUrl(ORIGIN + "/www/index.html");
     }
 
@@ -159,11 +159,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
-        if (!authRunning && lockOn && deviceSecure() && (locked || (stoppedAt > 0 && System.currentTimeMillis() - stoppedAt > LOCK_AFTER_MS))) {
-            locked = true;
-            js("window.SRC && SRC.locked && SRC.locked()");
-            askUnlock();
-        }
+        if (!authRunning && Lock.isSet(this) && (locked || (stoppedAt > 0 && System.currentTimeMillis() - stoppedAt > LOCK_AFTER_MS))) setLocked(true);
     }
     @Override protected void onResume() { super.onResume(); inForeground = true; js("window.SRC && SRC.resume && SRC.resume()"); }
     @Override protected void onPause() { super.onPause(); inForeground = false; }
@@ -174,20 +170,25 @@ public class MainActivity extends Activity {
     }
     @Override protected void onDestroy() { super.onDestroy(); wipeShared(); }
 
-    private boolean deviceSecure() {
-        KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
-        return km != null && km.isDeviceSecure();
+    /** Logs a wiped device out on the Pi (only if a wipe left its marker behind). */
+    private void finishWipeLater() {
+        final Context c = getApplicationContext();
+        new Thread(new Runnable() { @Override public void run() { Lock.finishWipe(c); } }, "wipe").start();
     }
-    @SuppressWarnings("deprecation")
-    private void askUnlock() {
-        if (authRunning) return;
-        KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
-        Intent i = km == null ? null : km.createConfirmDeviceCredentialIntent("SR_Comms entsperren", "Fingerabdruck, Muster oder PIN des Handys");
-        if (i == null) { setLocked(false); return; }      // no screen lock on the phone: nothing to ask
-        authRunning = true;
-        startActivityForResult(i, REQ_UNLOCK);
+    /** "00" + passcode (#30): wipe, then start again like a fresh install. */
+    private void wipeNow() {
+        locked = false;
+        web.loadUrl("about:blank");
+        Lock.wipe(this);
+        web.clearCache(true);
+        web.clearHistory();
+        wipeShared();
+        serverHost = "";
+        finishWipeLater();
+        ui.postDelayed(new Runnable() { @Override public void run() { web.loadUrl(ORIGIN + "/www/index.html"); } }, 400);
     }
     private void setLocked(boolean on) {
+        if (!on && Lock.isSet(this) && !Lock.open()) on = true;      // only the passcode, recovery key or fingerprint open
         locked = on;
         if (on) wipeShared();
         js(on ? "window.SRC && SRC.locked && SRC.locked()" : "window.SRC && SRC.unlocked && SRC.unlocked()");
@@ -222,12 +223,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req == REQ_UNLOCK) {
-            authRunning = false;
-            if (res == RESULT_OK) setLocked(false);
-            else { locked = true; js("window.SRC && SRC.locked && SRC.locked()"); }
-            return;
-        }
         if (req == REQ_PICK) {
             authRunning = false;
             final String cb = pickCb; pickCb = null;
@@ -304,20 +299,57 @@ public class MainActivity extends Activity {
                 getSharedPreferences("src-shell", MODE_PRIVATE).edit().putString("host", serverHost).apply();
             } catch (Exception ignored) { }
         }
-        @JavascriptInterface public void setLock(final boolean on) {
+        // ---------- own passcode (0.3.0, REMARKS #29-#32; Lock / LockCore / Bio) ----------
+        @JavascriptInterface public String lockInfo() { try { return new JSONObject(Lock.info(MainActivity.this)).put("locked", locked).toString(); } catch (Exception e) { return "{}"; } }
+        @JavascriptInterface public void lockNow() { ui.post(new Runnable() { @Override public void run() { if (Lock.isSet(MainActivity.this)) setLocked(true); } }); }
+        @JavascriptInterface public boolean isLocked() { return locked; }
+        @JavascriptInterface public String lockSetup(String pc, String rk) {
+            String r = Lock.setup(MainActivity.this, pc, rk);
+            if (r.contains("\"ok\":true")) ui.post(new Runnable() { @Override public void run() { locked = false; } });
+            return r;
+        }
+        /** Unlock with the passcode (wipe = 1: "00" + passcode wipes when switched on). → SRCallback(cb, {ok, wipe, fails, blocked}) */
+        @JavascriptInterface public void lockTry(final String cb, final String input, final int wipe) {
+            new Thread(new Runnable() { @Override public void run() {
+                final String r = Lock.attempt(MainActivity.this, input, wipe == 1);
+                ui.post(new Runnable() { @Override public void run() {
+                    if (r.contains("\"wipe\":true")) { wipeNow(); return; }
+                    if (r.contains("\"ok\":true") && wipe == 1) setLocked(false);
+                    else if (r.contains("\"blocked\":true")) setLocked(true);
+                    answer(cb, r);
+                }});
+            }}, "lock").start();
+        }
+        @JavascriptInterface public void lockRecover(final String cb, final String rk) {
+            new Thread(new Runnable() { @Override public void run() {
+                final String r = Lock.recover(MainActivity.this, rk);
+                ui.post(new Runnable() { @Override public void run() { if (r.contains("\"ok\":true")) setLocked(false); answer(cb, r); } });
+            }}, "lock").start();
+        }
+        @JavascriptInterface public void lockChange(final String cb, final String pc) {
+            new Thread(new Runnable() { @Override public void run() { answer(cb, Lock.change(MainActivity.this, pc)); } }, "lock").start();
+        }
+        @JavascriptInterface public String lockSetRecovery(String rk) { return Lock.setRecovery(MainActivity.this, rk); }
+        @JavascriptInterface public void lockWipeArm(boolean on) { Lock.setWipe(MainActivity.this, on); }
+        @JavascriptInterface public void lockReset() { Lock.reset(MainActivity.this); ui.post(new Runnable() { @Override public void run() { locked = false; } }); }
+        @JavascriptInterface public void bioOn(final String cb) {
             ui.post(new Runnable() { @Override public void run() {
-                lockOn = on;
-                getSharedPreferences("src-shell", MODE_PRIVATE).edit().putBoolean("lock", on).apply();
-                if (locked && (!on || !deviceSecure())) setLocked(false);
-                else if (locked) js("window.SRC && SRC.locked && SRC.locked()");
+                authRunning = true;
+                Lock.bioOn(MainActivity.this, new Bio.Done() { @Override public void done(boolean ok, String msg) { authRunning = false; answer(cb, okJson(ok, msg)); } });
             }});
         }
-        @JavascriptInterface public void lockNow() {
-            ui.post(new Runnable() { @Override public void run() { if (lockOn && deviceSecure()) { setLocked(true); askUnlock(); } } });
+        @JavascriptInterface public void bioOff() { Lock.bioOff(MainActivity.this); }
+        @JavascriptInterface public void bioUnlock(final String cb) {
+            ui.post(new Runnable() { @Override public void run() {
+                if (authRunning) { answer(cb, okJson(false, "busy")); return; }
+                authRunning = true;
+                Lock.bioUnlock(MainActivity.this, new Bio.Done() { @Override public void done(boolean ok, String msg) {
+                    authRunning = false;
+                    if (ok) setLocked(false);
+                    answer(cb, okJson(ok, msg));
+                }});
+            }});
         }
-        @JavascriptInterface public void unlock() { ui.post(new Runnable() { @Override public void run() { if (locked) askUnlock(); } }); }
-        @JavascriptInterface public boolean deviceLock() { return deviceSecure(); }
-        @JavascriptInterface public boolean isLocked() { return locked; }
         @JavascriptInterface public void setIncognitoKeyboard(final boolean on) {
             ui.post(new Runnable() { @Override public void run() {
                 web.incognito = on;
@@ -436,7 +468,11 @@ public class MainActivity extends Activity {
                 JSONObject fk = new JSONObject(b == null ? "{}" : b.getString("json", "{}"));
                 if (fk.has("error")) return "{\"ok\":false,\"reason\":\"fkerror\"}";
                 if (!fk.optString("url").startsWith("https://") || fk.optString("password").isEmpty()) return "{\"ok\":false,\"reason\":\"nonc\"}";
-                JSONObject cfg = new JSONObject().put("url", fk.optString("url")).put("user", fk.optString("user")).put("folder", Store.folder(fk.optString("folder", "/Stoic Ranger/")) + "vault/");
+                // Vault folder (#28): Field Kit's own vault folder when its link shares it ("vaultFolder"), else the default
+                // <data folder>/vault/; a vault moved in Field Kit is then found through moved.json (page: vaultFolder()).
+                String vf = fk.optString("vaultFolder", "");
+                JSONObject cfg = new JSONObject().put("url", fk.optString("url")).put("user", fk.optString("user"))
+                    .put("folder", vf.isEmpty() ? Store.folder(fk.optString("folder", "/Stoic Ranger/")) + "vault/" : Store.folder(vf));
                 Store.ncSet(MainActivity.this, cfg, fk.optString("password"));
                 return "{\"ok\":true}";
             } catch (SecurityException e) {
