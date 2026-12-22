@@ -1,11 +1,14 @@
-/* SR_Comms 0.2.0 — secure group messenger for a closed Stoic Ranger group.
+/* SR_Comms 0.3.0 — secure group messenger for a closed Stoic Ranger group.
    Matrix (matrix-js-sdk + Rust crypto, always end-to-end encrypted) against the group's own Synapse on the Pi,
    reached through Tailscale. Trust levels: green = verified in person by QR, orange = verified in a live call by
    comparing 7 symbols, grey = not verified (gets no keys). Everything the page keeps is in memory or in the encrypted
-   crypto store (IndexedDB, key from the Android Keystore); small state goes through N.stateGet/N.stateSet. */
+   crypto store (IndexedDB, key from the Android Keystore); small state goes through N.stateGet/N.stateSet.
+   0.3.0: own passcode for the whole app (#31) with the recovery key (Matrix secret storage + key backup on the Pi,
+   encrypted with that key), 3 wrong passcodes → recovery key (#29), optional "00" emergency wipe (#30), fingerprint
+   switchable (#32), vault folder selectable and moved vaults followed (#28). */
 import { sdk, cryptoApi, jsQR, qrcode } from '../lib/mx.js';
 
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const T = sdk.EventType || {};
 const NS = 'at.stoicranger.comms';
 const EV_GREEN_ONLY = NS + '.green_only';          // room state {enabled: bool}
@@ -18,6 +21,7 @@ const RETENTION = [['7 Tagen', 7 * 86400e3], ['30 Tagen', 30 * 86400e3], ['90 Ta
 const VAULT_MAX = 100 * 1024 * 1024, ATTACH_MAX = 20 * 1024 * 1024;
 
 /* ---------------------------------------------------------------- helpers */
+const SCREENS = {}, MOUNT = {};
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -57,10 +61,16 @@ const S = {
   get(k, d) { try { const v = N.stateGet(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { N.stateSet(k, v == null ? null : JSON.stringify(v)); },
 };
-let prefs = Object.assign({ lock: true, keyboard: true, receipts: false, retention: 1, mapsWifi: true }, S.get('prefs', {}));
-let levels = S.get('levels', {});                 // userId → 'green' | 'orange' | 'grey' (manual downgrade)
+let prefs = Object.assign({ keyboard: true, receipts: false, retention: 1, mapsWifi: true }, S.get('prefs', {}));
+let levels = {};                                  // userId → 'green' | 'orange' | 'grey' (manual downgrade); loaded after unlock
 const savePrefs = () => S.set('prefs', prefs);
-const saveLevels = () => S.set('levels', levels);
+const saveLevels = () => { S.set('levels', levels); backupLevels(); };
+/** The secret part of the state can only be read once the passcode has opened the app (0.3.0). */
+function loadSecrets() {
+  session = S.get('session', null); levels = S.get('levels', {}) || {};
+  seenTx.clear(); for (const t of S.get('seenTx', []) || []) seenTx.add(t);
+  const k = S.get('ssss', null); ssss = k && k.id && k.key ? { id: k.id, key: unb64any(k.key) } : null;
+}
 
 /* ---------------------------------------------------------------- navigation and the Back button */
 // One step per press: close the open sheet/dialog → previous page → home → "again to close" (Stoic Ranger standard 8.1).
@@ -69,6 +79,7 @@ let lastBackHome = 0;
 window.SRC = window.SRC || {};
 SRC.back = function () {
   if (!$('lock').classList.contains('hidden')) return true;
+  if (GATES.includes(top().name) && !nav.closers.length) { if (Date.now() - lastBackHome < 2000) return false; lastBackHome = Date.now(); toast('Zum Schließen noch einmal Zurück drücken', 2000); return true; }
   if (nav.closers.length) { const c = nav.closers.pop(); try { c(); } catch (e) { } return true; }
   if (nav.stack.length > 1) { nav.stack.pop(); render(); return true; }
   if (!client) return false;
@@ -101,8 +112,9 @@ function confirmSheet(title, text, okLabel, danger) {
 }
 
 /* ---------------------------------------------------------------- Matrix client */
-let client = null, session = S.get('session', null), syncState = 'STOPPED', isAdmin = false, syncedAt = 0;
-const seenTx = new Set(S.get('seenTx', []));
+let client = null, session = null, syncState = 'STOPPED', isAdmin = false, syncedAt = 0;
+let ssss = null;            // {id, key}: the recovery key = default secret storage key of the account (0.3.0)
+const seenTx = new Set();
 function rememberTx(id) { seenTx.add(id); S.set('seenTx', [...seenTx].slice(-300)); }
 const verifs = new Map();   // requests in progress, by other user id
 
@@ -110,7 +122,11 @@ async function startClient(pw) {
   const s = session;
   N.setServer(s.server);
   client = sdk.createClient({ baseUrl: s.server, userId: s.userId, accessToken: s.token, deviceId: s.deviceId,
-    verificationMethods: ['m.sas.v1', 'm.qr_code.show.v1', 'm.qr_code.scan.v1', 'm.reciprocate.v1'], timelineSupport: false });
+    verificationMethods: ['m.sas.v1', 'm.qr_code.show.v1', 'm.qr_code.scan.v1', 'm.reciprocate.v1'], timelineSupport: false,
+    cryptoCallbacks: {
+      getSecretStorageKey: async ({ keys }) => (ssss && keys[ssss.id] ? [ssss.id, ssss.key] : null),
+      cacheSecretStorageKey: (id, info, key) => { ssss = { id, key: new Uint8Array(key) }; },
+    } });
   await client.initRustCrypto({ useIndexedDB: true, cryptoDatabasePrefix: 'srcomms-' + s.deviceId, storageKey: N.storeKey() });
   const cr = client.getCrypto();
   cr.globalBlacklistUnverifiedDevices = true;            // keys only for devices of verified people (#8)
@@ -126,11 +142,10 @@ async function startClient(pw) {
   syncedAt = 0;
   await new Promise(res => { if (client.isInitialSyncComplete()) return res(); const f = st => { if (st === 'PREPARED' || st === 'ERROR') { client.off(sdk.ClientEvent.Sync, f); res(); } }; client.on(sdk.ClientEvent.Sync, f); });
   syncedAt = Date.now();
-  // Cross-signing: once per account (needs the password once). Without it nobody can verify us.
-  if (!(await cr.isCrossSigningReady())) {
-    const password = pw || await askPassword('Einmal das Passwort eingeben, um die Schlüssel dieses Kontos einzurichten.');
-    if (password) await cr.bootstrapCrossSigning({ authUploadDeviceSigningKeys: async (req) => req({ type: 'm.login.password', identifier: { type: 'm.id.user', user: s.userId }, password }) });
-  }
+  // Cross-signing (without it nobody can verify us) and, since 0.3.0, the recovery key and the own passcode.
+  if (N.lockInfo().set) {
+    if (!(await cr.isCrossSigningReady())) { try { await cr.bootstrapCrossSigning({ authUploadDeviceSigningKeys: authWith(pw) }); } catch (e) { console.warn('cross-signing', e); } }
+  } else await setupLock(pw);
   try { const r = await client.http.authedRequest('GET', '/users/' + encodeURIComponent(s.userId) + '/admin', undefined, undefined, { prefix: '/_synapse/admin/v1' }); isAdmin = !!(r && r.admin); } catch (e) { isAdmin = false; }
   N.setIncognitoKeyboard(prefs.keyboard);
   setupPush();
@@ -151,8 +166,146 @@ async function logoutLocal() {
   try { client && client.stopClient(); } catch (e) { }
   try { client && await client.clearStores(); } catch (e) { }
   client = null; session = null; S.set('session', null); S.set('levels', null); levels = {};
+  for (const n of ['storeKey', 'seenTx', 'ssss']) S.set(n, null);
+  ssss = null; seenTx.clear(); N.lockReset();
   N.pushUnregister(); nav.stack = []; render();
 }
+
+/* ---------------------------------------------------------------- recovery key and own passcode (0.3.0, #29-#32) */
+/** Password for the account's key upload, asked only when the server wants it. */
+function authWith(pw) {
+  return async (req) => {
+    const password = pw || await askPassword('Einmal das Passwort eingeben, um die Schlüssel dieses Kontos einzurichten.');
+    if (!password) throw new Error('Ohne Passwort können die Schlüssel nicht eingerichtet werden.');
+    pw = password;
+    return req({ type: 'm.login.password', identifier: { type: 'm.id.user', user: session.userId }, password });
+  };
+}
+const GATES = ['rkshow', 'rkenter', 'pcset'];
+let gateDone = null;
+/** Full screens the setup must pass (recovery key, passcode). Resolves with what the screen returns. */
+function gate(name, args) { return new Promise(res => { gateDone = res; busy(false); nav.closers.splice(0).forEach(c => { try { c(); } catch (e) { } }); nav.stack = [Object.assign({ name }, args || {})]; app.dataset.screen = ''; render(); }); }
+function passGate(v) { const f = gateDone; gateDone = null; if (f) f(v); }
+
+/** After login (or the update from 0.2.0): recovery key (new, or the account's existing one), then the passcode. */
+async function setupLock(pw) {
+  const cr = client.getCrypto(), auth = authWith(pw);
+  if (await client.secretStorage.hasKey()) {
+    for (;;) {
+      const r = await gate('rkenter');
+      if (r.reset) {
+        busy(true, 'Neue Schlüssel werden erstellt…');
+        try { await cr.bootstrapCrossSigning({ setupNewCrossSigning: true, authUploadDeviceSigningKeys: auth }); } finally { busy(false); }
+        await newRecovery();
+        break;
+      }
+      busy(true, 'Schlüssel wird geprüft…');
+      let ok = false; try { ok = await useRecoveryKey(r.text, auth); } catch (e) { console.warn(e); toast(errMsg(e)); } finally { busy(false); }
+      if (ok) break;
+      toast('Dieser Wiederherstellungsschlüssel passt nicht.');
+    }
+  } else {
+    if (!(await cr.isCrossSigningReady())) { busy(true, 'Schlüssel werden eingerichtet…'); try { await cr.bootstrapCrossSigning({ authUploadDeviceSigningKeys: auth }); } finally { busy(false); } }
+    await newRecovery();
+  }
+  for (;;) {
+    const p = await gate('pcset', { mode: 'first' });
+    busy(true, 'Code wird gespeichert…');
+    const r = await N.lockSetup(p.pc, B64.enc(ssss.key)); busy(false);
+    if (!r.ok) { toast(r.msg || 'Nicht gespeichert.'); continue; }
+    S.set('ssss', { id: ssss.id, key: B64.enc(ssss.key) });
+    if (p.bio) { const b = await N.bioOn(); if (!b.ok && b.msg !== 'cancelled') toast(b.msg); }
+    break;
+  }
+}
+/** A recovery key typed in: checked against the account, then cross-signing, message keys and trust levels come back. */
+async function useRecoveryKey(text, auth) {
+  let key; try { key = cryptoApi.decodeRecoveryKey(String(text || '').trim()); } catch (e) { return false; }
+  const id = await client.secretStorage.getDefaultKeyId(); const ki = id && await client.secretStorage.getKey(id);
+  if (!ki || !(await client.secretStorage.checkKey(key, ki[1]))) return false;
+  ssss = { id, key };
+  const cr = client.getCrypto();
+  if (!(await cr.isCrossSigningReady())) await cr.bootstrapCrossSigning({ authUploadDeviceSigningKeys: auth });
+  try {
+    await cr.loadSessionBackupPrivateKeyFromSecretStorage(); await cr.checkKeyBackupAndEnable();
+    cr.restoreKeyBackup().then(() => scheduleRender()).catch(e => console.warn('restore backup', e));
+  } catch (e) { console.warn('backup', e); }
+  try { const t = await client.secretStorage.get(NS + '.levels'); if (t) { levels = Object.assign({}, JSON.parse(t), levels); S.set('levels', levels); trustCache.clear(); } } catch (e) { console.warn('levels', e); }
+  return true;
+}
+/** New recovery key: shown once, then secret storage (cross-signing keys, trust levels) and a new key backup on the Pi. */
+async function newRecovery() {
+  const cr = client.getCrypto();
+  const gen = await cr.createRecoveryKeyFromPassphrase();
+  await gate('rkshow', { key: gen.encodedPrivateKey });
+  busy(true, 'Wiederherstellung wird eingerichtet…');
+  try { await cr.bootstrapSecretStorage({ createSecretStorageKey: async () => gen, setupNewSecretStorage: true, setupNewKeyBackup: true }); }
+  finally { busy(false); }
+  if (!ssss || !ssss.key) ssss = { id: await client.secretStorage.getDefaultKeyId(), key: gen.privateKey };
+  backupLevels(true);
+}
+let lvTimer = null;
+/** Trust levels also live in secret storage (encrypted with the recovery key), so they come back after a wipe. */
+function backupLevels(now) {
+  clearTimeout(lvTimer);
+  const go = () => { if (client && ssss) client.secretStorage.store(NS + '.levels', JSON.stringify(levels)).catch(e => console.warn('levels backup', e)); };
+  if (now) go(); else lvTimer = setTimeout(go, 1500);
+}
+const pcRule = pc => !pc || pc.length < 6 ? 'Der Code braucht mindestens 6 Zeichen.' : pc.startsWith('00') ? 'Der Code darf nicht mit 00 beginnen (00 ist für die Notlöschung reserviert).' : pc.length > 64 ? 'Der Code ist zu lang.' : '';
+const groupKey = k => esc(k).replace(/ /g, '&#8203; ');
+
+SCREENS.rkshow = (t) => `<div class="screen"><div class="scroll"><div class="pad stack" style="max-width:520px;margin:0 auto">
+  <h2 style="font-family:Cinzel,serif;margin:16px 0 0;font-size:22px;overflow-wrap:anywhere;hyphens:auto">Wiederherstellungsschlüssel</h2>
+  <div class="note">Schreib diesen Schlüssel auf Papier ab und bewahre ihn sicher auf, nicht im Handy und nicht in einer Cloud. Du brauchst ihn nach 3 falschen Codes, nach der Notlöschung „00“, nach dem Abmelden und auf einem neuen Handy. Damit kommen deine Bestätigungen (Grün/Orange) und alte Nachrichten zurück.</div>
+  <div class="rkey mono" id="rkKey">${groupKey(t.key)}</div>
+  <button class="btn line" id="rkCopy">Kopieren (wird nach 60 s gelöscht)</button>
+  <label class="f">Zur Kontrolle die letzten 4 Zeichen eingeben<input id="rkLast" autocapitalize="off" autocorrect="off" autocomplete="off" maxlength="8"></label>
+  <div class="err" id="rkErr"></div>
+  <button class="btn wide" id="rkGo">Aufgeschrieben, weiter</button>
+</div></div></div>`;
+MOUNT.rkshow = (t) => {
+  $('rkCopy').onclick = () => { N.copySensitive(t.key); toast('Kopiert. Die Zwischenablage wird nach 60 s gelöscht.'); };
+  $('rkGo').onclick = () => {
+    const last = t.key.replace(/\s+/g, '').slice(-4);
+    if ($('rkLast').value.replace(/\s+/g, '') !== last) { $('rkErr').textContent = 'Die letzten 4 Zeichen stimmen nicht. Bitte den Schlüssel genau abschreiben.'; return; }
+    passGate(true);
+  };
+};
+SCREENS.rkenter = () => `<div class="screen"><div class="scroll"><div class="pad stack" style="max-width:520px;margin:0 auto">
+  <h2 style="font-family:Cinzel,serif;margin:16px 0 0;font-size:22px;overflow-wrap:anywhere;hyphens:auto">Wiederherstellungsschlüssel eingeben</h2>
+  <div class="note">Dieses Konto hat schon einen Wiederherstellungsschlüssel (von früher, vor dem Abmelden oder der Notlöschung, oder von einem anderen Handy). Gib ihn ein: Dann bist du für die anderen weiter bestätigt, und deine Bestätigungen und alten Nachrichten kommen zurück.</div>
+  <label class="f">Wiederherstellungsschlüssel<textarea id="rkIn" rows="3" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" class="mono"></textarea></label>
+  <button class="btn wide" id="rkGo">Weiter</button>
+  <button class="btn line" id="rkLost">Schlüssel verloren</button>
+</div></div></div>`;
+MOUNT.rkenter = () => {
+  $('rkGo').onclick = () => passGate({ text: $('rkIn').value });
+  $('rkLost').onclick = async () => {
+    if (await confirmSheet('Neu anfangen?', 'Ohne den alten Schlüssel bekommst du neue Konto-Schlüssel und einen neuen Wiederherstellungsschlüssel. Alle anderen sehen dich dann als Grau und müssen dich neu bestätigen (QR oder Anruf); alte Nachrichten kannst du nicht mehr lesen. Dein Konto-Passwort wird gebraucht.', 'Neu anfangen', true)) passGate({ reset: true });
+  };
+};
+SCREENS.pcset = (t) => {
+  const li = N.lockInfo();
+  return `<div class="screen"><div class="scroll"><div class="pad stack" style="max-width:520px;margin:0 auto">
+  <h2 style="font-family:Cinzel,serif;margin:16px 0 0;font-size:22px;overflow-wrap:anywhere;hyphens:auto">Code für SR_Comms</h2>
+  <div class="note">Dieser Code öffnet SR_Comms: beim Start und nach 30 Sekunden im Hintergrund. Er gilt nur für SR_Comms auf diesem Handy, nicht für das Handy selbst. Mindestens 6 Zeichen, nicht mit 00 am Anfang. Nach 3 falschen Codes hintereinander öffnet nur noch der Wiederherstellungsschlüssel.</div>
+  <label class="f">Code<input id="pc1" type="password" inputmode="numeric" autocomplete="new-password"></label>
+  <label class="f">Code wiederholen<input id="pc2" type="password" inputmode="numeric" autocomplete="new-password"></label>
+  <button class="btn line" id="pcAbc" style="align-self:flex-start;min-height:36px">Buchstaben-Tastatur</button>
+  ${li.bioAvail ? `<label class="chk"><input type="checkbox" id="pcBio" checked> <span class="grow">Auch mit Fingerabdruck entsperren (in den Einstellungen abschaltbar)</span></label>` : ''}
+  <div class="err" id="pcErr"></div>
+  <button class="btn wide" id="pcGo">Code festlegen</button>
+</div></div></div>`;
+};
+MOUNT.pcset = () => {
+  $('pcAbc').onclick = () => { for (const i of [$('pc1'), $('pc2')]) i.inputMode = i.inputMode === 'numeric' ? 'text' : 'numeric'; $('pc1').focus(); };
+  $('pcGo').onclick = () => {
+    const a = $('pc1').value, b = $('pc2').value, bad = pcRule(a);
+    if (bad) { $('pcErr').textContent = bad; return; }
+    if (a !== b) { $('pcErr').textContent = 'Die beiden Codes sind nicht gleich.'; return; }
+    passGate({ pc: a, bio: !!($('pcBio') && $('pcBio').checked) });
+  };
+};
 
 /* ---------------------------------------------------------------- trust levels */
 const LV_NAME = { green: 'Grün · persönlich bestätigt', orange: 'Orange · per Anruf bestätigt', grey: 'Grau · unbestätigt' };
@@ -301,13 +454,13 @@ function render() {
   const fn = SCREENS[t.name] || SCREENS.list;
   if (t.name === 'chat' && app.dataset.screen === 'chat' + t.roomId && $('msgs')) { updateChat(t, atBottom); return; }
   if (t.name === 'map' && app.dataset.screen === 'map' + t.key) return;
+  if (GATES.includes(t.name) && app.dataset.screen === t.name) return;   // setup screens: keep what was typed
   app.dataset.screen = t.name + (t.roomId || t.key || '');
   app.innerHTML = fn(t);
   const ns = app.querySelector('.scroll'); if (ns && scrollTop) ns.scrollTop = scrollTop;
   if (draft != null && $('draft')) $('draft').value = draft;
   (MOUNT[t.name] || (() => { }))(t);
 }
-const SCREENS = {}, MOUNT = {};
 
 /* Field Kit link: what each refusal really means (0.2.0) */
 const FK_REASONS = {
@@ -539,6 +692,9 @@ function onVerificationRequest(req) {
   if (req.phase !== cryptoApi.VerificationPhase.Requested) return;
   const wait = !syncedAt ? 5000 : 5000 - (Date.now() - syncedAt);
   if (wait > 0) { setTimeout(() => onVerificationRequest(req), wait); return; }
+  if (typeof req.timeout === 'number' && req.timeout <= 0) return;                 // expired (requests live 10 min)
+  try { const room = req.roomId && client.getRoom(req.roomId); const ev = room && req.transactionId && room.findEventById(req.transactionId); if (ev && Date.now() - ev.getTs() > 10 * 60e3) return; } catch (e) { }   // replayed from the history (e.g. after a wipe)
+  if (GATES.includes(top().name)) { setTimeout(() => onVerificationRequest(req), 3000); return; }   // first the setup (0.3.0)
   if (req.transactionId) { if (seenTx.has(req.transactionId)) return; rememberTx(req.transactionId); }
   const from = req.otherUserId;
   const v = verifs.get(from); if (v && (v.req === req || (v.req.transactionId && v.req.transactionId === req.transactionId))) return;
@@ -848,7 +1004,8 @@ async function sendVault(room) {
     const head = new TextEncoder().encode('SRC1');
     const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, u8));
     const blob = new Uint8Array(4 + 12 + ct.length); blob.set(head, 0); blob.set(iv, 4); blob.set(ct, 16);
-    const folder = (nc.folder || '/Stoic Ranger/vault/').replace(/\/?$/, '/') + 'comms/';
+    busy(true, 'Vault-Ordner wird geprüft…');
+    const folder = (await vaultFolder()) + 'comms/';
     const name = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('') + '.bin';
     busy(true, 'Wird hochgeladen…');
     await ncMkdirs(folder);
@@ -861,6 +1018,28 @@ async function sendVault(room) {
     await sendContent(room, { msgtype: 'm.text', body: 'Vault-Paket: ' + p.name + ' (SR_Comms nötig)', [EV_VAULT]: { v: 1, name: p.name, type: p.type, size: u8.length, host, token, key: b64u(keyBytes), exp: exp.getTime() } }, TIMERS[msgTimer][1]);
   } catch (e) { toast('Vault-Paket nicht gesendet: ' + (e.message || e)); }
   busy(false);
+}
+/* Vault folder (0.3.0, #28): chosen in the settings or taken over from SR Field Kit. A vault moved in Field Kit leaves
+   moved.json {movedTo} in its old folder; SR_Comms follows it (several moves in a row too) and keeps the new folder. */
+const VAULT_DEFAULT = '/Stoic Ranger/vault/';
+function normFolder(f) { f = String(f || '').trim().replace(/\\/g, '/'); if (!f) return ''; if (!f.startsWith('/')) f = '/' + f; if (!f.endsWith('/')) f += '/'; return /(^|\/)\.\.?(\/|$)/.test(f) ? '' : f.replace(/\/{2,}/g, '/'); }
+/** get(path) → {status, body: Uint8Array}. Returns {folder, moved}. */
+async function followMoved(start, get) {
+  let f = normFolder(start) || VAULT_DEFAULT; const seen = new Set([f]); let moved = false;
+  for (let i = 0; i < 5; i++) {
+    let r; try { r = await get(f + 'moved.json'); } catch (e) { break; }
+    if (!r || r.status !== 200) break;
+    let to = ''; try { to = normFolder(JSON.parse(new TextDecoder().decode(r.body)).movedTo); } catch (e) { break; }
+    if (!to || seen.has(to)) break;
+    seen.add(to); f = to; moved = true;
+  }
+  return { folder: f, moved };
+}
+async function vaultFolder() {
+  const nc = N.ncGet();
+  const r = await followMoved(nc.folder || VAULT_DEFAULT, path => N.nc('GET', path, null));
+  if (r.moved) { N.ncSet({ url: nc.url, user: nc.user, folder: r.folder }, null); toast('Der Vault ist umgezogen: SR_Comms nutzt jetzt ' + r.folder); }
+  return r.folder;
 }
 async function ncMkdirs(folder) { let p = ''; for (const seg of folder.split('/').filter(Boolean)) { p += '/' + seg; await N.nc('MKCOL', p + '/', null); } }
 async function openVault(v) {
@@ -1027,7 +1206,7 @@ MOUNT.info = (t) => {
 
 /* ---------------- settings */
 SCREENS.settings = () => {
-  const nc = N.ncGet(); const push = N.pushState(); const maps = N.mapList();
+  const nc = N.ncGet(); const push = N.pushState(); const maps = N.mapList(); const li = N.lockInfo();
   const sw = (id, on, l, h) => `<button class="set" id="${id}"><div class="grow"><div class="l">${l}</div><div class="h">${h}</div></div><div class="sw ${on ? 'on' : ''}"></div></button>`;
   const fixed = (l, h) => `<div class="set">${icon('lock', 'lock-ic')}<div class="grow"><div class="l">${l}</div><div class="h">${h}</div></div></div>`;
   return `<div class="screen"><div class="bar"><button class="ib flat" id="sBack" aria-label="Zurück">${icon('back')}</button><h1>Einstellungen</h1></div><div class="scroll" style="padding-bottom:24px">
@@ -1035,18 +1214,23 @@ SCREENS.settings = () => {
   ${fixed('Ende-zu-Ende-Verschlüsselung', 'Matrix (Olm/Megolm), nicht abschaltbar')}
   ${fixed('Schlüssel nur an bestätigte Geräte', 'Graue Geräte bekommen nichts')}
   ${fixed('Gruppenschlüssel-Wechsel', 'Täglich, alle 100 Nachrichten, bei jedem Austritt')}
-  ${fixed('Lokale Daten verschlüsselt', 'Schlüssel im Android Keystore, kein Android-Backup, Verlauf nur im Speicher')}
+  ${fixed('Eigener Code', 'Beim Öffnen und nach 30 s im Hintergrund; nach 3 falschen Codes nur mit dem Wiederherstellungsschlüssel')}
+  ${fixed('Lokale Daten verschlüsselt', 'Mit deinem Code und dem Android Keystore, kein Android-Backup, Verlauf nur im Speicher')}
   ${fixed('Bildschirmschutz', 'Keine Screenshots, Inhalt in der App-Übersicht verborgen')}
   ${fixed('Push ohne Inhalt', 'Über ntfy auf dem Pi, nur „Neue Nachricht“, kein Google')}
   <div class="sec">Einstellbar</div>
-  ${sw('pLock', prefs.lock, 'App-Sperre', 'Fingerabdruck oder PIN beim Öffnen')}
   ${sw('pKey', prefs.keyboard, 'Inkognito-Tastatur', 'Tastatur lernt keine Wörter')}
   ${sw('pRec', prefs.receipts, 'Lesebestätigungen', 'Andere sehen, wann du gelesen hast')}
   ${isAdmin ? `<button class="set" id="pRet"><div class="grow"><div class="l">Server löscht Nachrichten nach</div><div class="h">Admin: gilt für Räume, die du verwaltest</div></div><div class="v">${RETENTION[prefs.retention][0]}</div></button>` : ''}
+  <div class="sec">Sperre und Notfall</div>
+  <button class="set" id="pPc"><div class="grow"><div class="l">Code ändern</div><div class="h">Neuer Code für SR_Comms auf diesem Handy</div></div><div class="v">ändern</div></button>
+  ${li.bioAvail || li.bioOn ? sw('pBio', li.bioOn, 'Mit Fingerabdruck entsperren', li.bioOn ? 'Aus: nur der Code öffnet SR_Comms, niemand kann mit deinem Finger entsperren' : 'Aus: nur der Code öffnet SR_Comms') : `<div class="set"><div class="grow"><div class="l">Mit Fingerabdruck entsperren</div><div class="h">Nicht verfügbar (Android 9+ mit Fingerabdruck und Displaysperre nötig). Nur der Code öffnet SR_Comms.</div></div></div>`}
+  ${sw('pWipe', li.wipe, 'Notlöschung mit „00“', li.wipe ? '„00“ vor deinem Code löscht SR_Comms auf diesem Handy und meldet es am Server ab' : 'Aus')}
+  <button class="set" id="pRk"><div class="grow"><div class="l">Neuer Wiederherstellungsschlüssel</div><div class="h">Wenn der alte verloren ist oder jemand ihn gesehen hat</div></div><div class="v">erstellen</div></button>
   <div class="sec">Benachrichtigungen</div>
   <button class="set" id="pPush"><div class="grow"><div class="l">Push über ntfy</div><div class="h">${push.endpoint ? 'Aktiv' + (push.distributor ? ' · ' + esc(push.distributor) : '') : push.distributor ? 'Wird eingerichtet…' : 'ntfy-App fehlt: installieren und dort den Server ' + esc(ntfyUrl()) + ' eintragen'}</div></div><div class="v">${push.endpoint ? 'an' : 'aus'}</div></button>
   <div class="sec">Vault (Nextcloud)</div>
-  <button class="set" id="pNc"><div class="grow"><div class="l">${nc.set ? esc(nc.url) : 'Nicht eingerichtet'}</div><div class="h">${nc.set ? esc(nc.user) + ' · Ordner ' + esc(nc.folder || '/Stoic Ranger/vault/') : 'Für Vault-Pakete: eigene Nextcloud mit App-Passwort'}</div></div><div class="v">${nc.set ? 'ändern' : 'einrichten'}</div></button>
+  <button class="set" id="pNc"><div class="grow"><div class="l">${nc.set ? esc(nc.url) : 'Nicht eingerichtet'}</div><div class="h">${nc.set ? esc(nc.user) + ' · Vault-Ordner ' + esc(nc.folder || VAULT_DEFAULT) : 'Für Vault-Pakete: eigene Nextcloud mit App-Passwort'}</div></div><div class="v">${nc.set ? 'ändern' : 'einrichten'}</div></button>
   <div class="sec">Karten</div>
   <button class="set" id="pMaps"><div class="grow"><div class="l">${maps.length ? maps.length + ' Karte(n) auf dem Handy' : 'Keine Offline-Karte'}</div><div class="h">Field-Kit-Format (StoicRanger_Maps auf Nextcloud)</div></div><div class="v">verwalten</div></button>
   <div class="sec">Server und Konto</div>
@@ -1056,7 +1240,26 @@ SCREENS.settings = () => {
 };
 MOUNT.settings = () => {
   $('sBack').onclick = () => SRC.back();
-  $('pLock').onclick = () => { prefs.lock = !prefs.lock; savePrefs(); N.setLock(prefs.lock); render(); };
+  $('pPc').onclick = () => changePasscodeSheet();
+  if ($('pBio')) $('pBio').onclick = async () => {
+    if (N.lockInfo().bioOn) { N.bioOff(); toast('Fingerabdruck aus: nur der Code öffnet SR_Comms.'); render(); return; }
+    const r = await N.bioOn(); if (r.ok) toast('Fingerabdruck an.'); else if (r.msg !== 'cancelled') toast(r.msg); render();
+  };
+  $('pWipe').onclick = async () => {
+    if (N.lockInfo().wipe) { N.lockWipeArm(false); toast('Notlöschung aus.'); render(); return; }
+    if (await confirmSheet('Notlöschung einschalten?', 'Wer „00“ vor deinen Code tippt (Code 246810 → 00246810), löscht SR_Comms auf diesem Handy, statt es zu öffnen: Sitzung, Schlüssel, verschlüsselte Daten, Nextcloud-Zugang, Einstellungen, temporäre Dateien. Das Gerät wird am Server abgemeldet. Danach geht es nur mit Konto-Passwort und Wiederherstellungsschlüssel weiter. Das lässt sich nicht rückgängig machen. Nur mit dem richtigen Code nach „00“ wird gelöscht.', 'Einschalten', true)) { N.lockWipeArm(true); toast('Notlöschung an.'); render(); }
+  };
+  $('pRk').onclick = async () => {
+    if (!(await confirmSheet('Neuer Wiederherstellungsschlüssel?', 'Der alte Schlüssel gilt danach nicht mehr, auf keinem Handy. Schreib den neuen gleich auf Papier ab.', 'Erstellen'))) return;
+    try {
+      await newRecovery();
+      const r = await N.lockSetRecovery(B64.enc(ssss.key));
+      if (!r.ok) throw new Error(r.msg);
+      S.set('ssss', { id: ssss.id, key: B64.enc(ssss.key) });
+      toast('Neuer Wiederherstellungsschlüssel gilt.');
+    } catch (e) { busy(false); toast('Nicht erstellt: ' + errMsg(e)); }
+    home(); go('settings');
+  };
   $('pKey').onclick = () => { prefs.keyboard = !prefs.keyboard; savePrefs(); N.setIncognitoKeyboard(prefs.keyboard); render(); };
   $('pRec').onclick = () => { prefs.receipts = !prefs.receipts; savePrefs(); render(); };
   if ($('pRet')) $('pRet').onclick = async () => {
@@ -1071,6 +1274,29 @@ MOUNT.settings = () => {
   $('pMy').onclick = () => showMyCode();
   $('pOut').onclick = async () => { if (await confirmSheet('Abmelden?', 'Dieses Gerät wird abgemeldet, alle Schlüssel und Chats darauf werden gelöscht. Ohne anderes Gerät sind alte Nachrichten dann weg.', 'Abmelden', true)) { busy(true, 'Abmelden…'); try { await client.logout(true); } catch (e) { } busy(false); logoutLocal(); } };
 };
+function changePasscodeSheet() {
+  sheet(`<h2>Code ändern</h2>
+    <label class="f">Jetziger Code<input id="cpOld" type="password" inputmode="numeric" autocomplete="off"></label>
+    <label class="f">Neuer Code<input id="cp1" type="password" inputmode="numeric" autocomplete="new-password"></label>
+    <label class="f">Neuer Code wiederholen<input id="cp2" type="password" inputmode="numeric" autocomplete="new-password"></label>
+    <div class="note">Mindestens 6 Zeichen, nicht mit 00 am Anfang. Falsche Eingaben beim jetzigen Code zählen zu den 3 Versuchen.</div>
+    <div class="err" id="cpErr"></div>
+    <div class="btns"><button class="btn line" data-a="x">Abbrechen</button><button class="btn" data-a="ok">Ändern</button></div>`, (el, close) => {
+    const err = t => { el.querySelector('#cpErr').textContent = t; };
+    el.querySelector('[data-a=x]').onclick = close;
+    el.querySelector('[data-a=ok]').onclick = async () => {
+      const old = el.querySelector('#cpOld').value, a = el.querySelector('#cp1').value, b = el.querySelector('#cp2').value;
+      const bad = pcRule(a); if (bad) return err(bad);
+      if (a !== b) return err('Die beiden neuen Codes sind nicht gleich.');
+      busy(true, 'Code wird geprüft…');
+      const r = await N.lockTry(old, false);
+      if (!r.ok) { busy(false); if (r.blocked) { close(); return; } return err('Der jetzige Code ist falsch. Noch ' + (r.max - r.fails) + ' Versuch(e).'); }
+      const c = await N.lockChange(a); busy(false);
+      if (!c.ok) return err(c.msg || 'Nicht geändert.');
+      close(); toast('Neuer Code gilt.');
+    };
+  });
+}
 function ncSheet() {
   const nc = N.ncGet();
   sheet(`<h2>Nextcloud für Vault-Pakete</h2>
@@ -1078,16 +1304,18 @@ function ncSheet() {
     <label class="f">Adresse<input id="nUrl" inputmode="url" autocapitalize="off" value="${esc(nc.url || '')}" placeholder="https://cloud.stoic-ranger.com"></label>
     <label class="f">Benutzer<input id="nUser" autocapitalize="off" value="${esc(nc.user || '')}"></label>
     <label class="f">App-Passwort (nicht das Hauptpasswort)<input id="nPw" type="password" placeholder="${nc.set ? 'unverändert lassen' : ''}"></label>
-    <label class="f">Ordner<input id="nFolder" value="${esc(nc.folder || '/Stoic Ranger/vault/')}"></label>
+    <label class="f">Vault-Ordner auf Nextcloud<input id="nFolder" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(nc.folder || VAULT_DEFAULT)}"></label>
+    <div class="note">Gleicher Ordner wie der Vault in SR Field Kit (dort: Vault › Ordner). SR_Comms legt seine Pakete im Unterordner comms/ ab. Zieht der Vault in Field Kit um, folgt SR_Comms automatisch.</div>
     <div class="err" id="nErr"></div>
     <div class="btns"><button class="btn line" data-a="x">Abbrechen</button><button class="btn" data-a="ok">Speichern</button></div>`, (el, close) => {
     el.querySelector('[data-a=x]').onclick = close;
-    el.querySelector('[data-a=fk]').onclick = () => { const r = N.ncFromFieldKit(); if (r.ok) { toast('Von Field Kit übernommen.'); close(); render(); } else el.querySelector('#nErr').textContent = FK_REASONS[r.reason] || ('Nicht möglich (' + (r.reason || 'unbekannt') + '). Bitte unten von Hand eintragen.'); };
+    el.querySelector('[data-a=fk]').onclick = () => { const r = N.ncFromFieldKit(); if (r.ok) { toast('Von Field Kit übernommen.'); close(); render(); vaultFolder().then(() => render()).catch(() => { }); } else el.querySelector('#nErr').textContent = FK_REASONS[r.reason] || ('Nicht möglich (' + (r.reason || 'unbekannt') + '). Bitte unten von Hand eintragen.'); };
     el.querySelector('[data-a=ok]').onclick = () => {
-      const url = el.querySelector('#nUrl').value.trim().replace(/\/+$/, ''), user = el.querySelector('#nUser').value.trim(), pw = el.querySelector('#nPw').value, folder = el.querySelector('#nFolder').value.trim() || '/Stoic Ranger/vault/';
+      const url = el.querySelector('#nUrl').value.trim().replace(/\/+$/, ''), user = el.querySelector('#nUser').value.trim(), pw = el.querySelector('#nPw').value, folder = normFolder(el.querySelector('#nFolder').value) || VAULT_DEFAULT;
       if (!/^https:\/\//.test(url)) { el.querySelector('#nErr').textContent = 'Die Adresse muss mit https:// beginnen.'; return; }
       if (!user || (!pw && !nc.set)) { el.querySelector('#nErr').textContent = 'Benutzer und App-Passwort eingeben.'; return; }
       N.ncSet({ url, user, folder }, pw || null); close(); render(); toast('Nextcloud gespeichert.');
+      vaultFolder().then(() => render()).catch(() => { });
     };
   });
 }
@@ -1137,11 +1365,72 @@ SRC.pushEndpoint = async function (endpoint) {
 };
 SRC.pushRemoved = async function (endpoint) { if (!client || !endpoint) return; try { await client.setPusher({ kind: null, app_id: 'at.stoicranger.comms', pushkey: endpoint }); } catch (e) { } };
 
-/* ---------------- app lock (#8): the Java shell shows the system lock; the page hides everything until unlocked */
-function lockNow() { if (!prefs.lock) { toast('Die App-Sperre ist in den Einstellungen aus.'); return; } $('lock').classList.remove('hidden'); N.lockNow(); }
-SRC.locked = function () { $('lock').classList.remove('hidden'); };
-SRC.unlocked = function () { $('lock').classList.add('hidden'); if (client) scheduleRender(); };
-$('unlockBtn').onclick = () => N.unlock();
+/* ---------------- own passcode lock (0.3.0, #29-#32): the page shows the lock screen, Java checks the passcode */
+let unlockWait = null, bioAsked = false;
+function lockNow() { if (!N.lockInfo().set) { toast('Noch kein Code festgelegt.'); return; } N.lockNow(); }
+function renderLock(msg) {
+  const li = N.lockInfo(), L = $('lock');
+  const head = `<img src="img/emblem.svg" alt="Stoic Ranger"><div class="name">SR_Comms gesperrt</div>`;
+  if (li.newpc && li.open) {
+    L.innerHTML = head + `<div class="note">Wiederherstellungsschlüssel angenommen. Leg jetzt einen neuen Code fest (mindestens 6 Zeichen, nicht mit 00 am Anfang).</div>
+      <input id="lkN1" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Neuer Code"><input id="lkN2" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Neuer Code wiederholen">
+      <div class="err" id="lkMsg">${esc(msg || '')}</div><button class="btn" id="lkNew">Code festlegen</button>`;
+    $('lkNew').onclick = async () => {
+      const a = $('lkN1').value, bad = pcRule(a);
+      if (bad) return renderLock(bad); if (a !== $('lkN2').value) return renderLock('Die beiden Codes sind nicht gleich.');
+      $('lkNew').disabled = true; const r = await N.lockChange(a);
+      if (!r.ok) return renderLock(r.msg); SRC.unlocked();
+    };
+    return;
+  }
+  if (li.blocked || renderLock.rk) {
+    L.innerHTML = head + `<div class="note">${li.blocked ? li.max + ' falsche Codes hintereinander. SR_Comms öffnet sich jetzt nur noch mit dem Wiederherstellungsschlüssel.' : 'Mit dem Wiederherstellungsschlüssel öffnen und danach einen neuen Code festlegen.'}</div>
+      <textarea id="lkRk" rows="3" class="mono" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="Wiederherstellungsschlüssel"></textarea>
+      <div class="err" id="lkMsg">${esc(msg || '')}</div><button class="btn" id="lkRkGo">Mit Schlüssel öffnen</button>
+      ${li.blocked ? '' : '<button class="btn line" id="lkBack">Zurück zum Code</button>'}`;
+    $('lkRkGo').onclick = async () => {
+      let key; try { key = cryptoApi.decodeRecoveryKey($('lkRk').value.trim()); } catch (e) { return renderLock('Das ist kein gültiger Wiederherstellungsschlüssel.'); }
+      $('lkRkGo').disabled = true; const r = await N.lockRecover(B64.enc(key));
+      if (!r.ok) return renderLock(r.msg || 'Dieser Wiederherstellungsschlüssel passt nicht.');
+      renderLock.rk = false; renderLock();
+    };
+    if ($('lkBack')) $('lkBack').onclick = () => { renderLock.rk = false; renderLock(); };
+    return;
+  }
+  L.innerHTML = head + `<input id="lkIn" type="password" inputmode="numeric" autocomplete="off" placeholder="Code" aria-label="Code">
+    <div class="err" id="lkMsg">${esc(msg || '')}</div>
+    <button class="btn" id="lkGo">Entsperren</button>
+    ${li.bioNow ? '<button class="btn line" id="lkBio">Fingerabdruck</button>' : ''}
+    <button class="ib flat lklink" id="lkAbc">Buchstaben-Tastatur</button>
+    <button class="ib flat lklink" id="lkForgot">Code vergessen? Wiederherstellungsschlüssel</button>`;
+  const go = async () => {
+    const v = $('lkIn').value; if (!v) return;
+    $('lkGo').disabled = true; $('lkGo').textContent = 'Wird geprüft…';
+    const r = await N.lockTry(v, true);
+    if (r.wipe) return;                                  // the app starts again from scratch
+    if (r.ok) return;                                    // SRC.unlocked() follows
+    renderLock(r.blocked ? '' : 'Falscher Code. Noch ' + (r.max - r.fails) + ' Versuch' + (r.max - r.fails === 1 ? '' : 'e') + '.');
+  };
+  $('lkGo').onclick = go;
+  $('lkIn').onkeydown = e => { if (e.key === 'Enter') go(); };
+  $('lkAbc').onclick = () => { $('lkIn').inputMode = $('lkIn').inputMode === 'numeric' ? 'text' : 'numeric'; $('lkIn').blur(); $('lkIn').focus(); };
+  $('lkForgot').onclick = () => { renderLock.rk = true; renderLock(); };
+  if ($('lkBio')) $('lkBio').onclick = () => askBio();
+}
+async function askBio() { const r = await N.bioUnlock(); if (!r.ok && r.msg && !['cancelled', 'off', 'busy'].includes(r.msg)) renderLock(r.msg === 'changed' ? 'Am Handy wurde ein Fingerabdruck geändert: Fingerabdruck-Entsperren ist aus. Bitte den Code eingeben.' : r.msg === 'blocked' ? '' : r.msg); }
+function showLock() {
+  nav.closers.slice().forEach(c => { try { c(); } catch (e) { } });
+  $('lock').classList.remove('hidden'); renderLock.rk = false; renderLock();
+  if (!bioAsked && N.lockInfo().bioNow) { bioAsked = true; askBio(); }
+}
+SRC.locked = function () { bioAsked = false; showLock(); };
+SRC.unlocked = function () {
+  const li = N.lockInfo();
+  if (li.newpc) { $('lock').classList.remove('hidden'); renderLock(); return; }
+  $('lock').classList.add('hidden'); $('lock').innerHTML = '';
+  if (unlockWait) { const f = unlockWait; unlockWait = null; f(); }
+  if (client) scheduleRender();
+};
 SRC.resume = function () { if (client) { expiryLoop(); scheduleRender(); } };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleRender(); });
 
@@ -1150,10 +1439,11 @@ SRC.version = VERSION;
 SRC.toast = (m) => toast(m);
 SRC.takeInvite = function () { const i = N.takeInvite(); if (i && i.server && i.code) SRC.invite(i.server, i.code); };
 SRC._debug = () => ({ client, levels, prefs, session, rooms: rooms().map(r => r.roomId) });
-SRC._test = { setLevel, sendRule, richRule, level, trackVerification, startContact, parseGeo, encryptAttachment, decryptAttachment, openRoom, sdk };
+SRC._test = { followMoved, setLevel, sendRule, richRule, level, trackVerification, startContact, parseGeo, encryptAttachment, decryptAttachment, openRoom, sdk };
 (async function boot() {
-  N.setLock(prefs.lock);
-  if (N.isLocked()) SRC.locked();
+  const li = N.lockInfo();
+  if (li.set && (li.locked || !li.open || li.newpc)) await new Promise(res => { unlockWait = res; SRC.locked(); });
+  loadSecrets();
   if (!session) SRC.takeInvite();
   if (session) {
     render();

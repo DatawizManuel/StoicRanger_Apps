@@ -6,7 +6,7 @@ Standing rule: data is never lost. Migrations only add or convert, after a backu
 
 | Where | What | Protection |
 |---|---|---|
-| SharedPreferences `src-state` | page state: `session` (server, user id, device id, access token), `storeKey` (key of the crypto store), `levels` (trust levels per user), `prefs` (settings), `lastServer` | every value AES-256-GCM with an Android Keystore key |
+| SharedPreferences `src-state` | page state (0.3.0: secret values sealed with the passcode master key): `session` (server, user id, device id, access token), `storeKey` (key of the crypto store), `levels` (trust levels per user), `prefs` (settings), `lastServer` | every value AES-256-GCM with an Android Keystore key |
 | IndexedDB `srcomms-<deviceId>::matrix-sdk-crypto*` | the device's Matrix keys and group keys (Rust crypto store) | encrypted with `storeKey` |
 | SharedPreferences `src-nc` | Nextcloud address, user, folder; app password | password AES-256-GCM (Keystore) |
 | SharedPreferences `src-push`, `src-shell`, `src-mapdl`, `src-mapnames` | push token/endpoint, server host, lock/keyboard switches, map download job, map names | nothing secret |
@@ -17,6 +17,16 @@ Log out deletes the session, the trust levels and the crypto store. Nothing goes
 
 0.2.0: new key `seenTx` in `src-state` (ids of verification requests already shown, last 300). Nothing converted.
 An update from 0.1.0 signed with the Stoic Ranger key installs over it; a differently signed test build must be uninstalled first (log in again, the account stays on the server).
+
+0.3.0 (own passcode, #31): new prefs `src-lock` (passcode and recovery-key copies of the master key, each also
+Keystore-encrypted; attempt counter; wipe switch), `src-bio` (fingerprint copy, Keystore key "src-bio" that needs a
+fingerprint), `src-wipe` (only while a wipe's server logout is pending). New state key `ssss` (recovery key, sealed).
+Conversion when the first passcode is set: the secret values `session`, `storeKey`, `levels`, `seenTx` get a second
+layer (master key, prefix `k1:`). Before that, the whole `src-state` is copied to `src-state-bak`; every converted
+value is read back and compared; only then the copy is deleted. On any error the copy is put back and nothing changes
+(the app asks again). The old `lock` switch in `src-shell` is no longer used (left in place). Nothing else converted.
+On the server: the account gets secret storage + a key backup (account data / room_keys), encrypted with the recovery
+key; the Pi cannot read them.
 
 Future versions: new keys only; `prefs` gains new fields with defaults (`Object.assign(defaults, saved)`).
 

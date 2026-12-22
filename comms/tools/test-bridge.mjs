@@ -45,5 +45,7 @@ ok(!/android:enableOnBackInvokedCallback/.test(man), 'manifest: no enableOnBackI
 ok(/<uses-permission android:name="at.stoicranger.permission.LINK"/.test(man), 'manifest: uses the Stoic Ranger LINK permission (Field Kit link)');
 ok(!/<permission android:name="at.stoicranger.permission.LINK"/.test(man), 'manifest: does not declare LINK (a declaration blocks the install next to a Field Kit with another key, 0.2.0)');
 ok(/FLAG_SECURE/.test(main), 'MainActivity sets FLAG_SECURE');
+ok(/USE_BIOMETRIC/.test(man), 'manifest: USE_BIOMETRIC for fingerprint unlock (0.3.0)');
+ok(!/KeyguardManager/.test(main), 'MainActivity: no phone-lock fallback, the own passcode is the only way in (0.3.0)');
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED');
 process.exit(fails ? 1 : 0);

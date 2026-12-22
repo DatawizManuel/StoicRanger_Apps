@@ -30,15 +30,59 @@ final class Store {
     private Store() { }
 
     // ---------- page state ----------
+    /** 0.3.0: the secret part of the state is also encrypted with the master key K from the passcode (Lock, #31). */
+    static final String[] SECRET = {"session", "storeKey", "levels", "seenTx", "ssss"};
+    static boolean secret(String name) { for (String n : SECRET) if (n.equals(name)) return true; return false; }
+
     static String get(Context c, String name) {
         String enc = c.getSharedPreferences(STATE, Context.MODE_PRIVATE).getString(safe(name), "");
-        return enc.isEmpty() ? "" : decrypt(enc);
+        String v = enc.isEmpty() ? "" : decrypt(enc);
+        if (!v.startsWith(LockCore.SEAL)) return v;                 // not sealed (settings, or 0.2.0 data before the passcode)
+        byte[] k = Lock.key(); if (k == null) return "";           // locked
+        String o = LockCore.open(k, v); return o == null ? "" : o;
     }
     static boolean set(Context c, String name, String value) {
         SharedPreferences.Editor e = c.getSharedPreferences(STATE, Context.MODE_PRIVATE).edit();
         if (value == null || value.isEmpty()) e.remove(safe(name));
-        else { String enc = encrypt(value); if (enc.isEmpty()) return false; e.putString(safe(name), enc); }
+        else {
+            String plain = value;
+            if (secret(name)) {
+                byte[] k = Lock.key();
+                if (k != null) { try { plain = LockCore.seal(k, value); } catch (Exception x) { return false; } }
+                else if (Lock.isSet(c)) return false;              // locked: nothing secret is written unsealed
+            }
+            String enc = encrypt(plain); if (enc.isEmpty()) return false; e.putString(safe(name), enc);
+        }
         return e.commit();
+    }
+    /**
+     * When the first passcode is set (update from 0.2.0, or a new login): seal the secret values that are still only
+     * Keystore-encrypted. Standing rule "never lose data": a copy of the state is kept first, every value is read back
+     * after sealing, and the copy is removed only when all of them are right.
+     */
+    static synchronized boolean sealLegacy(Context c, byte[] k) {
+        SharedPreferences st = c.getSharedPreferences(STATE, Context.MODE_PRIVATE), bak = c.getSharedPreferences(STATE + "-bak", Context.MODE_PRIVATE);
+        SharedPreferences.Editor be = bak.edit().clear();
+        for (java.util.Map.Entry<String, ?> en : st.getAll().entrySet()) if (en.getValue() instanceof String) be.putString(en.getKey(), (String) en.getValue());
+        if (!be.commit()) return false;
+        try {
+            for (String n : SECRET) {
+                String enc = st.getString(n, ""); if (enc.isEmpty()) continue;
+                String v = decrypt(enc);
+                if (v.isEmpty()) throw new Exception("unreadable " + n);
+                if (v.startsWith(LockCore.SEAL)) { if (LockCore.open(k, v) == null) throw new Exception("other key " + n); continue; }
+                String sealed = encrypt(LockCore.seal(k, v));
+                if (sealed.isEmpty() || !st.edit().putString(n, sealed).commit()) throw new Exception("write " + n);
+                if (!v.equals(LockCore.open(k, decrypt(st.getString(n, ""))))) throw new Exception("check " + n);
+            }
+        } catch (Exception e) {
+            SharedPreferences.Editor back = st.edit().clear();         // put the copy back as it was
+            for (java.util.Map.Entry<String, ?> en : bak.getAll().entrySet()) if (en.getValue() instanceof String) back.putString(en.getKey(), (String) en.getValue());
+            back.commit();
+            return false;
+        }
+        bak.edit().clear().commit();
+        return true;
     }
     private static String safe(String n) { return n == null ? "" : n.replaceAll("[^A-Za-z0-9_.-]", "_"); }
 
@@ -76,6 +120,11 @@ final class Store {
     /** Log out: everything of this app's own state goes (the crypto store is deleted by the page). */
     static void wipe(Context c) {
         c.getSharedPreferences(STATE, Context.MODE_PRIVATE).edit().clear().commit();
+    }
+
+    /** Emergency wipe: the Keystore key goes, so anything left over can never be decrypted again. */
+    static void forgetKey() {
+        try { KeyStore ks = KeyStore.getInstance("AndroidKeyStore"); ks.load(null); ks.deleteEntry(KEY); } catch (Exception ignored) { }
     }
 
     // ---------- Android Keystore (AES-256-GCM) ----------

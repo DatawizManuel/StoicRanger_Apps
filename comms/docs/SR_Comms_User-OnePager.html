@@ -40,7 +40,7 @@ footer { margin-top: auto; font-size: 8pt; color: #666; display: flex; justify-c
 <h2>Einrichten (einmal, ca. 10 Minuten)</h2>
 <div class="step"><div class="n">1</div><div><p><b>Tailscale</b> installieren (Play Store), mit eigenem Konto anmelden und die <b>Einladung vom Admin annehmen</b>. Tailscale muss an sein, wenn du SR_Comms benutzt.</p></div></div>
 <div class="step"><div class="n">2</div><div><p><b>SR_Comms-App</b> (APK vom Admin) installieren. Android fragt einmal, ob Installationen aus dieser Quelle erlaubt sind: zulassen.</p></div></div>
-<div class="step"><div class="n">3</div><div><p><b>Einladungslink</b> antippen oder den Einladungs-QR mit der Kamera scannen: SR_Comms öffnet sich mit Server und Code. Benutzername, Anzeigename und ein Passwort (mind. 12 Zeichen) wählen › <b>Konto anlegen</b>.</p></div></div>
+<div class="step"><div class="n">3</div><div><p><b>Einladungslink</b> antippen oder den Einladungs-QR mit der Kamera scannen: SR_Comms öffnet sich mit Server und Code. Benutzername, Anzeigename und ein Passwort (mind. 12 Zeichen) wählen › <b>Konto anlegen</b>. Dann den <b>Wiederherstellungsschlüssel auf Papier abschreiben</b> und einen <b>Code für SR_Comms</b> festlegen (mind. 6 Zeichen, nicht mit 00 am Anfang).</p></div></div>
 <div class="step"><div class="n">4</div><div><p><b>Push:</b> App <b>ntfy</b> installieren, dort in den Einstellungen den Server vom Admin eintragen (endet auf <code>:9444</code>). In SR_Comms › Einstellungen › <b>Push über ntfy</b> antippen. Die Benachrichtigung zeigt nur „Neue Nachricht“.</p></div></div>
 <div class="step"><div class="n">5</div><div><p><b>Bestätigen lassen</b> (siehe rechts). Vorher bist du <b>Grau</b> und siehst noch nichts.</p></div></div>
 </div>
@@ -78,12 +78,13 @@ footer { margin-top: auto; font-size: 8pt; color: #666; display: flex; justify-c
 <h2>Sicherheit – bitte beachten</h2>
 <div class="box"><ul>
 <li>Symbole stimmen nicht? <b>„Stimmt nicht“</b> tippen und nicht weiterschreiben, dem Admin melden.</li>
-<li>App-Sperre (Fingerabdruck/PIN) eingeschaltet lassen, keine Screenshots möglich.</li>
-<li>Es gibt keine Sicherung der Schlüssel: <b>Handy weg = alte Nachrichten weg.</b> Sofort dem Admin melden.</li>
+<li><b>Code</b> öffnet SR_Comms; Fingerabdruck geht auch, in den Einstellungen abschaltbar (dann nur der Code). <b>3 falsche Codes</b> → nur noch mit dem Wiederherstellungsschlüssel.</li>
+<li><b>Wiederherstellungsschlüssel</b> auf Papier, nicht im Handy: damit kommen auf einem neuen Handy oder nach dem Löschen Bestätigungen und Nachrichten zurück. Handy weg: sofort dem Admin melden.</li>
+<li><b>Notlöschung</b> (Einstellungen, freiwillig): <code>00</code> vor dem Code löscht SR_Comms auf dem Handy.</li>
 <li>Einladungscodes und APK nur vom Admin, nie weiterleiten.</li>
 </ul></div>
 </div>
 </div>
 
-<footer><span>SR_Comms · Kurzanleitung für Mitglieder · Version 0.2.0 · Stand 16.12.2026</span><span>Fragen: an den Admin der Gruppe</span></footer>
+<footer><span>SR_Comms · Kurzanleitung für Mitglieder · Version 0.3.0 · Stand 22.12.2026</span><span>Fragen: an den Admin der Gruppe</span></footer>
 </div></body></html>

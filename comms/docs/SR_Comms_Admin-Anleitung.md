@@ -1,6 +1,6 @@
 # SR_Comms – Anleitung für den Admin
 
-**Version 0.2.0 · Stand 16.12.2026** · gilt für App 0.2.0 und das Server-Paket 0.1.0 (für 0.2.0 unverändert)
+**Version 0.3.0 · Stand 22.12.2026** · gilt für App 0.3.0 und das Server-Paket 0.1.0 (für 0.2.0 und 0.3.0 unverändert)
 Diese Anleitung wird mit jeder Änderung an App oder Server mit aktualisiert (siehe Änderungen am Ende).
 
 SR_Comms ist ein verschlüsselter Messenger für eine geschlossene Gruppe (bis 100 Personen). Der Server läuft
@@ -65,7 +65,11 @@ Belegter Port? Dann z. B. `MX_PORT=9543 NTFY_PORT=9544 ./setup.sh`.
    War vorher eine anders signierte Test-Version drauf: diese erst deinstallieren, dann neu anmelden (dein Konto auf
    dem Server bleibt).
 2. SR_Comms öffnen › **Anmelden** › Server-Adresse, Admin-Name, Passwort.
-3. Einmalig wird dein Schlüssel eingerichtet. In der Liste steht „Verbunden · geschlossener Server".
+3. Einmalig wird dein Schlüssel eingerichtet. Dann zeigt die App deinen **Wiederherstellungsschlüssel**
+   (12 Vierergruppen): auf Papier abschreiben, die letzten 4 Zeichen zur Kontrolle eingeben. Danach legst du den
+   **Code für SR_Comms** fest (siehe Abschnitt 5a). In der Liste steht „Verbunden · geschlossener Server".
+   Update von 0.2.0: beim ersten Start von 0.3.0 kommen Wiederherstellungsschlüssel und Code genauso, einmalig;
+   deine Chats und Bestätigungen bleiben.
 4. Push: **ntfy** installieren (F-Droid oder Play Store), in ntfy unter *Einstellungen* den Standard-Server auf die
    Push-Adresse (`…:9444`) setzen. Dann in SR_Comms › Einstellungen › *Push über ntfy* antippen.
 
@@ -73,6 +77,10 @@ Belegter Port? Dann z. B. `MX_PORT=9543 NTFY_PORT=9544 ./setup.sh`.
    wenn Field Kit vor SR_Comms installiert wurde und mit demselben Stoic-Ranger-Schlüssel signiert ist. Sonst sagt die
    App genau, warum nicht, und du trägst Adresse, Benutzer und ein eigenes **Nextcloud-App-Passwort** von Hand ein
    (Nextcloud › Einstellungen › Sicherheit › Neues App-Passwort; nie das Hauptpasswort).
+   **Vault-Ordner** (ab 0.3.0 frei wählbar): derselbe Ordner wie der Vault in Field Kit, Standard `/Stoic Ranger/vault/`;
+   SR_Comms legt seine Pakete im Unterordner `comms/` ab. Hat Field Kit den Vault verschoben, findet SR_Comms das
+   über die Datei `moved.json` im alten Ordner und stellt sich selbst um. Liegt der Field-Kit-Vault in einem eigenen
+   Ordner, der nie verschoben wurde, trägst du ihn hier von Hand ein.
 
 ## 4. Neue Person aufnehmen
 
@@ -87,20 +95,43 @@ Belegter Port? Dann z. B. `MX_PORT=9543 NTFY_PORT=9544 ./setup.sh`.
    7 Symbolen (**Orange**: keine Gruppen „Nur Grün“, keine Vault-Pakete, kein Standort).
    Jede Person bestätigt die anderen selbst; deine Bestätigung gilt nur für dich.
 
+## 5a. Code, Wiederherstellungsschlüssel, Notlöschung (ab App 0.3.0)
+
+- **Code:** SR_Comms hat einen eigenen Code (nicht die Handy-PIN). Er öffnet die App beim Start und nach 30 Sekunden
+  im Hintergrund. Mindestens 6 Zeichen, darf nicht mit `00` beginnen. Ändern: Einstellungen › *Code ändern*.
+- **Fingerabdruck:** zum täglichen Entsperren erlaubt (Android 9+). Einstellungen › *Mit Fingerabdruck entsperren*
+  ausschalten = nur noch der Code öffnet SR_Comms, niemand kann mit deinem Finger entsperren. Nach jedem
+  Handy-Neustart einmal der Code. Wird am Handy ein Fingerabdruck geändert, schaltet sich das Entsperren damit ab.
+- **3 falsche Codes hintereinander:** danach öffnet nur noch der **Wiederherstellungsschlüssel**, dann ein neuer Code.
+  Der Zähler läuft auf dem Handy und steht nach dem richtigen Code wieder auf 0.
+- **Wiederherstellungsschlüssel:** schützt eine verschlüsselte Sicherung auf dem Pi: deine Konto-Schlüssel
+  (damit du auf einem neuen Handy für alle anderen bestätigt bleibst), deine Bestätigungen (Grün/Orange) und die
+  Schlüssel deiner Nachrichten. Der Pi kann nichts davon lesen. Auf Papier aufbewahren, nicht im Handy.
+  Verloren oder gesehen: Einstellungen › *Neuer Wiederherstellungsschlüssel* (der alte gilt dann nirgends mehr).
+- **Notlöschung „00“** (Einstellungen, aus bis du sie einschaltest): `00` vor dem richtigen Code (Code 246810 →
+  `00246810`) löscht SR_Comms auf diesem Handy statt es zu öffnen: Sitzung, Schlüssel, verschlüsselte Daten,
+  Nextcloud-Zugang, Einstellungen, temporäre Dateien, Fingerabdruck-Schlüssel, Code. Das Gerät wird am Pi
+  abgemeldet (ohne Verbindung: beim nächsten Start). Offline-Karten bleiben. `00` + falscher Code zählt nur als
+  Fehlversuch. Danach sieht die App aus wie frisch installiert.
+- **Wieder anmelden** (nach Notlöschung, Abmelden oder auf einem neuen Handy): Benutzer + Passwort, dann **immer**
+  der Wiederherstellungsschlüssel, dann ein neuer Code. Bestätigungen und Nachrichten der Löschfrist kommen zurück.
+  Ohne Schlüssel: *Schlüssel verloren* = neue Konto-Schlüssel, alle anderen müssen dich neu bestätigen.
+
 ## 5. Laufender Betrieb
 
 | Aufgabe | So geht es |
 |---|---|
 | Löschfrist am Server (Standard 30 Tage) | `./set-retention.sh 7d` / `30d` / `90d` / `never`. In der App (Einstellungen) setzt du sie zusätzlich für die Räume, die du verwaltest. |
 | Person entfernen | `./remove-user.sh anna` (Konto gesperrt, Geräte abgemeldet) und in Tailscale die Freigabe beenden. Verlässt jemand eine Gruppe, wechselt der Gruppenschlüssel automatisch. |
-| Handy verloren (Mitglied) | Alte Nachrichten auf dem Handy sind weg (es gibt bewusst keine Schlüssel-Sicherung am Server). Altes Gerät mit `./remove-user.sh` sperren, falls nötig neue Einladung; neues Handy neu bestätigen lassen. |
+| Handy verloren (Mitglied) | Ab 0.3.0: auf dem neuen Handy anmelden + Wiederherstellungsschlüssel, dann ist alles wieder da (Bestätigungen, Nachrichten der Löschfrist). Wurde das alte Handy gestohlen: mit `./remove-user.sh` das Konto sperren. Ohne Schlüssel: neu bestätigen lassen. |
 | Status | `docker compose ps` und `curl -s http://127.0.0.1:8008/health` (Antwort `OK`) |
 | Protokoll bei Problemen | `docker compose logs --tail 100 synapse` |
 | Neustart | `docker compose restart` (startet nach einem Stromausfall von selbst) |
 
 ## 6. Sicherung
 
-Der Pi hält Konten, Räume und die verschlüsselten Nachrichten der letzten Tage, aber **keine** Schlüssel zum Lesen.
+Der Pi hält Konten, Räume, die verschlüsselten Nachrichten der letzten Tage und ab 0.3.0 die mit den
+Wiederherstellungsschlüsseln verschlüsselten Schlüssel-Sicherungen der Mitglieder, aber **nichts**, womit er lesen kann.
 Sichern lohnt sich trotzdem, damit nach einem SSD-Schaden nicht alle neu eingeladen werden müssen:
 
 ```
@@ -133,3 +164,4 @@ iPhone und Laptop (später). Siehe Backlog `REMARKS.md`.
 |---|---|---|
 | 0.1.0 | 15.12.2026 | Erste Fassung zu App und Server 0.1.0 |
 | 0.2.0 | 16.12.2026 | App 0.2.0: Signatur mit Stoic-Ranger-Schlüssel, Hinweis zu Test-Versionen (Abschnitt 3), Vault einrichten (Abschnitt 3, Punkt 5) mit klaren Meldungen, Logo olivgrün; Server unverändert |
+| 0.3.0 | 22.12.2026 | App 0.3.0: eigener Code, Wiederherstellungsschlüssel mit verschlüsselter Sicherung am Pi, 3 Versuche, Notlöschung „00“, Fingerabdruck abschaltbar (neu: Abschnitt 5a, Abschnitt 3 Punkt 3); Vault-Ordner wählbar und Umzug folgen (Abschnitt 3 Punkt 5); Handy verloren und Sicherung angepasst; Server unverändert |

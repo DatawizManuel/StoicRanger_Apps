@@ -1,7 +1,9 @@
 /* SR_Comms — the page's view of the phone (window.N).
    On Android the Java shell gives `SRNative` (see MainActivity.java). In a browser (tests, desktop preview) the same
-   calls are answered by a small stand-in: state in localStorage, no lock, no push. The page never holds the Nextcloud
-   password: Nextcloud requests go through the Java side, which keeps it encrypted with an Android Keystore key. */
+   calls are answered by a small stand-in: state in localStorage, no push, no fingerprint. The page never holds the
+   Nextcloud password: Nextcloud requests go through the Java side, which keeps it encrypted with an Android Keystore key.
+   0.3.0: own passcode (Lock.java / LockCore.java). The stand-in below follows the same rules and formats (PBKDF2 600,000,
+   AES-GCM, 3 attempts, "00" wipe), so the end-to-end test can run the passcode, recovery and wipe flows in Chromium. */
 'use strict';
 (function () {
   const A = window.SRNative || null;
@@ -10,17 +12,115 @@
   window.SRCallback = function (id, res) { const w = waiting[id]; if (!w) return; delete waiting[id]; w(typeof res === 'string' ? JSON.parse(res) : res); };
   function call(fn) { return new Promise(res => { const id = 'c' + (++seq); waiting[id] = res; fn(id); }); }
   const ls = window.localStorage;
+  const SECRET = ['session', 'storeKey', 'levels', 'seenTx', 'ssss'];
   const B64 = {
     enc(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); },
     dec(b) { const s = atob(b); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; },
   };
+  /* ---- browser stand-in for Store + Lock (Java on the phone). Same rules as LockCore.java. ---- */
+  const W = (function () {
+    if (A) return null;
+    const te = new TextEncoder(), td = new TextDecoder(), ITER = 600000, MAX = 3;
+    const cache = {};                      // secret values, readable only while open
+    let K = null;
+    const lg = n => { try { return JSON.parse(ls.getItem('src-lock-' + n)); } catch (e) { return null; } };
+    const lsx = (n, v) => { if (v == null) ls.removeItem('src-lock-' + n); else ls.setItem('src-lock-' + n, JSON.stringify(v)); };
+    const imp = (k, u) => crypto.subtle.importKey('raw', k, u === 'hmac' ? { name: 'HMAC', hash: 'SHA-256' } : 'AES-GCM', false, u === 'hmac' ? ['sign'] : ['encrypt', 'decrypt']);
+    async function gcm(enc, key, data) {
+      const k = await imp(key);
+      if (enc) { const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, data)); const o = new Uint8Array(12 + ct.length); o.set(iv); o.set(ct, 12); return o; }
+      return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.subarray(0, 12) }, k, data.subarray(12)));
+    }
+    async function pbkdf2(pc, salt, it) { const b = await crypto.subtle.importKey('raw', te.encode(pc), 'PBKDF2', false, ['deriveBits']); return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: it }, b, 256)); }
+    async function rkKek(rk) { return new Uint8Array(await crypto.subtle.sign('HMAC', await imp(rk, 'hmac'), te.encode('SR_Comms recovery unlock v1'))); }
+    async function wrapPc(k, pc) { const salt = crypto.getRandomValues(new Uint8Array(16)); return { v: 1, s: B64.enc(salt), i: ITER, w: B64.enc(await gcm(true, await pbkdf2(pc, salt, ITER), k)) }; }
+    async function unwrapPc(b, pc) { try { return await gcm(false, await pbkdf2(pc, B64.dec(b.s), b.i), B64.dec(b.w)); } catch (e) { return null; } }
+    function checkNew(pc) {
+      if (!pc || pc.length < 6) return 'Der Code braucht mindestens 6 Zeichen.';
+      if (pc.startsWith('00')) return 'Der Code darf nicht mit 00 beginnen (00 ist für die Notlöschung reserviert).';
+      if (pc.length > 64) return 'Der Code ist zu lang (höchstens 64 Zeichen).';
+      return null;
+    }
+    const isSet = () => !!lg('pc');
+    const fails = () => lg('newpc') ? MAX : (lg('fails') || 0);
+    async function seal(name, v) { ls.setItem('src-' + name, 'k1:' + B64.enc(await gcm(true, K, te.encode(v)))); }
+    async function openAll() {
+      for (const n of SECRET) { const v = ls.getItem('src-' + n); if (v && v.startsWith('k1:')) { try { cache[n] = td.decode(await gcm(false, K, B64.dec(v.slice(3)))); } catch (e) { } } }
+    }
+    const w = {
+      locked: false,
+      isSet,
+      get(name) { if (!SECRET.includes(name)) return ls.getItem('src-' + name); if (name in cache) return cache[name]; const v = ls.getItem('src-' + name); return v && v.startsWith('k1:') ? null : v; },
+      set(name, v) {
+        if (!SECRET.includes(name)) { if (v == null) ls.removeItem('src-' + name); else ls.setItem('src-' + name, v); return true; }
+        if (v == null) { delete cache[name]; ls.removeItem('src-' + name); return true; }
+        if (K) { cache[name] = v; seal(name, v); return true; }
+        if (isSet()) return false;
+        ls.setItem('src-' + name, v); return true;
+      },
+      info() { const f = fails(); return { set: isSet(), open: !!K, locked: w.locked, fails: f, blocked: f >= MAX, max: MAX, wipe: !!lg('wipe'), newpc: !!lg('newpc'), bioAvail: false, bioOn: false, bioNow: false, pending: !!ls.getItem('src-wipe-pending') }; },
+      async setup(pc, rk) {
+        const bad = checkNew(pc); if (bad) return { ok: false, msg: bad };
+        const r = B64.dec(rk); if (r.length !== 32) return { ok: false, msg: 'Wiederherstellungsschlüssel ungültig.' };
+        if (isSet() && !K) return { ok: false, msg: 'Gesperrt.' };
+        const k = K || crypto.getRandomValues(new Uint8Array(32));
+        lsx('pc', await wrapPc(k, pc)); lsx('rk', { v: 1, w: B64.enc(await gcm(true, await rkKek(r), k)) });
+        K = k; lsx('fails', 0); lsx('newpc', null); w.locked = false;
+        for (const n of SECRET) { const v = ls.getItem('src-' + n); if (v && !v.startsWith('k1:')) { cache[n] = v; await seal(n, v); } }
+        return { ok: true, msg: '' };
+      },
+      async attempt(input, allowWipe) {
+        if (!isSet()) return { ok: false, msg: 'nopc' };
+        let f = fails(); if (f >= MAX) return { ok: false, blocked: true, fails: f, max: MAX };
+        lsx('fails', ++f);
+        input = input || '';
+        if (allowWipe && lg('wipe') && input.length > 2 && input.startsWith('00')) { const wk = await unwrapPc(lg('pc'), input.slice(2)); if (wk) { K = wk; await openAll(); await w.wipe(); return { ok: false, wipe: true }; } }
+        const k = await unwrapPc(lg('pc'), input);
+        if (k) { K = k; lsx('fails', 0); await openAll(); if (allowWipe) { w.locked = false; window.SRC && SRC.unlocked && SRC.unlocked(); } return { ok: true, fails: 0, max: MAX }; }
+        if (f >= MAX) { w.locked = true; window.SRC && SRC.locked && SRC.locked(); }
+        return { ok: false, fails: f, blocked: f >= MAX, max: MAX };
+      },
+      async recover(rk) {
+        try {
+          const b = lg('rk'); const k = await gcm(false, await rkKek(B64.dec(rk)), B64.dec(b.w));
+          K = k; lsx('newpc', true); await openAll(); w.locked = false; window.SRC && SRC.unlocked && SRC.unlocked();
+          return { ok: true, msg: '' };
+        } catch (e) { return { ok: false, msg: 'Dieser Wiederherstellungsschlüssel passt nicht.' }; }
+      },
+      async change(pc) { if (!K) return { ok: false, msg: 'Gesperrt.' }; const bad = checkNew(pc); if (bad) return { ok: false, msg: bad }; lsx('pc', await wrapPc(K, pc)); lsx('fails', 0); lsx('newpc', null); return { ok: true, msg: '' }; },
+      async setRecovery(rk) { if (!K) return { ok: false, msg: 'Gesperrt.' }; lsx('rk', { v: 1, w: B64.enc(await gcm(true, await rkKek(B64.dec(rk)), K)) }); return { ok: true, msg: '' }; },
+      armWipe(on) { if (K) lsx('wipe', on || null); },
+      reset() { for (const n of ['pc', 'rk', 'fails', 'wipe', 'newpc']) lsx(n, null); K = null; w.locked = false; },
+      /** Same steps as Lock.wipe: marker for the server logout, then everything of SR_Comms goes (maps stay). */
+      async wipe() {
+        let s = null; try { s = JSON.parse(cache.session || 'null'); } catch (e) { }
+        K = null; for (const n in cache) delete cache[n];
+        const keep = Object.keys(ls).filter(n => /^src-map/.test(n));
+        const kept = keep.map(n => [n, ls.getItem(n)]);
+        ls.clear(); kept.forEach(([n, v]) => ls.setItem(n, v));
+        if (s && s.server && s.token) ls.setItem('src-wipe-pending', JSON.stringify({ server: s.server, token: s.token }));
+        ls.setItem('src-wipe-idb', '1');
+        location.reload();
+        await new Promise(() => { });
+      },
+    };
+    w.locked = isSet();
+    // after a wipe: delete the crypto store, finish the server logout
+    (async function () {
+      if (ls.getItem('src-wipe-idb')) { try { for (const d of await indexedDB.databases()) if (/^srcomms-/.test(d.name)) indexedDB.deleteDatabase(d.name); } catch (e) { } ls.removeItem('src-wipe-idb'); }
+      const m = ls.getItem('src-wipe-pending'); if (!m) return;
+      try { const j = JSON.parse(m); const r = await fetch(j.server.replace(/\/+$/, '') + '/_matrix/client/v3/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + j.token, 'Content-Type': 'application/json' }, body: '{}' }); if (r.status === 200 || r.status === 401) ls.removeItem('src-wipe-pending'); } catch (e) { }
+    })();
+    return w;
+  })();
+
   const N = {
     android: !!A,
     B64,
     info() { return A ? JSON.parse(A.appInfo()) : { version: 'web', versionCode: 0, sdk: 0, device: 'Browser' }; },
     /** Small encrypted state (access token, crypto store key, trust levels, settings). Android: Keystore AES-GCM. */
-    stateGet(name) { const v = A ? A.stateGet(name) : ls.getItem('src-' + name); return v == null || v === '' ? null : v; },
-    stateSet(name, value) { if (A) return A.stateSet(name, value == null ? '' : String(value)); if (value == null) ls.removeItem('src-' + name); else ls.setItem('src-' + name, String(value)); return true; },
+    stateGet(name) { const v = A ? A.stateGet(name) : W.get(name); return v == null || v === '' ? null : v; },
+    stateSet(name, value) { if (A) return A.stateSet(name, value == null ? '' : String(value)); return W.set(name, value == null ? null : String(value)); },
     /** 32 random bytes, made once per install and kept encrypted by the Keystore: the key of the local crypto store. */
     storeKey() {
       let k = N.stateGet('storeKey');
@@ -29,11 +129,22 @@
     },
     /** The only web address the page may reach (besides its own files): the group's Matrix server. */
     setServer(url) { if (A) A.setServer(url); },
-    setLock(on) { if (A) A.setLock(!!on); },
-    isLocked() { return A ? A.isLocked() : false; },
-    deviceLock() { return A ? A.deviceLock() : true; },
-    lockNow() { if (A) A.lockNow(); },
-    unlock() { if (A) A.unlock(); else window.SRC && SRC.unlocked && SRC.unlocked(); },
+    /** Own passcode (0.3.0, #29-#32). → {set, open, locked, fails, blocked, max, wipe, newpc, bioAvail, bioOn, bioNow, pending} */
+    lockInfo() { return A ? JSON.parse(A.lockInfo()) : W.info(); },
+    isLocked() { return A ? A.isLocked() : W.locked; },
+    lockNow() { if (A) A.lockNow(); else if (W.isSet()) { W.locked = true; window.SRC && SRC.locked && SRC.locked(); } },
+    /** First passcode + recovery key (32 bytes, base64). → {ok, msg} */
+    lockSetup(pc, rk) { return A ? Promise.resolve(JSON.parse(A.lockSetup(pc, rk))) : W.setup(pc, rk); },
+    /** wipe true: "00" + passcode wipes (if switched on); false: only check (change passcode). → {ok, wipe, fails, blocked, max} */
+    lockTry(input, wipe) { return A ? call(id => A.lockTry(id, input, wipe ? 1 : 0)) : W.attempt(input, !!wipe); },
+    lockRecover(rk) { return A ? call(id => A.lockRecover(id, rk)) : W.recover(rk); },
+    lockChange(pc) { return A ? call(id => A.lockChange(id, pc)) : W.change(pc); },
+    lockSetRecovery(rk) { return A ? Promise.resolve(JSON.parse(A.lockSetRecovery(rk))) : W.setRecovery(rk); },
+    lockWipeArm(on) { if (A) A.lockWipeArm(!!on); else W.armWipe(!!on); },
+    lockReset() { if (A) A.lockReset(); else W.reset(); },
+    bioOn() { return A ? call(id => A.bioOn(id)) : Promise.resolve({ ok: false, msg: 'Kein Fingerabdruck im Browser' }); },
+    bioOff() { if (A) A.bioOff(); },
+    bioUnlock() { return A ? call(id => A.bioUnlock(id)) : Promise.resolve({ ok: false, msg: 'off' }); },
     setIncognitoKeyboard(on) { if (A) A.setIncognitoKeyboard(!!on); },
     /** Copies text marked as sensitive (no preview on Android 13+) and clears the clipboard after 60 s. */
     copySensitive(text) { if (A) return A.copySensitive(text); try { navigator.clipboard.writeText(text); } catch (e) { } return true; },
