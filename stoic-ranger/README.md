@@ -3,7 +3,7 @@
 One app with three parts: **Gun Database**, **Training Log** and **Shooting Drills** share one database on the
 phone, kept in step with the shared **database.xlsx** (from 1.1.0). Daily Thoughts is its own app again (1.1.0). Name "Stoic Ranger Shooting" (from 1.2.0), launcher
 label "SR_Shooting", package id `at.rangebook.app` (the SR_Database id, so 1.0.0 is an update of SR_Database 0.6.0
-and keeps its data). Version 1.5.0, versionCode 16.
+and keeps its data). Version 1.6.0, versionCode 17.
 
 ## How it fits together
 
@@ -55,6 +55,22 @@ the Android WebDAV code (`DavHttp.java`, on the desktop JVM) and the app's sync 
 
 ## Versions
 
+- **1.6.0** (versionCode 17; Android, web, Windows and Linux 1.6.0; 2026-12-22): Score a target, marking hits by hand (#29).
+  - A tap next to an existing marker now **adds** a hole (overlapping holes in a tight group); before, any tap within
+    1.8 × the bullet radius removed the marker. A marker is only picked by a tap on its own hole (at least 9 screen
+    px); zoom in, or tick **Every tap adds a hole**, for touching holes.
+  - A tap on a marker **selects** it: a bar offers **+ Another shot here** (a second shot through the same hole, the
+    marker shows ×2 and the shot numbers), **One shot less** and **Remove hole**. A **long press** on a marker also
+    adds another shot there; **dragging** a marker moves it.
+  - **Shots fired** box: warns while the marked shots differ from it ("9 of 10 shots marked: 1 missing …") and sets
+    Rounds fired on the sheet when the hits are sent. A hole with ×2 gives two hits at the same spot (the data keeps
+    one hit per shot, as before).
+  - New built-in target **BDS / Krüger Nr. 9 pistol precision** (10-ring Ø 50 mm, 25 mm per ring, 10 rings: the
+    rings measured on Manuel's photos, same spacing as ISSF precision pistol). Existing databases get it once at the
+    next start (flag `settings.targetsAdded160`); a deleted one does not come back.
+  - Test `node tools/test-target-editor.mjs`. No data format change.
+  - PC dashboard (rule 7, #26, not part of the app packages): the shooter is out there too (filter, columns,
+    forms, Shooters tab, datasets); other shooters' old entries show "Shot by <name>".
 - **1.5.0** (versionCode 16; Android, web, Windows 1.5.0; 2026-12-05): new on-phone hole finder (#28).
   Gun Database › Analyse › Score a target › *Find holes on phone* is a new finder, `gun/js/holes.js`: it compares
   each spot with the paper or black print around it in colour and brightness (white-, wood- and dark-backed holes,

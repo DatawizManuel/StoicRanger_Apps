@@ -238,3 +238,7 @@ label.inl input[type=checkbox]{width:auto;height:auto;margin-right:6px;vertical-
 /* 0.6.0: quick add */
 .qa{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.qa .btn{flex:1 1 auto}.qa .btn.pri{flex-basis:100%}
 .qah{margin:14px 0 4px}
+/* 1.6.0 (#29): selected-hole bar in the photo editor */
+.edsel{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;padding:6px 8px;border:1px solid #e0b84a;background:var(--card,transparent)}
+.edsel span{font-size:14px;margin-right:4px}
+.edbox canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}

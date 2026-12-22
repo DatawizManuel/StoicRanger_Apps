@@ -10,7 +10,7 @@ const { $, $$, esc, fx, num } = RB;
  */
 function Editor(host, kind, ctx) {
   const tgt = () => RB.tgtOf(ctx);
-  const E = { img: null, W: 0, H: 0, cal: { cx: null, cy: null, rpx: null, k: 1 }, hits: [], mode: 'center', zoom: 1, busy: false, kind, ctx };
+  const E = { img: null, W: 0, H: 0, cal: { cx: null, cy: null, rpx: null, k: 1 }, hits: [], sel: -1, addAlways: false, mode: 'center', zoom: 1, busy: false, kind, ctx, onchange: null };
   host.innerHTML = `
     <div class="row tight">
       <button class="btn sm" data-m="center" type="button">1 · Centre</button>
@@ -18,6 +18,14 @@ function Editor(host, kind, ctx) {
       <label class="inl">ring <select data-k>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(k => `<option ${k === 1 ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
       <button class="btn sm" data-m="hits" type="button">3 · Hits</button>
       <label class="inl">zoom <select data-z><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option></select></label>
+      <label class="inl"><input type="checkbox" data-add>Every tap adds a hole</label>
+    </div>
+    <div class="edsel" data-sel hidden>
+      <span data-seltxt></span>
+      <button class="btn sm" type="button" data-act="more">+ Another shot here</button>
+      <button class="btn sm" type="button" data-act="less">− One shot less</button>
+      <button class="btn sm warn" type="button" data-act="del">Remove hole</button>
+      <button class="btn sm" type="button" data-act="done">Done</button>
     </div>
     <div class="edbox"><div class="edempty">No photo yet.</div><canvas hidden aria-label="Photo with overlay; tap to place"></canvas></div>
     <div class="msg" data-msg></div>`;
@@ -26,6 +34,18 @@ function Editor(host, kind, ctx) {
   $$('[data-m]', host).forEach(b => b.onclick = () => { E.mode = b.dataset.m; paint(); });
   $('[data-k]', host).onchange = e => { E.cal.k = +e.target.value; E.redraw(); };
   $('[data-z]', host).onchange = e => { E.zoom = +e.target.value; E.redraw(); };
+  $('[data-add]', host).onchange = e => { E.addAlways = e.target.checked; if (E.addAlways) E.sel = -1; E.redraw(); };
+  const selBox = $('[data-sel]', host);
+  const changed = () => { E.redraw(); if (E.onchange) E.onchange(); };
+  $$('[data-act]', host).forEach(b => b.onclick = () => {
+    const h = E.hits[E.sel]; if (!h) { E.sel = -1; changed(); return; }
+    const a = b.dataset.act;
+    if (a === 'more') h.n = (h.n || 1) + 1;
+    else if (a === 'less') { if ((h.n || 1) > 1) h.n--; else { E.hits.splice(E.sel, 1); E.sel = -1; } }
+    else if (a === 'del') { E.hits.splice(E.sel, 1); E.sel = -1; }
+    else E.sel = -1;
+    changed();
+  });
   const paint = () => $$('[data-m]', host).forEach(b => b.classList.toggle('on', b.dataset.m === E.mode));
   paint();
 
@@ -42,7 +62,7 @@ function Editor(host, kind, ctx) {
       const m = 1600, s = Math.min(1, m / Math.max(im.naturalWidth, im.naturalHeight));
       const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
       c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); E.img = c; E.W = c.width; E.H = c.height;
-      E.cal = { cx: null, cy: null, rpx: null, k: +$('[data-k]', host).value }; E.hits = []; E.mode = 'center'; paint();
+      E.cal = { cx: null, cy: null, rpx: null, k: +$('[data-k]', host).value }; E.hits = []; E.sel = -1; E.mode = 'center'; paint();
       msg(kind === 'target' ? 'Photo loaded. Auto-detect, or tap the target centre.' : 'Photo loaded.'); E.redraw(); done && done(); };
     im.onerror = () => msg('This file could not be opened as an image. Try a JPEG or PNG.', true); im.src = src; };
 
@@ -60,22 +80,63 @@ function Editor(host, kind, ctx) {
           cx2.strokeStyle = k === E.cal.k ? '#e0b84a' : '#3fa9f5'; cx2.arc(E.cal.cx, E.cal.cy, E.ringPx(k), 0, Math.PI * 2); cx2.stroke(); }
         cx2.setLineDash([]); cx2.globalAlpha = 1; }
     }
-    const hr = E.holePx();
-    E.hits.forEach((h, i) => { cx2.beginPath(); cx2.strokeStyle = '#ff2d55'; cx2.lineWidth = lw * 1.3; cx2.arc(h.px, h.py, hr * 1.6, 0, Math.PI * 2); cx2.stroke();
-      cx2.fillStyle = '#ff2d55'; cx2.font = `600 ${Math.max(12, 10 * lw)}px "JetBrains Mono", monospace`; cx2.fillText(i + 1, h.px + hr * 1.8, h.py - hr * 1.6);
-      if (E.calibrated()) { const m = E.toMm(h.px, h.py); cx2.fillText(RB.scoreOf(m.x, m.y, tgt(), num(ctx.bd) || 0), h.px + hr * 1.8, h.py + hr * 1.6 + 10 * lw); } });
+    const hr = E.holePx(); let shot = 0;
+    E.hits.forEach((h, i) => { const n = h.n || 1, sel = i === E.sel, c = sel ? '#e0b84a' : '#ff2d55';
+      cx2.beginPath(); cx2.strokeStyle = c; cx2.lineWidth = lw * (sel ? 2.2 : 1.3); cx2.arc(h.px, h.py, hr * 1.6, 0, Math.PI * 2); cx2.stroke();
+      if (n > 1) { cx2.beginPath(); cx2.lineWidth = lw; cx2.arc(h.px, h.py, hr * 2.1, 0, Math.PI * 2); cx2.stroke(); }
+      cx2.beginPath(); cx2.fillStyle = c; cx2.arc(h.px, h.py, Math.max(1.2, lw * .8), 0, Math.PI * 2); cx2.fill();
+      cx2.font = `600 ${Math.max(12, 10 * lw)}px "JetBrains Mono", monospace`;
+      const lab = n > 1 ? `${shot + 1}-${shot + n} ×${n}` : String(shot + 1); shot += n;
+      cx2.fillText(lab, h.px + hr * 2.2, h.py - hr * 1.6);
+      if (E.calibrated()) { const m = E.toMm(h.px, h.py); cx2.fillText(RB.scoreOf(m.x, m.y, tgt(), num(ctx.bd) || 0), h.px + hr * 2.2, h.py + hr * 1.6 + 10 * lw); } });
+    const sh = E.hits[E.sel];
+    selBox.hidden = !sh;
+    if (sh) { const k = sh.n || 1; $('[data-seltxt]', host).textContent = `Hole ${E.sel + 1}: ${k} shot${k > 1 ? 's' : ''}. Drag to move.`;
+      $('[data-act="less"]', host).textContent = k > 1 ? '− One shot less' : '− Remove this shot'; }
   };
-  cv.addEventListener('click', e => {
-    if (!E.img) return; const r = cv.getBoundingClientRect(); const px = (e.clientX - r.left) * E.W / r.width, py = (e.clientY - r.top) * E.H / r.height;
+  /* Taps: centre and ring edge in steps 1-2. In step 3 a tap on an empty spot adds a hole (also right next to another
+     one), a tap on a marker's own hole selects it (bar above: another shot here, one less, remove), a long press on a
+     marker adds another shot through the same hole, dragging a marker moves it. (Remark #29, 1.6.0) */
+  const at = e => { const r = cv.getBoundingClientRect(); return { px: (e.clientX - r.left) * E.W / r.width, py: (e.clientY - r.top) * E.H / r.height, css: E.W / r.width }; };
+  E.pick = (px, py, css) => { if (E.addAlways) return -1; const tol = Math.max(E.holePx() * 1.15, 9 * (css || 1)); let j = -1, best = tol;
+    E.hits.forEach((h, i) => { const d = Math.hypot(h.px - px, h.py - py); if (d < best) { best = d; j = i; } }); return j; };
+  let drag = null;
+  const endPress = () => { if (drag && drag.timer) clearTimeout(drag.timer); };
+  cv.addEventListener('pointerdown', e => {
+    if (!E.img || E.mode !== 'hits' || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const p = at(e), j = E.pick(p.px, p.py, p.css); if (j < 0) return;
+    drag = { j, x0: e.clientX, y0: e.clientY, moved: false, long: false, id: e.pointerId };
+    drag.timer = setTimeout(() => { if (!drag || drag.moved) return; drag.long = true; const h = E.hits[drag.j]; h.n = (h.n || 1) + 1; E.sel = drag.j;
+      try { if (navigator.vibrate) navigator.vibrate(30); } catch (x) { } msg(`Another shot through hole ${drag.j + 1} (now ×${h.n}).`); changed(); }, 550);
+    try { cv.setPointerCapture(e.pointerId); } catch (x) { }
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 7) { drag.moved = true; endPress(); }
+    if (drag.moved && !drag.long) { const p = at(e), h = E.hits[drag.j]; h.px = Math.max(0, Math.min(E.W, p.px)); h.py = Math.max(0, Math.min(E.H, p.py)); E.redraw(); }
+  });
+  cv.addEventListener('touchmove', e => { if (drag && drag.moved) e.preventDefault(); }, { passive: false });
+  cv.addEventListener('pointercancel', () => { endPress(); drag = null; });
+  cv.addEventListener('pointerup', e => {
+    if (!E.img) return; const p = at(e), px = p.px, py = p.py;
+    if (drag) { const d = drag; endPress(); drag = null;
+      if (d.long) return;
+      if (d.moved) { E.sel = -1; changed(); return; }
+      E.sel = E.sel === d.j ? -1 : d.j; changed(); return; }
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (E.mode === 'center') { E.cal.cx = px; E.cal.cy = py; E.mode = 'ring'; paint(); msg(`Now tap the outer edge of ring ${E.cal.k} (change the ring number if that edge isn't visible).`); }
     else if (E.mode === 'ring') { if (E.cal.cx == null) { msg('Tap the centre first.', true); return; } E.cal.rpx = Math.hypot(px - E.cal.cx, py - E.cal.cy); E.mode = 'hits'; paint();
-      msg(kind === 'target' ? 'Check the overlay rings match the target. Then find holes, or tap each hole.' : 'Check the rings line up. Tap marks to add, tap a marker to remove.'); }
-    else { const tol = Math.max(E.holePx() * 1.8, 14 * E.W / r.width); const j = E.hits.findIndex(h => Math.hypot(h.px - px, h.py - py) < tol);
-      if (j >= 0) E.hits.splice(j, 1); else E.hits.push({ px, py }); }
-    E.redraw();
+      msg(kind === 'target' ? 'Check the overlay rings match the target. Then find holes, or tap each hole.' : 'Check the rings line up. Tap marks to add, tap a marker to change or remove it.'); }
+    else if (E.sel >= 0) { E.sel = -1; }   // a tap beside a selected marker only ends the selection
+    else { E.hits.push({ px, py, n: 1 }); }
+    changed();
   });
   E.msg = msg;
-  E.mm = () => E.hits.map(h => { const m = E.toMm(h.px, h.py); return { x: Math.round(m.x * 10) / 10, y: Math.round(m.y * 10) / 10 }; });
+  E.count = () => E.hits.reduce((a, h) => a + (h.n || 1), 0);
+  E.setHits = L => { E.hits = L.map(h => ({ px: h.px, py: h.py, n: h.n || 1 })); E.sel = -1; };
+  // a hole with n shots gives n hits at the same spot (the data keeps one row per shot, as before)
+  E.mm = () => { const out = []; E.hits.forEach(h => { const m = E.toMm(h.px, h.py), v = { x: Math.round(m.x * 10) / 10, y: Math.round(m.y * 10) / 10 };
+    for (let i = 0; i < (h.n || 1); i++) out.push({ x: v.x, y: v.y }); }); return out; };
   return E;
 }
 
@@ -152,8 +213,9 @@ function targetView(el, q) {
       <label class="s2"><span>10-ring Ø ${L}</span><input id="tD" type="number" step="any" value="${esc(U.inp('len', ctx.d10))}"></label>
       <label class="s2"><span>Ring width ${L}</span><input id="tW" type="number" step="any" value="${esc(U.inp('len', ctx.w))}"></label>
       <label class="s3"><span>Distance ${U.label('dist')}</span><input id="tDist" type="number" step="any" inputmode="decimal" value="${esc(U.inp('dist', ctx.dist))}"></label>
+      <label class="s3"><span>Shots fired</span><input id="tShots" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 10" value="${esc(existing && ctx.rounds ? ctx.rounds : '')}"></label>
     </div></div>
-    <ol class="steps"><li>Photograph the target straight on, filling the frame, in even light.</li><li>Auto-detect, or tap the centre and then the outer edge of a ring you can see.</li><li>Tap to add a missed hole, tap a marker to remove it. Then send the hits to the sheet.</li></ol>
+    <ol class="steps"><li>Photograph the target straight on, filling the frame, in even light.</li><li>Auto-detect, or tap the centre and then the outer edge of a ring you can see.</li><li>Tap to add a missed hole (zoom in, or tick "Every tap adds a hole", for touching holes). Tap a marker to change it: another shot through the same hole, one less, or remove; drag it to move it; a long press also adds another shot there. Then send the hits to the sheet.</li></ol>
     <div class="row">${photoButtons('t')}<button class="btn" id="tDemo">Demo photo</button></div>
     <div id="tEd"></div>
     <div class="row">
@@ -162,6 +224,7 @@ function targetView(el, q) {
       <button class="btn warn" id="tClr">Clear marks</button>
     </div>
     <div class="row"><button class="btn pri wide" id="tSend">Send hits to ${existing ? 'the sheet' : 'a new sheet'}</button></div>
+    <div class="msg" id="tCount" hidden></div>
     <div class="card" id="tRes" hidden></div>`;
   const E = Editor($('#tEd'), 'target', ctx);
   const sync = () => {
@@ -172,20 +235,31 @@ function targetView(el, q) {
     ctx.bd = U.store('len', $('#tBd').value); ctx.dist = U.store('dist', $('#tDist').value); E.redraw(); preview();
   };
   ['#tP', '#tBd', '#tD', '#tW', '#tDist'].forEach(s => $(s).addEventListener('change', sync));
+  $('#tShots').addEventListener('input', () => preview());
   $('#tD').disabled = $('#tW').disabled = !!RB.target(ctx.preset);
   wire($('#tCam'), E); wire($('#tPick'), E);
   $('#tDemo').onclick = () => E.load(demoPhoto(ctx), () => E.msg('Demo photo. Auto-detect, or tap the centre, then the ring 1 edge, then "Find holes on phone".'));
+  const shotsFired = () => { const v = parseInt($('#tShots').value, 10); return v > 0 ? v : 0; };
+  const countLine = () => {
+    const el = $('#tCount'), want = shotsFired(), got = E.count();
+    if (!want || !E.img) { el.hidden = true; return; }
+    el.hidden = false; el.classList.toggle('err', got !== want);
+    el.textContent = got === want ? `${got} of ${want} shots marked.`
+      : got < want ? `${got} of ${want} shots marked: ${want - got} missing. If a shot went through a hole that is already marked, tap that marker and use "+ Another shot here".`
+      : `${got} shots marked but only ${want} fired: ${got - want} too many. Tap a false marker and remove it, or correct "Shots fired".`;
+  };
   const preview = () => {
+    countLine();
     const box = $('#tRes'); if (!E.calibrated() || !E.hits.length) { box.hidden = true; return; }
     const st = RB.sheetStats(Object.assign({}, ctx, { hits: E.mm() }));
     box.hidden = false;
     box.innerHTML = `<div class="kv3"><div><div class="l">Shots · total</div><div class="v">${st.n} · ${st.total}</div></div><div><div class="l">Group ES</div><div class="v">${st.n > 1 ? U.num('len', st.es, U.imperial() ? 2 : 0) + `<small> ${L}</small>` : '–'}${st.esM != null ? `<small> · ${U.num('ang', st.esM)} ${A}</small>` : ''}</div></div><div><div class="l">Correction</div><div class="v">${st.corrE != null ? RB.corrText(st) + `<small> ${A}</small>` : '<small>set distance</small>'}</div></div></div>`;
   };
-  const cv = $('#tEd canvas'); cv.addEventListener('click', () => setTimeout(preview, 0));
+  E.onchange = preview;
   $('#tLocal').onclick = () => {
     if (!E.img) { E.msg('Load a photo first.', true); return; }
     if (!E.calibrated()) { E.msg('Set the centre and a ring edge first. The hole size comes from the bullet Ø and the ring scale.', true); return; }
-    E.msg('Searching …'); setTimeout(() => { const f = findHoles(E); E.hits = f; E.redraw(); preview();
+    E.msg('Searching …'); setTimeout(() => { const f = findHoles(E); E.setHits(f); E.redraw(); preview();
       E.msg(f.length ? `Found ${f.length} hole candidates. Remove false ones and tap any that were missed.` : 'No holes found. Tap them by hand, or try a sharper, closer photo.'); }, 30);
   };
   $('#tAuto').onclick = async () => {
@@ -201,19 +275,20 @@ Reply with JSON only: {"center":{"x":0,"y":0},"ring":{"score":1,"radius_px":0},"
       const r = await RB.claude.json(prompt, img);
       const k = 1 / img.scale;
       if (r.center && r.ring && r.ring.radius_px > 0) { E.cal.cx = r.center.x * k; E.cal.cy = r.center.y * k; E.setK(Math.min(10, Math.max(11 - t.rings, Math.round(+r.ring.score) || 1))); E.cal.rpx = r.ring.radius_px * k; }
-      E.hits = (r.holes || []).filter(h => isFinite(+h.x) && isFinite(+h.y)).map(h => ({ px: h.x * k, py: h.y * k }));
-      if (E.calibrated()) E.hits = snap(E, E.hits);
+      E.setHits((r.holes || []).filter(h => isFinite(+h.x) && isFinite(+h.y)).map(h => ({ px: h.x * k, py: h.y * k })));
+      if (E.calibrated()) E.setHits(snap(E, E.hits));
       E.mode = 'hits'; E.redraw(); preview();
       E.msg(`Claude found ${E.hits.length} holes${r.note ? ': ' + r.note : '.'} Check the rings and markers, fix anything off, then send to the sheet.`);
     } catch (err) { E.msg(err.message + ' Use the manual steps instead.', true); }
     $('#tAuto').disabled = false;
   };
-  RB.armed($('#tClr'), () => { E.hits = []; E.redraw(); preview(); });
+  RB.armed($('#tClr'), () => { E.setHits([]); E.redraw(); preview(); });
   $('#tSend').onclick = () => {
     if (!E.calibrated()) { E.msg('Set the centre and a ring edge first, so positions can be measured.', true); return; }
     if (!E.hits.length) { E.msg('No hits marked yet.', true); return; }
     ctx.hits = E.mm();
-    if (!ctx.rounds) ctx.rounds = String(ctx.hits.length);
+    const want = shotsFired();
+    if (want) ctx.rounds = String(Math.max(want, ctx.hits.length)); else if (!ctx.rounds) ctx.rounds = String(ctx.hits.length);
     commit(ctx, !existing);
     RB.toast(`${ctx.hits.length} hits saved to the sheet.`);
     if (existing) history.back(); else RB.go(`#/sheet/${encodeURIComponent(ctx.id)}/hits`, true);
