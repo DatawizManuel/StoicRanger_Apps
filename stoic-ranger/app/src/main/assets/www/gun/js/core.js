@@ -64,6 +64,7 @@ RB.BUILTIN_TARGETS = [
   { id: 'T-ISSF50', name: 'ISSF 50 m rifle', type: 'Rings', rings: 10, d10: 10.4, w: 8, xd: 5, distM: 50, sizeMm: '154.4 mm Ø (1-ring)', source: 'ISSF General Technical Rules, 6.3.4' },
   { id: 'T-ISSF10R', name: 'ISSF 10 m air rifle', type: 'Rings', rings: 10, d10: 0.5, w: 2.5, xd: null, distM: 10, sizeMm: '45.5 mm Ø (1-ring)', source: 'ISSF General Technical Rules, 6.3.4' },
   { id: 'T-ISSF50P', name: 'ISSF 50 m / 25 m precision pistol', type: 'Rings', rings: 10, d10: 50, w: 25, xd: 25, distM: 50, sizeMm: '500 mm Ø (1-ring)', source: 'ISSF General Technical Rules, 6.3.4' },
+  { id: 'T-BDS9', name: 'BDS / Krüger Nr. 9 pistol precision', type: 'Rings', rings: 10, d10: 50, w: 25, xd: 25, distM: 25, sizeMm: '500 mm Ø (1-ring)', source: 'BDS Kurzwaffen-Präzisionsscheibe (Krüger Nr. 9, Spiegel); rings measured on photos 2026-12-04, same spacing as ISSF precision pistol' },
   { id: 'T-ISSF25RF', name: 'ISSF 25 m rapid fire pistol', type: 'Rings', rings: 6, d10: 100, w: 40, xd: 50, distM: 25, sizeMm: '500 mm Ø (5-ring)', source: 'ISSF General Technical Rules, 6.3.4' },
   { id: 'T-ISSF10P', name: 'ISSF 10 m air pistol', type: 'Rings', rings: 10, d10: 11.5, w: 8, xd: 5, distM: 10, sizeMm: '155.5 mm Ø (1-ring)', source: 'ISSF General Technical Rules, 6.3.4' },
   { id: 'T-SI100M', name: 'Sight-in 100 m · 0.1 mrad rings', type: 'Rings', rings: 10, d10: 20, w: 10, xd: null, distM: 100, sizeMm: '200 mm Ø', source: 'Generic: each ring = 1 cm = 0.1 mrad at 100 m' },
@@ -72,6 +73,7 @@ RB.BUILTIN_TARGETS = [
   { id: 'T-PL200', name: 'Steel plate Ø 200 mm', type: 'Steel plate', rings: 1, d10: 200, w: 100, distM: 300, sizeMm: '200 mm Ø', source: 'Generic' },
   { id: 'T-PL300', name: 'Steel plate Ø 300 mm', type: 'Steel plate', rings: 1, d10: 300, w: 150, distM: 600, sizeMm: '300 mm Ø', source: 'Generic' },
 ].map(t => Object.assign({ builtin: true, notes: '' }, t));
+RB.NEW_TARGETS_160 = ['T-BDS9'];
 RB.target = id => RB.byId(RB.db.targets || [], id);
 // RB.PRESETS keeps its old shape for the views: { id: { d10, w, rings, name, label } } plus "custom"
 Object.defineProperty(RB, 'PRESETS', { get() {
@@ -198,6 +200,11 @@ RB.migrate = db => {
   for (let v = from + 1; v <= RB.SCHEMA; v++) { if (RB.MIGRATIONS[v]) RB.MIGRATIONS[v](db); db.schema = v; }
   db.schema = RB.SCHEMA;
   if (from < RB.SCHEMA) db.history.push({ at: new Date().toISOString(), from, to: RB.SCHEMA, app: (RB.appInfo().version || 'web') });
+  // 1.6.0 (#29): built-in targets added after schema 5 are put in once (add only; a deleted one does not come back)
+  if (Array.isArray(db.targets) && !db.settings.targetsAdded160) {
+    RB.BUILTIN_TARGETS.filter(t => RB.NEW_TARGETS_160.includes(t.id)).forEach(t => { if (!db.targets.some(x => x.id === t.id)) db.targets.push(Object.assign({}, t)); });
+    db.settings.targetsAdded160 = true;
+  }
   return db;
 };
 function parse(txt) { if (!txt) return null; try { const j = JSON.parse(txt); return j && typeof j === 'object' && Array.isArray(j.sheets) ? j : null; } catch (e) { return null; } }

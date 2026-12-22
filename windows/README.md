@@ -50,6 +50,12 @@ app data are not removed.
   their remarks and keep their rounds.
 - The drop-down lists, column widths and frozen header rows you set in Excel stay when the app saves the file.
 
+## Marking hits by hand (1.6.0)
+
+Score a target: a tap beside a marker adds a hole, a tap on a marker selects it (+ Another shot here, One shot less,
+Remove hole), a long press adds another shot through that hole, drag moves it. Shots fired warns while the marked
+shots differ. New target BDS / Krüger Nr. 9. Same as Android and iPhone (remark #29).
+
 ## Hole finder (1.5.0)
 Analyse › Score a target › *Find holes on phone* works the same on Windows: load a photo of the target, tap the
 centre and a ring edge, then press it. It is the new finder of 1.5.0 (remark #28), shared with Android and iPhone.

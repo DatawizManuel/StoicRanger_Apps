@@ -11,7 +11,7 @@ ID=$(grep -m1 "^TITLE=" "$P/install.sh" | sed "s/.*ID='\([^']*\)'.*/\1/"); CFGN=
 FOLDER=$(grep -m1 "FOLDER=" "$P/install.sh" | sed "s/.*FOLDER='\([^']*\)'.*/\1/"); CF="$H/.config/$CFGN/config.json"; D="$H/apps/$FOLDER"
 # 1. fresh install
 case $MODE in rw) A="$H/apps
-$H/data";; ro) cp "$P/../../../windows/dist/linux-v1.5.0/database.xlsx" "$H/data/database.xlsx" 2>/dev/null || echo x > "$H/data/database.xlsx"; A="$H/apps
+$H/data";; ro) cp "$P/../../../windows/dist/linux-v1.6.0/database.xlsx" "$H/data/database.xlsx" 2>/dev/null || echo x > "$H/data/database.xlsx"; A="$H/apps
 $H/data/database.xlsx";; *) A="$H/apps";; esac
 printf '%s\n' "$A" | run; ok '[ -x "$D/$EXE" ] && [ -x "$D/start.sh" ] && [ -x "$D/uninstall.sh" ]' "fresh install puts the app in $FOLDER"
 ok '[ "$(stat -c %a "$D")" = 755 ]' 'the app folder is readable (755)'

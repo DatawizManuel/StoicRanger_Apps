@@ -1,7 +1,7 @@
-# Stoic Ranger Shooting for Linux — 1.5.0
+# Stoic Ranger Shooting for Linux — 1.6.0
 
 The same app as on Windows, Android and iPhone (Gun Database, Training Log, Shooting Drills, Score a target with the
-new hole finder of 1.5.0), working from and into the same shared **database.xlsx**. Same features as Windows 1.5.0.
+new hole finder of 1.5.0, marking two shots in one hole of 1.6.0), working from and into the same shared **database.xlsx**. Same features as Windows 1.6.0.
 
 ## Install
 
