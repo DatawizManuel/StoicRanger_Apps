@@ -190,7 +190,7 @@
     const work = sec ? sec : m ? m * 0.9 : (repsNum || 8) * 3.2;
     const rest = acc ? 45 : ph === 2 ? 120 : 90;
     const min = sets * ((ex.side ? 2 : 1) * work + rest) / 60;
-    return { id, slot, sets, reps, repsNum, kg, sec, m, band, note, min, acc };
+    return { id, slot, sets, reps, repsNum, kg, sec, m, band, note, min, acc, rest };
   };
 
   /* a session: exercises that fit into the time budget (warm-up and cool-down included) */

@@ -105,6 +105,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (current == this) current = null;
+        stopVoice();
         super.onDestroy();
     }
 
@@ -125,9 +126,66 @@ public class MainActivity extends Activity {
         } catch (Exception e) { return null; }
     }
 
+    /* ---------- voice start for the interval timer (0.6.0) ---------- */
+    private android.speech.SpeechRecognizer recog;
+    private boolean voiceWanted;
+    private void voiceToPage(String fn, String arg) {
+        if (web == null) return;
+        web.evaluateJavascript("window.PF && PF.timer && PF.timer." + fn + "(" + JSONObject.quote(arg) + ")", null);
+    }
+    private void startVoice() {
+        voiceWanted = true;
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] { android.Manifest.permission.RECORD_AUDIO }, 22);
+            return;
+        }
+        if (!android.speech.SpeechRecognizer.isRecognitionAvailable(this)) { web.evaluateJavascript("window.PF && PF.timer && PF.timer.voiceState('unavailable')", null); return; }
+        if (recog == null) {
+            recog = android.speech.SpeechRecognizer.createSpeechRecognizer(this);
+            recog.setRecognitionListener(new android.speech.RecognitionListener() {
+                @Override public void onReadyForSpeech(Bundle b) { web.evaluateJavascript("window.PF && PF.timer && PF.timer.voiceState('listening')", null); }
+                @Override public void onBeginningOfSpeech() { }
+                @Override public void onRmsChanged(float v) { }
+                @Override public void onBufferReceived(byte[] b) { }
+                @Override public void onEndOfSpeech() { }
+                @Override public void onError(int e) { again(); }
+                @Override public void onResults(Bundle b) { heard(b); again(); }
+                @Override public void onPartialResults(Bundle b) { heard(b); }
+                @Override public void onEvent(int t, Bundle b) { }
+                private void heard(Bundle b) {
+                    java.util.ArrayList<String> l = b == null ? null : b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
+                    if (l != null && !l.isEmpty()) voiceToPage("heard", android.text.TextUtils.join(" ", l));
+                }
+                private void again() {
+                    if (!voiceWanted) return;
+                    web.postDelayed(new Runnable() { @Override public void run() { if (voiceWanted) listenOnce(); } }, 250);
+                }
+            });
+        }
+        listenOnce();
+    }
+    private void listenOnce() {
+        if (recog == null) return;
+        Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        i.putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 5);
+        i.putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+        i.putExtra(android.speech.RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+        try { recog.cancel(); recog.startListening(i); } catch (Exception e) { android.util.Log.w("SRFitness", "voice: " + e); }
+    }
+    private void stopVoice() {
+        voiceWanted = false;
+        if (recog != null) { try { recog.cancel(); recog.destroy(); } catch (Exception e) { } recog = null; }
+    }
+
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
         super.onRequestPermissionsResult(req, perms, res);
+        if (req == 22 && web != null) {
+            if (res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) { if (voiceWanted) startVoice(); }
+            else { voiceWanted = false; web.evaluateJavascript("window.PF && PF.timer && PF.timer.voiceState('denied')", null); }
+        }
         if (req == 21 && web != null) web.evaluateJavascript("window.PF && PF.body && PF.body.remindChanged && PF.body.remindChanged()", null);
     }
 
@@ -140,6 +198,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        stopVoice();
         web.evaluateJavascript("window.PF && PF.flush && PF.flush()", null);
     }
 
@@ -156,6 +215,7 @@ public class MainActivity extends Activity {
         super.onResume();
         if (web != null) {
             pushNight();
+            web.evaluateJavascript("window.PF && PF.timer && PF.timer.resumeVoice && PF.timer.resumeVoice()", null);
         }
     }
 
@@ -344,6 +404,22 @@ public class MainActivity extends Activity {
                 return o.toString();
             } catch (Exception e) { return "{}"; }
         }
+
+        /** Interval timer (0.6.0): keep the screen on while it runs */
+        @JavascriptInterface
+        public void keepScreenOn(final boolean on) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            }});
+        }
+
+        /** Interval timer: listen for "go" with the phone's speech recognition until voiceStop (asks for the microphone once) */
+        @JavascriptInterface
+        public void voiceListen() { runOnUiThread(new Runnable() { @Override public void run() { startVoice(); } }); }
+
+        @JavascriptInterface
+        public void voiceStop() { runOnUiThread(new Runnable() { @Override public void run() { stopVoice(); } }); }
 
         /** Android 13+: ask for the notification permission (the system dialog; asked only while reminders are on) */
         @JavascriptInterface

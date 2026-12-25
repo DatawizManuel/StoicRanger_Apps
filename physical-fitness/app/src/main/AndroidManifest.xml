@@ -13,6 +13,11 @@
          and set the next reminder again after a reboot -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- 0.6.0 interval timer: start by saying "go" (asked only when voice start is switched on) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <queries>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
+    </queries>
     <!-- Android 11+: see which Stoic Ranger apps are installed (link consent, shared storage setting) -->
     <queries>
         <package android:name="at.rangebook.app" />

@@ -131,7 +131,7 @@
         <a class="card row" href="#assess"><span class="badge pill ${a ? 'ok' : 'now'}">2</span><span class="spacer"><b>Assessment training</b><div class="small muted">${a ? 'Done ' + fmtD(a.date) : '7 short tests and 4 mobility checks set your starting levels'}</div></span><span class="chev">›</span></a>
         <a class="card row" href="#new"><span class="badge pill ${a ? 'now' : ''}">3</span><span class="spacer"><b>Create your 12-week plan</b><div class="small muted">Pick a start date</div></span><span class="chev">›</span></a>
         <div class="card small muted">Everything you enter stays on this phone. Export it to Excel any time under Settings → Data.</div>`;
-      return out + mobCard() + actsCard() + dataLine();
+      return out + mobCard() + PF.timerCard() + actsCard() + dataLine();
     }
     const wn = P.weekNo(pl), cw = P.curW(pl);
     if (wn < 1) out += `<div class="card"><div class="eyebrow">Block ${pl.block}</div><h2>Starts ${fmtDY(pl.start)}</h2><div class="small muted">${pl.cfgHist[0].cfg.sessions} × ${pl.cfgHist[0].cfg.minutes} min per week. You can look at week 1 already.</div></div>`;
@@ -147,7 +147,7 @@
     }
     out += weekCard(pl, cw);
     if (wn >= 11 && wn <= 12) out += `<a class="card row" href="#next"><span class="spacer"><b>Block ${pl.block + 1} preview</b><div class="small muted">Proposal from what you logged so far</div></span><span class="chev">›</span></a>`;
-    return out + mobCard() + actsCard() + dataLine();
+    return out + mobCard() + PF.timerCard() + actsCard() + dataLine();
   };
   function weekCard(pl, w) {
     const keys = P.sessionKeys(pl, w); const nx = P.next(pl);
@@ -247,7 +247,7 @@
     }).join('');
     return `<div class="card"><div class="exrow"><a href="#ex/${r.id}" aria-label="How to do ${esc(ex.n)}">${PF.w.thumb(r.id)}</a><div class="body">
         <div class="eyebrow">${esc(P.PAT_NAMES[r.slot])}${r.acc ? ' · extra' : ''}</div><b>${esc(ex.n)}</b><div class="rx">${PF.w.rxText(r)}</div>${r.note ? `<div class="small muted">${esc(r.note)}</div>` : ''}
-        <div class="row" style="gap:6px;margin-top:6px"><a class="btn xs" href="#ex/${r.id}">How</a><button type="button" class="btn xs" data-swap="${key}|${r.slot}|${r.id}">Swap</button></div></div></div>
+        <div class="row" style="gap:6px;margin-top:6px"><a class="btn xs" href="#ex/${r.id}">How</a><button type="button" class="btn xs" data-swap="${key}|${r.slot}|${r.id}">Swap</button>${r.sec ? `<button type="button" class="btn xs primary" data-timer="${r.slot}">⏱ Timer</button>` : ''}</div></div></div>
       <div class="sets"><span class="h">Set</span><span class="h">${col[1]}</span><span class="h">${hasKg ? 'kg' : ''}</span><span class="h"></span>${rows}</div>
       <button type="button" class="btn xs" style="margin-top:8px" data-addset="${r.slot}|${n + 1}">+ Set</button></div>`;
   }
@@ -271,6 +271,12 @@
     const pl = P.current(); const { w, i } = PF.ui.sess; const it = P.session(pl, w, i).items.find(x => x.slot === slot);
     if (r.done && it) { if (r.reps == null && typeof it.reps === 'number') r.reps = it.reps; if (r.sec == null && it.sec) r.sec = it.sec; if (r.m == null && it.m) r.m = it.m; if (r.kg == null && it.kg) r.kg = it.kg; }
     PF.put('sets', r); PF.rerender();
+  };
+  /* the timer started from a timed exercise ticks each finished set (seconds as planned, unless already entered) */
+  PF.timerTick = (slot, set, sec) => {
+    if (!guard() || !PF.ui.sess) return;
+    const r = setRow(slot, set); r.done = true; r.date = PF.todayIso(); if (r.sec == null) r.sec = sec;
+    PF.put('sets', r);
   };
   PF.on.addset = v => { if (!guard()) return; const [slot, set] = v.split('|'); const r = setRow(slot, +set); PF.put('sets', r); PF.rerender(); };
   PF.onChange.snote = el => { if (!guard()) return; const pl = P.current(); const { w, i } = PF.ui.sess; const row = P.sessRow(pl, w, i) || { plan: pl.id, week: w, sess: i, done: false }; row.note = el.value; PF.put('sessions', row); };

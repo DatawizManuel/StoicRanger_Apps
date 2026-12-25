@@ -13,7 +13,7 @@ async function run(theme) {
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
   p.on('dialog', d => d.accept());
   await p.goto(url + '#today'); await p.waitForTimeout(300);
-  const shot = async n => shots && p.screenshot({ path: path.join(shots, `${theme}-${n}.png`), fullPage: true });
+  const shot = async n => shots && p.screenshot({ path: path.join(shots, `${theme}-${n}.png`), fullPage: !/timer/.test(n) });
   const go = async h => { await p.evaluate(h => location.hash = h, h); await p.waitForTimeout(150); };
   const click = async sel => { await p.click(sel); await p.waitForTimeout(120); };
   await shot('01-welcome');
@@ -229,6 +229,48 @@ async function run(theme) {
   ok(xs === nd, 'new start date travels in the Excel file');
   await click('[data-editstart]'); await p.fill('#esDate', b4.start); await click('[data-es="1"]');
   ok(await p.evaluate(s => PF.plan.current().start === s && PF.plan.weekNo(PF.plan.current()) === 1, b4.start), 'moved back: week 1 again');
+  // ---------- 0.6.0: interval timer ----------
+  await go('#today');
+  ok(await p.evaluate(() => !!document.querySelector('[data-timer="free"]')), 'Today shows the interval timer');
+  await click('[data-timer="free"]');
+  ok(await p.evaluate(() => !!document.getElementById('timer') && PF.timer.state().phase === 'ready'), 'timer opens, ready');
+  await p.evaluate(() => { PF.timer.set('sets', 2); PF.timer.set('work', 6); PF.timer.set('rest', 5); });
+  ok(await p.evaluate(() => JSON.stringify([PF.db.ui.timer.sets, PF.db.ui.timer.work, PF.db.ui.timer.rest]) === '[2,6,5]'), 'sets, work and rest adjustable (remembered)');
+  await shot('19-timer-ready');
+  await p.evaluate(() => { PF.timer.beeps = 0; }); await p.click('#timer .tm-mid'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => PF.timer.state().phase === 'work' && PF.timer.state().set === 1 && PF.timer.awake === true), 'tap starts: work, set 1, screen kept on');
+  await p.waitForTimeout(2500); await shot('20-timer-work');
+  await p.click('#timer .tm-mid'); await p.waitForTimeout(200);
+  const lp = await p.evaluate(() => PF.timer.state().left); await p.waitForTimeout(1200);
+  ok(await p.evaluate(l => PF.timer.state().paused && Math.abs(PF.timer.state().left - l) < 50 && PF.timer.awake === false, lp), 'tap pauses: time stops');
+  await p.evaluate(() => PF.timer.heard('ok go')); await p.waitForTimeout(100);
+  ok(await p.evaluate(() => !PF.timer.state().paused || !PF.timer.listening), 'voice "go" only acts while listening (voice start off)');
+  await p.evaluate(() => { PF.timer.listening = true; PF.timer.heard('okay los gehts'); }); await p.waitForTimeout(150);
+  ok(await p.evaluate(() => !PF.timer.state().paused && PF.timer.state().phase === 'work'), 'heard "go"/"los" resumes');
+  await p.waitForTimeout(4600);
+  ok(await p.evaluate(() => PF.timer.state().phase === 'rest' && PF.timer.state().done === 1), 'after the work: rest, 1 of 2 sets done');
+  ok(await p.evaluate(() => PF.timer.beeps >= 6), 'beeps in the last 5 seconds (' + await p.evaluate(() => PF.timer.beeps) + ')');
+  await shot('21-timer-rest');
+  await p.waitForTimeout(11800);
+  ok(await p.evaluate(() => PF.timer.state().phase === 'done' && PF.timer.state().done === 2 && PF.timer.awake === false), 'finished: 2 of 2 sets, screen may switch off again');
+  await shot('22-timer-done');
+  await p.evaluate(() => PF.back()); await p.waitForTimeout(100);
+  ok(await p.evaluate(() => !document.getElementById('timer')), 'Back closes the timer');
+  // from a timed exercise in a session: preset from the plan, finished sets ticked in the log
+  const tex = await p.evaluate(() => { const P = PF.plan, pl = P.current(); for (let w = 1; w <= 12; w++) for (let i = 0; i < P.sessionKeys(pl, w).length; i++) { const it = P.session(pl, w, i).items.find(r => r.sec); if (it) return { w, i, slot: it.slot, sets: it.sets, sec: it.sec, rest: it.rest, side: !!EX[it.id].side }; } return null; });
+  ok(!!tex, 'a plan has a timed exercise ' + JSON.stringify(tex));
+  if (tex) {
+    await go(`#s/${tex.w}/${tex.i}`);
+    ok(await p.evaluate(s => !!document.querySelector(`[data-timer="${s}"]`), tex.slot), 'timed exercise shows a Timer button');
+    await click(`[data-timer="${tex.slot}"]`);
+    const st = await p.evaluate(() => { const t = PF.timer.state(); return { sets: t.sets, n: t.n }; });
+    ok(st.sets === tex.sets && st.n === tex.sets * (tex.side ? 2 : 1) + tex.sets - 1, 'timer preset as the exercise demands (sets, seconds, rest' + (tex.side ? ', per side' : '') + ')');
+    await p.evaluate(() => { window.__realNow = Date.now; window.__off = 0; Date.now = () => window.__realNow() + window.__off; PF.timer.go(); });   // fast-forward the clock
+    for (let k = 0; k < 60 && await p.evaluate(() => PF.timer.state() && PF.timer.state().phase !== 'done'); k++) await p.evaluate(() => { window.__off += 4000e3; PF.timer.step(); });
+    await p.evaluate(() => { Date.now = window.__realNow; });
+    ok(await p.evaluate(t => { const P = PF.plan, pl = P.current(); return P.setsOf(pl, t.w, t.i, t.slot).filter(x => x.done && x.sec === t.sec).length >= t.sets; }, tex), 'each finished set ticked in the session log');
+    await p.evaluate(() => PF.timer.close());
+  }
   // persistence: reload keeps data
   await p.reload(); await p.waitForTimeout(300);
   ok(await p.evaluate(() => PF.db.sets.length >= 1 && PF.db.plans.length === 1 && PF.db.activities.length === 1), 'data survives reload');

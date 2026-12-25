@@ -28,7 +28,7 @@ const bridge = (name, mode) => `
     loadDb: () => window.__files.db || '', loadDbBackup: () => window.__files.bak || '',
     saveDb: t => { window.__files.bak = window.__files.db || ''; window.__files.db = t; return true; },
     backupDb: n => { window.__backups.push(n); return true; },
-    isNight: () => false, appInfo: () => JSON.stringify({ version: '0.5.0', android: '14', device: '${name}' }),
+    isNight: () => false, appInfo: () => JSON.stringify({ version: '0.6.0', android: '14', device: '${name}' }),
     saveFile: () => {}, openFile: () => {}, shareFile: () => {}, shareText: () => {}, print: () => {},
     storageGet: () => JSON.stringify({ mode: window.__mode, url: 'https://cloud.example.com', user: 'manuel', folder: '/Stoic Ranger/', file: 'fitness.xlsx', hasPassword: true, changed: '', peers: [{ pkg: 'at.stoicranger.dailythoughts', installed: true, linked: false, name: 'SR_Daily Thoughts' }] }),
     storageSet: (j, pw) => { window.__mode = JSON.parse(j).mode; return window.PFNative.storageGet(); },

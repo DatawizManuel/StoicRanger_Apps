@@ -1,4 +1,4 @@
-# Stoic Ranger - Physical Fitness (Android) 0.5.0
+# Stoic Ranger - Physical Fitness (Android) 0.6.0
 
 Shown as **SR_Physical Fitness** under the launcher icon (Stoic Ranger emblem on steel blue #3E5765). Package id
 `at.stoicranger.fitness`, signed with the same key as the other Stoic Ranger apps. Works offline; all data stays on the
@@ -6,6 +6,15 @@ phone unless you switch on the optional Nextcloud sync (the only use of the inte
 
 Functional fitness on a time budget: whole body, stronger, more flexible, healthy.
 
+- **0.6.0** (versionCode 7, 2026-12-25):
+  - **Interval timer** (remark #6): Today › *Interval timer*, or *⏱ Timer* on every timed exercise of a session
+    (holds, carries for time …), there already set as the plan says (sets, seconds, rest; per-side exercises run
+    left and right). Sets, work seconds and rest seconds adjustable. Start with a tap or by saying "go" (also
+    "los", "start"; switch on *Start by saying "go"*, the phone asks once for the microphone). Tap to pause, tap or
+    "go" to go on. The screen stays on while it runs. Big countdown with a ring, set n of total, a dot per set; work
+    blue, rest gold. Beeps in the last 5 seconds of every set and every rest, a tone at each change. From a session,
+    every finished set is ticked in the log. Back pauses a running timer, a second Back closes it.
+  - No data change (the free timer's last values are kept on the phone only).
 - **0.5.0** (versionCode 6, 2026-12-15):
   - **Change start date** (remark #5): on the **Plan** tab, next to the dates at the top, *Change start date* opens a
     date picker. The current block keeps its number, its starting levels from the assessment and its settings; only
@@ -101,7 +110,7 @@ phone is deleted unless it was deleted in an app (PF_Deleted / _Deleted). A copy
 
 ## Install the test build
 
-1. Copy `sr-physical-fitness-0.5.0-debug.apk` to the phone and open it in the Files app; allow installs from that app.
+1. Copy `sr-physical-fitness-0.6.0-debug.apk` to the phone and open it in the Files app; allow installs from that app.
 2. Play Protect may warn about an unknown app: *Install anyway* (debug build, Stoic Ranger test key).
 3. Open **SR_Physical Fitness**: Settings → Assessment → Create plan. Drinks and weight are on the Dashboard; start weight and goals under Settings › User profile.
 
