@@ -280,3 +280,10 @@ html.fklocked .phone { visibility: hidden; }
 .linkbtn { appearance: none; background: none; border: 0; padding: 8px 0; min-height: 44px; color: var(--fg); text-decoration: underline; font: inherit; cursor: pointer; text-align: left; }
 .appbar .lkb svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; vertical-align: middle; }
 .lockbox .actions { flex-wrap: wrap; }
+
+/* 0.11.0 Navigate moves to SR Recon (#31, #33) */
+.navmovebox { border: 1px solid var(--s-nv, var(--hair)); background: var(--raised); padding: 12px; margin: 0 0 14px; }
+.navmovebox h3 { margin-top: 0; }
+#v-nav.navmoved > :not(h2):not(#navMoveBox) { display: none !important; }
+.reconask { margin: 0 0 12px; }
+.linkstate { border: 1px solid var(--hair); padding: 10px 12px; margin: 8px 0; background: var(--raised); }

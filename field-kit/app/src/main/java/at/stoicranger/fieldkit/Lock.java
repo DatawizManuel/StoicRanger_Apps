@@ -51,6 +51,15 @@ final class Lock {
     static boolean open() { return K != null; }
     static void close() { byte[] k = K; K = null; if (k != null) Arrays.fill(k, (byte) 0); }
     static int afterSec(Context c) { return prefs(c).getInt("after", 30); }
+    /** 0.11.0: when the app went to the background (0 = in front). The link provider runs while the app is in the
+     *  background, where onStart has not closed the lock yet: openNow() counts the lock time itself. */
+    static volatile long stoppedAt = 0;
+    static boolean openNow(Context c) {
+        if (!isSet(c)) return true;
+        if (K == null) return false;
+        long s = stoppedAt;
+        return s == 0 || System.currentTimeMillis() - s < afterSec(c) * 1000L;
+    }
 
     private static LockCore.Prefs core(final Context c) {
         final SharedPreferences p = prefs(c);
@@ -211,7 +220,7 @@ final class Lock {
         File dir = c.getFilesDir();
         for (String n : new String[]{"db.json", "db.bak.json", "db.tmp", "back-log.txt"}) overwriteDelete(new File(dir, n));
         deleteTree(new File(dir, "backups"), true);
-        for (String n : new String[]{"fk-sync", "fk-mapdl", P}) c.getSharedPreferences(n, Context.MODE_PRIVATE).edit().clear().commit();
+        for (String n : new String[]{"fk-sync", "fk-mapdl", "fk-links", P}) c.getSharedPreferences(n, Context.MODE_PRIVATE).edit().clear().commit();
         SyncStore.forgetKey();
         Bio.forget(c, Bio.LOCK);
         Bio.forget(c, Bio.VAULT);

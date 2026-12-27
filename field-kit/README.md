@@ -1,4 +1,4 @@
-# SR Field Kit (Android) — 0.10.0
+# SR Field Kit (Android) — 0.11.0
 
 "Stoic Ranger - Field Kit", launcher name **SR_Field Kit**, package `at.stoicranger.fieldkit`.
 Android port of the web Field Kit (stoic-ranger.com, Release 1.5) plus the Shooting helpers spec, in the
@@ -8,6 +8,24 @@ WebView itself stays offline (other web requests are blocked, only the Java side
 
 ## Versions
 
+- **0.11.0** (versionCode 15, 2026-12-27): Navigate moves to SR Recon, remarks #33 and #31 (Manuel: "Yes, build
+  0.11.0", 2026-12-27), and one map store for all apps (Manuel 2026-12-27). Contract: 13_recon/releases/v0.1.1/LINK-CONTRACT.md.
+  - **Link for SR Recon** (#33, NavLink.java, LinkProvider): `navData` (the Navigate keys of db.json unchanged, plus
+    `fp`), `openFile maps/<name>` (read-only, only files `sr-maps` lists), `navTaken` and `status` link 2 with
+    `unlocked`. Only the package at.stoicranger.recon with the Stoic Ranger key, and only after "Allow" in Field Kit
+    (card on home when Recon asked, ⋯ › Linked apps); until then `no-consent`. `navData` answers `locked` while the app
+    lock is closed (lock time in the background counted too); `openFile` and `navTaken` answer while locked (public
+    map data; a long copy must not break off). Each hand-out is recorded (prefs `fk-links`).
+  - **One map store:** with SR Recon installed and sharing its maps, maps are kept once, in Recon. Field Kit reads a
+    map it no longer has itself from Recon's provider (`MapFiles.read` falls back to Recon's file), lists Recon's files,
+    and "Check Nextcloud" / Import / Delete give way to "Open maps in SR Recon". After a take-over Recon calls
+    `navTaken`; Field Kit compares each listed file with Recon's copy (size and SHA-256) and deletes its own copy only
+    when they match. If Recon is gone later, the Maps page says so and Nextcloud download works as before.
+  - **Navigate moves out** (#31): the Navigate page shows the take-over state. "Navigate moved to SR Recon" is offered
+    only when Recon took over exactly the data now in Field Kit (fingerprint unchanged), and asks once more. Then the
+    Navigate row and page show "Navigate moved to SR Recon" with Open SR Recon. Nothing is deleted (points and routes
+    stay in db.json, `sr-nav-moved`); "Show Navigate again" (page or ⋯ › Linked apps) brings it back. Drop & wind,
+    Breathe, Field cards, Night & signal, Vault don't use Navigate and keep working (test-navmove.mjs).
 - **0.10.0** (versionCode 14, 2026-12-27): remarks #29 and #30 (Manuel: "build it", 2026-12-27).
   - **App lock** (#30), optional, off by default: ⋯ › App lock › Turn on. Same design as SR_Comms 0.3.0 (Lock.java,
     LockCore.java, Bio.java; page js/lock.js, js/lockgate.js). Own passcode (at least 6 characters, not starting with
@@ -225,6 +243,7 @@ version opens read-only; a damaged file is backed up and the previous copy is us
 
 ```
 node field-kit/tools/test-app.mjs          # web layer (routes, solver, MGRS, units, link, data, maps)
+node field-kit/tools/test-navmove.mjs      # 0.11.0 Navigate → SR Recon (consent, confirm, moved page, maps in Recon)
 node field-kit/tools/test-lock-ui.mjs      # 0.10.0 app lock screens with a fake lock bridge
 bash field-kit/tools/test-lock.sh          # 0.10.0 app lock logic on the JVM (LockCore: PBKDF2, 3 attempts, 00 wipe)
 node field-kit/tools/test-sync.mjs         # 20 checks against a fake Nextcloud (contract v1) in Chromium: routes, solver, MGRS, units, link, data safety

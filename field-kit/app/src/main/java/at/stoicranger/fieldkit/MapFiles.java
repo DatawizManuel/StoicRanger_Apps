@@ -16,6 +16,11 @@ import java.io.RandomAccessFile;
  * phone backup, removed with the app). Files come from the user's Nextcloud (/StoicRanger_Maps/, written by the
  * Stoic Ranger Map Manager) or are picked by hand. Only plain names ending in .pmtiles are accepted.
  * The page reads them in pieces: https://appassets.androidplatform.net/maps/<name>?o=<offset>&l=<length>.
+ *
+ * 0.11.0 (Manuel 2026-12-27: one storage place, all apps read it): when SR Recon is installed and lets Field Kit use
+ * its maps, the maps live in Recon's files/maps/. A file Field Kit no longer has itself is read from Recon's
+ * provider (content://at.stoicranger.recon.link/maps/<name>, a real file, so ranges work) and listed with
+ * src "recon". Field Kit's own copy is deleted only after Recon's copy was checked (navTaken, same size and SHA-256).
  */
 final class MapFiles {
     private MapFiles() { }
@@ -31,21 +36,70 @@ final class MapFiles {
         return new File(dir(c), name);
     }
 
-    /** [{name, bytes, mtime}] of the finished map files (no .part files). */
+    /** [{name, bytes, mtime}] of the finished map files (no .part files); 0.11.0 plus Recon's files {.., src:"recon"}. */
     static String list(Context c) {
         JSONArray a = new JSONArray();
+        java.util.HashSet<String> own = new java.util.HashSet<String>();
         File[] all = dir(c).listFiles();
         if (all != null) for (File f : all) {
             if (!f.isFile() || !safe(f.getName())) continue;
-            try { a.put(new JSONObject().put("name", f.getName()).put("bytes", f.length()).put("mtime", f.lastModified())); }
+            try { a.put(new JSONObject().put("name", f.getName()).put("bytes", f.length()).put("mtime", f.lastModified())); own.add(f.getName()); }
             catch (Exception ignored) { }
         }
+        JSONArray r = reconFiles(c);
+        for (int i = 0; r != null && i < r.length(); i++) {
+            JSONObject f = r.optJSONObject(i);
+            if (f == null || !safe(f.optString("name")) || own.contains(f.optString("name"))) continue;
+            try { a.put(new JSONObject().put("name", f.optString("name")).put("bytes", f.optLong("bytes")).put("src", "recon")); } catch (Exception ignored) { }
+        }
         return a.toString();
+    }
+
+    // ---------- SR Recon's maps (0.11.0) ----------
+    static final String RECON_LINK = "content://at.stoicranger.recon.link";
+    /** Recon's "maps" answer {maps, files} or {error}; {error:"no-provider"} when Recon is missing or too old. */
+    static JSONObject reconMaps(Context c) {
+        try {
+            android.os.Bundle b = c.getContentResolver().call(android.net.Uri.parse(RECON_LINK), "maps", null, null);
+            String j = b == null ? null : b.getString("json");
+            return j == null ? new JSONObject().put("error", "no-provider") : new JSONObject(j);
+        } catch (SecurityException e) { return err("not-permitted"); }
+        catch (Exception e) { return err("no-provider"); }
+    }
+    private static JSONObject err(String code) { try { return new JSONObject().put("error", code); } catch (Exception e) { return new JSONObject(); } }
+    private static JSONArray cache; private static long cacheAt;
+    static synchronized JSONArray reconFiles(Context c) {
+        if (cache != null && System.currentTimeMillis() - cacheAt < 10000) return cache;
+        JSONObject o = reconMaps(c);
+        cache = o.has("error") ? new JSONArray() : o.optJSONArray("files");
+        if (cache == null) cache = new JSONArray();
+        cacheAt = System.currentTimeMillis();
+        return cache;
+    }
+    static synchronized void dropCache() { cache = null; }
+    static android.os.ParcelFileDescriptor openRecon(Context c, String name) throws IOException {
+        if (!safe(name)) throw new IOException("bad file name");
+        android.os.ParcelFileDescriptor pfd;
+        try { pfd = c.getContentResolver().openFileDescriptor(android.net.Uri.parse(RECON_LINK + "/maps/" + android.net.Uri.encode(name)), "r"); }
+        catch (Exception e) { throw new IOException("SR Recon did not hand over " + name); }
+        if (pfd == null) throw new IOException("SR Recon did not hand over " + name);
+        return pfd;
     }
 
     static byte[] read(Context c, String name, long offset, int length) throws IOException {
         File f = file(c, name);
         if (length < 0 || length > 16 * 1024 * 1024 || offset < 0) throw new IOException("bad range");
+        if (!f.isFile()) {                       // 0.11.0: the map lives in SR Recon
+            try (android.os.ParcelFileDescriptor pfd = openRecon(c, name);
+                 FileInputStream in = new FileInputStream(pfd.getFileDescriptor())) {
+                java.nio.channels.FileChannel ch = in.getChannel();
+                long len = ch.size();
+                if (offset >= len) return new byte[0];
+                java.nio.ByteBuffer bb = java.nio.ByteBuffer.allocate((int) Math.min(length, len - offset));
+                while (bb.hasRemaining()) { if (ch.read(bb, offset + bb.position()) < 0) break; }
+                return bb.array();
+            }
+        }
         try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
             long len = r.length();
             if (offset >= len) return new byte[0];

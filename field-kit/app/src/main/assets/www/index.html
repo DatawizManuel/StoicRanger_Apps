@@ -24,6 +24,7 @@
   <main>
   <p class="banner" id="roBanner" hidden></p>
   <section id="v-home" hidden>
+    <div class="confirm reconask" id="reconAsk" hidden></div>
     <span hidden><small id="offState"></small><button id="offBtn" type="button"></button></span><div id="offHelp" hidden></div>
     <a class="choice srpart sh" href="#shoot"><div class="ic"><svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="12"/><path d="M17 2v9M17 23v9M2 17h9M23 17h9"/></svg></div><div><h3>Shooting helpers</h3>
       <p>Drop and wind table, MIL/MOA, scope clicks, range, angle, par timer for dry fire</p><p class="mono" id="hSh"></p></div></a>
@@ -217,6 +218,7 @@
   <!-- NAVIGATE -->
   <section id="v-nav" hidden>
         <h2>Navigate</h2>
+    <div class="navmovebox" id="navMoveBox" hidden></div>
     <p class="lede">Your position as a grid reference, an offline map with routes, bearings, coordinates and the light for any day. Your position is worked out on this device and never leaves it.</p>
     <div class="seg" role="group" aria-label="Tool">
       <button type="button" data-ntab="pos" aria-pressed="true">Position &amp; grid</button>
@@ -335,6 +337,8 @@
     <p class="note">Off: the link box in Shooting helpers stays hidden and nothing is read from Stoic Ranger.</p>
     <h3>App lock</h3>
     <div class="lockbox" id="lockBox"></div>
+    <h3>Linked apps</h3>
+    <div class="linksbox" id="linksBox"></div>
     <h3>Where your data is stored</h3>
     <div class="storage" id="storageBox">
       <label class="check setrow"><input type="radio" name="stm" value="local" checked> <span><b>On this phone only</b><br><small>As before. Nothing leaves the phone.</small></span></label>
@@ -377,6 +381,7 @@
 <script src="map/mgrs.js"></script>
 <script src="map/gpx.js"></script>
 <script src="js/nav3.js"></script>
+<script src="js/navmove.js"></script>
 <script src="js/tools3.js"></script>
 <script src="js/vault.js"></script>
 </body>

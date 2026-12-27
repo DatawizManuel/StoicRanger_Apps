@@ -120,12 +120,12 @@ public class MainActivity extends Activity {
         super.onStart();
         if (!authRunning && Lock.isSet(this) && (locked || !Lock.open()
                 || (stoppedAt > 0 && System.currentTimeMillis() - stoppedAt >= Lock.afterSec(this) * 1000L))) setLocked(true);
-        stoppedAt = 0;
+        stoppedAt = 0; Lock.stoppedAt = 0;
     }
     @Override
     protected void onStop() {
         super.onStop();
-        if (!authRunning) stoppedAt = System.currentTimeMillis();
+        if (!authRunning) { stoppedAt = System.currentTimeMillis(); Lock.stoppedAt = stoppedAt; }
     }
     private void setLocked(boolean on) {
         if (!on && Lock.isSet(this) && !Lock.open()) on = true;      // only the passcode, recovery key or fingerprint open
@@ -842,6 +842,26 @@ public class MainActivity extends Activity {
                 final String js = "window.FKNativeCallback && FKNativeCallback(" + JSONObject.quote(cb) + "," + r.toString() + ")";
                 runOnUiThread(new Runnable() { @Override public void run() { web.evaluateJavascript(js, null); } });
             } }).start();
+        }
+
+        // ---------- SR Recon link (0.11.0, remarks #33, #31) ----------
+        /** {installed, version, consent, askedAt, read, changed, taken, takenCurrent, reconMaps, reconMapsError} */
+        @JavascriptInterface
+        public String navLinkState() { return NavLink.state(MainActivity.this); }
+        /** "allow" | "deny" | "" (ask again) for SR Recon reading Navigate's data. */
+        @JavascriptInterface
+        public void navLinkConsent(String v) { NavLink.setConsent(MainActivity.this, v); }
+        /** Opens SR Recon: what = "maps" (its Maps page, action at.stoicranger.recon.action.MAPS) or "" (start). */
+        @JavascriptInterface
+        public boolean openRecon(final String what) {
+            try {
+                Intent i = "maps".equals(what) ? new Intent("at.stoicranger.recon.action.MAPS").setPackage(NavLink.RECON) : null;
+                if (i == null || getPackageManager().resolveActivity(i, 0) == null) i = getPackageManager().getLaunchIntentForPackage(NavLink.RECON);
+                if (i == null) return false;
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+                return true;
+            } catch (Exception e) { return false; }
         }
 
         // ---------- app lock (0.10.0, remark #30): the page shows the lock screen, Java checks the passcode ----------

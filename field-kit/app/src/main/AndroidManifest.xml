@@ -23,6 +23,8 @@
     <!-- Android 11+: see whether Stoic Ranger is installed (for the link box in Drop & wind) -->
     <queries>
         <package android:name="at.rangebook.app" />
+        <!-- 0.11.0: SR Recon (take-over of Navigate, maps kept in one place) -->
+        <package android:name="at.stoicranger.recon" />
     </queries>
 
     <application

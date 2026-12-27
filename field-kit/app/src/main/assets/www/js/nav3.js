@@ -444,6 +444,14 @@
       return `<div class="maprow"><div class="grow"><b>${esc((c || p).name)}</b><small>${[fmtDate((on ? p : c).date), MB(size || 0), on ? "" : "on Nextcloud"].filter(Boolean).join(" · ")}${c && !c.terrain ? " · no terrain" : ""}</small>${st}</div><div class="mapbtns2">${btn}${on && !job ? `<button class="button ghost" type="button" data-mdel="${esc(id)}">Delete</button>` : ""}</div></div>`;
     });
     $("mList").innerHTML = rows.length ? rows.join("") : `<p class="note">No maps yet. Tap "Check Nextcloud" to see the regions in ${esc(folder())}.</p>`;
+    // 0.11.0: with SR Recon installed and allowing it, maps are kept once, in SR Recon: download, update and delete there
+    const inRecon = window.FKRecon && FKRecon.mapsInRecon();
+    $("mList").querySelectorAll("[data-mget],[data-mdel]").forEach(b => { if (inRecon) b.remove(); });
+    let rb = $("mRecon"); if (!rb){ rb = document.createElement("div"); rb.id = "mRecon"; rb.className = "linkstate"; $("mList").parentNode.insertBefore(rb, $("mList")); }
+    rb.hidden = !inRecon; $("mCheck").hidden = !!inRecon; $("mImport").hidden = !!inRecon;
+    const lost = !inRecon && window.FKRecon && FKRecon.lostMaps();
+    if (lost){ rb.hidden = false; rb.innerHTML = `<p>Some of your maps were kept in SR Recon, which is no longer installed or no longer shares its maps with Field Kit. Allow it again in SR Recon, or tap "Check Nextcloud" and download them again.</p>`; }
+    if (inRecon){ rb.innerHTML = `<p>Offline maps are kept once on this phone, in SR Recon, and Field Kit reads them from there. Download, update or delete maps in SR Recon.</p><div class="actions start"><button type="button" class="button ghost" id="mOpenRecon">Open maps in SR Recon</button></div>`; $("mOpenRecon").onclick = () => FKRecon.openMaps(); }
     const free = N && N.mapFree ? N.mapFree() : 0;
     $("mFree").textContent = (ph.length ? "On this phone: " + MB(ph.reduce((a, m) => a + (m.bytes || 0), 0)) + ". " : "") + (free ? "Free space: " + MB(free) + "." : "") + (ncs && ncs.fetched ? " Nextcloud checked " + new Date(ncs.fetched).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) + "." : "");
   }

@@ -24,6 +24,11 @@ app version opens read-only and is never written.
 Unknown keys are kept unchanged.
 
 ## Changes
+- 0.11.0 (format 1, add-only): new key `sr-nav-moved` (`{at, points, routes}`, set only when the user confirms that
+  Navigate moved to SR Recon; removed by "Show Navigate again"). New prefs `fk-links` (Recon consent, last hand-out,
+  Recon's take-over report). Nothing in db.json is converted or removed. Map files: Field Kit deletes its own copy of a
+  map only after SR Recon reported the take-over and Field Kit itself checked Recon's copy (same size and SHA-256);
+  that map is then read from SR Recon. 0.10.0 ignores the new key; a map moved to Recon would then be missing there.
 - 0.10.0 (format 1): no change to db.json. The app lock lives in SharedPreferences `fk-lock` (passcode and recovery
   key copies of the lock key, each also encrypted with the Android Keystore key `fk-lock-ks`; wrong-attempt counter;
   settings) and the fingerprint key `fk-lock-bio`. Nothing is converted; the lock is off until the user turns it

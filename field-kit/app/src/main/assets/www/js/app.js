@@ -31,7 +31,7 @@
     const pts = store.get("sr-points", []).length, pos = store.get("sr-pos", null);
     const cards = document.querySelectorAll("#cardGrid .fcard").length;
     $("hBr").textContent = "Today " + today + " min · streak " + streak + " day" + (streak === 1 ? "" : "s");
-    $("hNv").textContent = pts + " saved point" + (pts === 1 ? "" : "s") + (pos ? " · last position kept" : " · no position yet");
+    $("hNv").textContent = store.get("sr-nav-moved", null) ? "Open SR Recon" : pts + " saved point" + (pts === 1 ? "" : "s") + (pos ? " · last position kept" : " · no position yet");
     $("hSh").textContent = "6 tools · DOPE card";
     $("hFc").textContent = cards + " cards · 5 categories";
   }
