@@ -12,7 +12,7 @@
   window.SRCallback = function (id, res) { const w = waiting[id]; if (!w) return; delete waiting[id]; w(typeof res === 'string' ? JSON.parse(res) : res); };
   function call(fn) { return new Promise(res => { const id = 'c' + (++seq); waiting[id] = res; fn(id); }); }
   const ls = window.localStorage;
-  const SECRET = ['session', 'storeKey', 'levels', 'seenTx', 'ssss', 'mesh'];
+  const SECRET = ['session', 'storeKey', 'levels', 'seenTx', 'ssss', 'mesh', 'drafts'];
   const B64 = {
     enc(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); },
     dec(b) { const s = atob(b); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; },
@@ -173,6 +173,8 @@
   })();
   const BT_MSG = { bluetooth: 'Bluetooth ist aus.', permission: 'Ohne Bluetooth-Erlaubnis geht das nicht.' };
 
+  /* Browser stand-in for the SR Recon link (0.5.0, tests): window.SRLinkSim {recon, asked, installed, sighting, mapSource}. */
+  const LSIM = window.SRLinkSim = Object.assign({ recon: false, asked: false, installed: true, sighting: null, mapSource: 'missing' }, window.SRLinkSim || {});
   const N = {
     android: !!A,
     B64,
@@ -275,6 +277,17 @@
     mapJob() { return A ? JSON.parse(A.mapJob()) : null; },
     mapJobCancel() { if (A) A.mapJobCancel(); },
     fieldKitMaps() { return A ? JSON.parse(A.fieldKitMaps()) : { ok: false }; },
+    /** Shared maps (0.5.0): 'ok' = SR Recon shares its maps (read from there, no own downloads), 'no-consent', 'missing', 'error'. */
+    mapSource() { return A ? A.mapSource() : LSIM.mapSource; },
+    openReconMaps() { return A ? A.openReconMaps() : (LSIM.opened = (LSIM.opened || 0) + 1, true); },
+    /** Deletes own map copies that SR Recon has too (same size and SHA-256 checked in Java). → {ok, removed, kept} */
+    mapDedupe() { return A ? call(id => A.mapDedupe(id)) : Promise.resolve({ ok: LSIM.mapSource === 'ok', removed: [], kept: [] }); },
+    /** SR Recon link (0.5.0, #40): {recon: allowed, asked: Recon asked without consent, installed} */
+    linkInfo() { return A ? JSON.parse(A.linkInfo()) : { recon: LSIM.recon, asked: LSIM.asked, installed: LSIM.installed }; },
+    linkSet(on) { if (A) A.linkSet(!!on); else { LSIM.recon = !!on; LSIM.asked = false; } },
+    linkAskSeen() { if (A) A.linkAskSeen(); else LSIM.asked = false; },
+    /** A sighting card from SR Recon that opened the app: {card, text} or null. */
+    takeSighting() { if (A) { const s = A.takeSighting(); return s ? JSON.parse(s) : null; } const v = LSIM.sighting; LSIM.sighting = null; return v; },
     /** Meshtastic radio over Bluetooth LE (0.4.0). State and frames come back by SRMeshState(json) / SRMeshIn(b64). */
     meshInfo() { return A ? JSON.parse(A.meshInfo()) : SIM.info(); },
     meshPerms() { return A ? call(id => A.meshPerms(id)).then(r => r.ok ? r : Object.assign(r, { msg: BT_MSG.permission })) : Promise.resolve({ ok: true }); },

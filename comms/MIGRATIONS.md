@@ -28,6 +28,16 @@ value is read back and compared; only then the copy is deleted. On any error the
 On the server: the account gets secret storage + a key backup (account data / room_keys), encrypted with the recovery
 key; the Pi cannot read them.
 
+0.4.0: new secret state key `mesh` (radio keys, peers, messages, live shares). Nothing converted.
+
+0.5.0: new secret state key `drafts` (report drafts, sealed like the others); new prefs `src-link` (consent for SR
+Recon, "Recon asked"); `prefs` gains `rpCall`, `rpFreq`; live shares in `mesh.lives` gain `iv` and `by`
+(defaults when missing). Nothing converted. Own map files stay; they are deleted only when the user taps "Eigene Kopien
+löschen, die SR Recon hat", and only files with the same size and SHA-256 as Recon's copy. One clean-up: prefs
+`src-lock`, `src-state`, `src-state-bak`, `src-nc` are cleared on start ONLY if the Android Keystore no longer holds
+the key they are encrypted with (a phone-to-phone copy): they cannot be decrypted by anyone, and left in place they
+lock SR_Comms for good. Sign in again, the recovery key restores everything from the Pi.
+
 Future versions: new keys only; `prefs` gains new fields with defaults (`Object.assign(defaults, saved)`).
 
 ## On the Pi (server 0.1.0)

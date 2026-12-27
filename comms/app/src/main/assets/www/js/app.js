@@ -1,4 +1,4 @@
-/* SR_Comms 0.4.0 — secure group messenger for a closed Stoic Ranger group.
+/* SR_Comms 0.5.0 — secure group messenger for a closed Stoic Ranger group.
    Matrix (matrix-js-sdk + Rust crypto, always end-to-end encrypted) against the group's own Synapse on the Pi,
    reached through Tailscale. Trust levels: green = verified in person by QR, orange = verified in a live call by
    comparing 7 symbols, grey = not verified (gets no keys). Everything the page keeps is in memory or in the encrypted
@@ -8,11 +8,16 @@
    switchable (#32), vault folder selectable and moved vaults followed (#28).
    0.4.0: Meshtastic radio as second channel (#37, js/radio.js + js/mesh.js): fallback or first choice, quick tiles,
    SOS over server and radio, radio silence, team key over the encrypted room or by QR, range test; live location
-   15 min / 1 h / 8 h / permanent, only in the chat where it was switched on, team map (#36, Comms part). */
+   15 min / 1 h / 8 h / permanent, only in the chat where it was switched on, team map (#36, Comms part).
+   0.5.0: link for SR Recon (#40, js/link.js: green groups, positions, share, sighting cards with own picker), report
+   templates 9-Liner MEDEVAC and Lagemeldung (#35, js/reports.js), maps read from SR Recon's store when it shares them
+   (one copy on the phone for all apps). */
 import { sdk, cryptoApi, jsQR, qrcode } from '../lib/mx.js';
 import { makeRadio, PERM } from './radio.js';
+import { makeLink, KEY_SIGHT } from './link.js';
+import { makeReports, KEY_REPORT } from './reports.js';
 
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
 const T = sdk.EventType || {};
 const NS = 'at.stoicranger.comms';
 const EV_GREEN_ONLY = NS + '.green_only';          // room state {enabled: bool}
@@ -140,7 +145,7 @@ async function startClient(pw) {
   cr.globalBlacklistUnverifiedDevices = true;            // keys only for devices of verified people (#8)
   client.on(sdk.ClientEvent.Sync, (st) => { syncState = st; if (st === 'PREPARED' || st === 'SYNCING' || st === 'ERROR') scheduleRender(); });
   client.on(sdk.RoomEvent.Timeline, onTimeline);
-  client.on(sdk.MatrixEventEvent.Decrypted, (ev) => { const r = client.getRoom(ev.getRoomId()); if (r) radio.onMatrixEvent(ev, r); });
+  client.on(sdk.MatrixEventEvent.Decrypted, (ev) => { const r = client.getRoom(ev.getRoomId()); if (r) { radio.onMatrixEvent(ev, r); reports.onEvent(ev, r); } });
   client.on(sdk.RoomEvent.MyMembership, (room, m) => { scheduleRender(); });
   client.on(sdk.RoomStateEvent.Events, () => scheduleRender());
   client.on(sdk.MatrixEventEvent.Decrypted, () => scheduleRender());
@@ -382,7 +387,7 @@ function richRule(room) {
 const hidden = new Set();   // event ids hidden after their time ran out
 function onTimeline(ev, room, toStart) {
   if (toStart || !room) return;
-  if (!ev.isEncrypted()) radio.onMatrixEvent(ev, room);
+  if (!ev.isEncrypted()) { radio.onMatrixEvent(ev, room); reports.onEvent(ev, room); }
   const me = client.getUserId();
   if (ev.getSender() !== me && ev.getType() === 'm.room.encrypted' || ev.getType() === 'm.room.message') {
     const t = top();
@@ -401,6 +406,7 @@ function visibleEvents(room) {
     const c = ev.getContent();
     if (c[KEY_EXPIRES] && c[KEY_EXPIRES] < now) return false;
     if (c['m.relates_to'] && c['m.relates_to'].rel_type === 'm.replace') return false;
+    if (reports.isAck(c)) return false;                                  // receipts show on the report card
     return true;
   });
 }
@@ -416,10 +422,18 @@ function preview(ev, c) {
   if (ev.isDecryptionFailure()) return 'Nicht lesbar (fehlender Schlüssel)';
   if (!c) return '';
   if (c[EV_VAULT]) return 'Vault-Paket: ' + (c[EV_VAULT].name || 'Datei');
+  if (c[KEY_REPORT]) return reports.preview(c);
+  if (c[KEY_SIGHT]) return 'Sichtung' + (c[KEY_SIGHT].n != null ? ' #' + c[KEY_SIGHT].n : '');
   if (c.msgtype === 'm.key.verification.request') return 'Bestätigung angefragt';
   if (c.msgtype === 'm.location') return c[KEY_LIVE] ? 'Live-Standort' : 'Standort';
   if (c.msgtype === 'm.file' || c.msgtype === 'm.image') return 'Datei: ' + (c.body || '');
   return c.body || '';
+}
+/** Time of the newest edit of an event (a live location's last update). */
+function latestTs(room, ev) {
+  const id = ev.getId(); let ts = ev.getTs();
+  for (const e of room.getLiveTimeline().getEvents()) { const rel = e.getContent() && e.getContent()['m.relates_to']; if (rel && rel.rel_type === 'm.replace' && rel.event_id === id && e.getSender() === ev.getSender() && e.getTs() > ts) ts = e.getTs(); }
+  return ts;
 }
 /** The newest edit of an event (live location updates are edits). */
 function latestContent(room, ev) {
@@ -469,7 +483,8 @@ function render() {
   if (t.name === 'mchat' && app.dataset.screen === 'mchat' + t.roomId && $('msgs')) { radio.mchatUpdate(t); return; }
   if ((t.name === 'map' || t.name === 'tmap') && app.dataset.screen === t.name + (t.roomId || t.key || '')) { if (t.name === 'tmap') drawTeamPoints(t); return; }
   if (GATES.includes(t.name) && app.dataset.screen === t.name) return;   // setup screens: keep what was typed
-  app.dataset.screen = t.name + (t.roomId || t.key || '');
+  if (['report', 'pickpos', 'rview'].includes(t.name) && app.dataset.screen === t.name + (t.roomId || t.key || '') + (t.i || '')) return;   // forms and maps: keep what was typed
+  app.dataset.screen = t.name + (t.roomId || t.key || '') + (t.name === 'rview' ? (t.i || '') : '');
   app.innerHTML = fn(t);
   const ns = app.querySelector('.scroll'); if (ns && scrollTop) ns.scrollTop = scrollTop;
   if (draft != null && $('draft')) $('draft').value = draft;
@@ -909,7 +924,7 @@ function updateChat(t, toBottom) {
   const room = client.getRoom(t.roomId); if (!room) return;
   const rule = sendRule(room);
   const L = lives.get(room.roomId);
-  $('cBanner').innerHTML = radio.chatBanner(room) + (L ? `<div class="banner livebar">Du teilst deinen Standort in diesem Chat · ${L.until >= PERM ? 'dauerhaft, bis du stoppst' : 'noch ' + fmtLeft(L.until - Date.now())}<button class="btn red" id="cLiveStop">Stopp</button></div>` : '') +
+  $('cBanner').innerHTML = radio.chatBanner(room) + (L ? `<div class="banner livebar">Du teilst deinen Standort in diesem Chat · ${L.until >= PERM ? 'dauerhaft, bis du stoppst' : 'noch ' + fmtLeft(L.until - Date.now())}${L.by === 'recon' ? ' · von SR Recon eingeschaltet' : ''}<button class="btn red" id="cLiveStop">Stopp</button></div>` : '') +
     (rule.ok ? (isDM(room) && level(dmPartner(room)) === 'orange' ? `<div class="banner t-orange">Vorläufig (Orange). Für Grün bei nächster Gelegenheit persönlich per QR bestätigen.</div>` : '') : `<div class="banner t-red">${esc(rule.why)}</div>`);
   radio.mountSos($('cBanner'));
   if ($('cLiveStop')) $('cLiveStop').onclick = () => stopLiveRoom(room.roomId);
@@ -941,6 +956,8 @@ function msgHtml(room, ev, me, dm) {
   const tm = `<div class="tm">${fmtTime(ev.getTs())}${exp}${mine && ev.status ? ' · …' : ''}</div>`;
   const id = esc(ev.getId());
   if (ev.isDecryptionFailure()) return `<div class="m ${mine ? 'me' : ''}"><div class="bub" style="opacity:.7">${who}<i>Nicht lesbar: Dieses Gerät hat den Schlüssel nicht bekommen (war es beim Senden schon bestätigt?).</i>${tm}</div></div>`;
+  if (c[KEY_REPORT] && typeof c[KEY_REPORT] === 'object') return reports.cardHtml(room, ev, c, mine, who, tm);
+  if (c[KEY_SIGHT] && typeof c[KEY_SIGHT] === 'object') return `<div class="m ${mine ? 'me' : ''}">${link.cardHtml(c[KEY_SIGHT], who, tm, ev.getId())}</div>`;
   if (c[EV_VAULT]) {
     const v = c[EV_VAULT];
     return `<div class="m ${mine ? 'me' : ''}"><div class="card vault">${who}<div class="kind">Vault-Paket</div><div class="fn">${esc(v.name)}</div>
@@ -967,6 +984,12 @@ function msgHtml(room, ev, me, dm) {
 async function msgAction(room, act, evId) {
   const ev = room.findEventById(evId); if (!ev) return;
   const c = latestContent(room, ev);
+  if (['rack', 'rview', 'rmap', 'rcopy'].includes(act)) return reports.action(room, act, ev);
+  if (act === 'smap' || act === 'scopy') {
+    const o = c[KEY_SIGHT] && c[KEY_SIGHT].obj; if (!o || !isFinite(o.lat) || !isFinite(o.lon)) return;
+    if (act === 'scopy') return copyPosition({ lat: +o.lat, lon: +o.lon });
+    return go('map', { key: evId, roomId: room.roomId, lat: +o.lat, lon: +o.lon, label: 'Sichtung' + (c[KEY_SIGHT].n != null ? ' #' + c[KEY_SIGHT].n : '') });
+  }
   if (act === 'copy' || act === 'geo' || act === 'map') {
     const g = parseGeo(c.geo_uri); if (!g) return;
     if (act === 'copy') return copyPosition(g);
@@ -989,8 +1012,10 @@ function attachSheet(room) {
     <button class="choice" data-a="file"><b>Foto oder kleine Datei</b><small>Bis 20 MB, verschlüsselt direkt im Chat</small></button>
     <button class="choice edge-bronze" data-a="vault" ${rich.ok ? '' : 'disabled'}><b>Als Vault-Paket senden</b><small>${rich.ok ? 'Große Dateien bis 100 MB: verschlüsselt auf Nextcloud, Schlüssel geht im Chat mit' : esc(rich.why)}</small></button>
     <button class="choice" data-a="loc" ${rich.ok ? '' : 'disabled'}><b>Standort</b><small>${rich.ok ? 'Einmalig oder live für eine feste Zeit' : esc(rich.why)}</small></button>
+    <button class="choice" data-a="rep" ${rich.ok ? '' : 'disabled'}><b>Meldung</b><small>${rich.ok ? '9-Liner MEDEVAC oder Lagemeldung, mit Position' : esc(rich.why)}</small></button>
     <button class="btn line" data-a="x">Abbrechen</button>`, (el, close) => {
     el.querySelector('[data-a=x]').onclick = close;
+    el.querySelector('[data-a=rep]').onclick = () => { close(); reports.chooseSheet(room); };
     el.querySelector('[data-a=file]').onclick = () => { close(); sendFile(room); };
     el.querySelector('[data-a=vault]').onclick = () => { close(); sendVault(room); };
     el.querySelector('[data-a=loc]').onclick = () => { close(); locationSheet(room); };
@@ -1144,9 +1169,10 @@ const locContent = (g, until) => { const c = { msgtype: 'm.location', body: (unt
 /** Live shares, one per chat: roomId → {eventId (Matrix event, null while only on the radio), until, t, g}. Kept in the
     encrypted 'mesh' state, so "permanent" survives a restart. */
 const lives = new Map();
-function saveLives() { const M = radio.M; if (!M) return; M.lives = {}; for (const [k, v] of lives) M.lives[k] = { eventId: v.eventId, until: v.until }; radio.save(); }
-/** ms: 0 once, > 0 live for ms, -1 live until switched off */
-async function shareLocation(room, ms) {
+function saveLives() { const M = radio.M; if (!M) return; M.lives = {}; for (const [k, v] of lives) M.lives[k] = { eventId: v.eventId, until: v.until, iv: v.iv, by: v.by }; radio.save(); }
+/** ms: 0 once, > 0 live for ms, -1 live until switched off; iv: update interval over the server (default 1 min, SR Recon
+    may ask for 30 s / 2 min / 10 min); by: 'recon' when SR Recon switched it on (0.5.0). → true when it runs */
+async function shareLocation(room, ms, iv, by) {
   if (prefs.silence) { toast('Funkstille ist an: kein Standort wird gesendet.'); return; }
   busy(true, 'Standort wird bestimmt…');
   try {
@@ -1155,19 +1181,20 @@ async function shareLocation(room, ms) {
     if (until && lives.has(room.roomId)) await stopLiveRoom(room.roomId);
     let eventId = null;
     if (radio.pick(room, 'auto') === 'mesh') {
-      if (!radio.sendPos(room, g)) { toast('Über Funk nicht möglich.'); return; }
+      if (!radio.sendPos(room, g)) { toast('Über Funk nicht möglich.'); return false; }
       toast(until ? 'Live-Standort läuft über Funk.' : 'Standort über Funk gesendet.');
     } else {
       const r = await sendContent(room, locContent(g, until), until >= PERM ? 0 : TIMERS[msgTimer][1]);
-      if (!r) return;
+      if (!r) return false;
       eventId = r.event_id;
       if (until && radio.meshOk(room) && prefs.meshPrim === 'mesh') radio.livePos(room, g);
     }
-    if (until) startLive(room.roomId, eventId, until, g);
-  } catch (e) { busy(false); toast(e.message || String(e)); }
+    if (until) startLive(room.roomId, eventId, until, g, iv, by);
+    return true;
+  } catch (e) { busy(false); toast(e.message || String(e)); return false; }
 }
-function startLive(roomId, eventId, until, g) {
-  const L = { eventId, until, t: 0, g: g || null }; lives.set(roomId, L); saveLives(); scheduleRender();
+function startLive(roomId, eventId, until, g, iv, by) {
+  const L = { eventId, until, t: 0, g: g || null, iv: iv || 60e3, by: by || '' }; lives.set(roomId, L); saveLives(); scheduleRender();
   const tick = async () => {
     if (lives.get(roomId) !== L) return;
     if (Date.now() > L.until) { lives.delete(roomId); saveLives(); scheduleRender(); return; }
@@ -1182,13 +1209,13 @@ function startLive(roomId, eventId, until, g) {
         if (radio.meshOk(room) && (prefs.meshPrim === 'mesh' || !radio.lteUp())) radio.livePos(room, g2);
       } catch (e) { }
     }
-    if (lives.get(roomId) === L) L.t = setTimeout(tick, 60e3);
+    if (lives.get(roomId) === L) L.t = setTimeout(tick, L.iv);
   };
-  L.t = setTimeout(tick, 60e3);
+  L.t = setTimeout(tick, L.iv);
 }
 function resumeLives() {
   const M = radio.M; if (!M || !M.lives) return;
-  for (const [roomId, l] of Object.entries(M.lives)) if (l.until > Date.now() && !lives.has(roomId) && client.getRoom(roomId)) startLive(roomId, l.eventId, l.until);
+  for (const [roomId, l] of Object.entries(M.lives)) if (l.until > Date.now() && !lives.has(roomId) && client.getRoom(roomId)) startLive(roomId, l.eventId, l.until, null, l.iv, l.by);
 }
 async function editLocation(room, eventId, g, until) {
   const nc = { msgtype: 'm.location', body: 'Live-Standort ' + g.lat.toFixed(5) + ', ' + g.lon.toFixed(5), geo_uri: geoUri(g), [KEY_LIVE]: until, 'org.matrix.msc3488.location': { uri: geoUri(g) } };
@@ -1210,6 +1237,19 @@ async function stopLive(room, ev) {
 }
 
 /* ---------------- map (Field Kit format, offline) */
+/** Regions to draw: SR Recon's shared maps and own ones, without own copies of maps Recon has too (0.5.0). */
+function mapRegions() { return N.mapList().filter(m => !m.dupe); }
+/** An offline map in el, or null (no map on the phone: a note is shown instead). */
+async function openMap(el, center) {
+  const maps = mapRegions();
+  if (!maps.length) { el.innerHTML = `<div class="empty">Keine Offline-Karte auf diesem Handy (Einstellungen › Karten).</div>`; return null; }
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'map/lib/maplibre-gl.css'; document.head.appendChild(css);
+  for (const sc of ['map/lib/maplibre-gl.js', 'map/lib/pmtiles.js', 'map/lib/protomaps-basemaps.js', 'map/lib/maplibre-contour.js', 'map/fkmap.js']) await loadScript(sc);
+  const reader = file => (o, l) => { const b = N.mapRead(file, o, l); if (b == null) return Promise.reject(new Error('read')); return Promise.resolve(B64.dec(b).buffer); };
+  await FKMap.setRegions(maps.map(m => ({ key: m.id, name: m.name, base: m.base ? reader(m.base) : null, dem: m.terrain ? reader(m.terrain) : null })));
+  let c = center; if (!c) { try { c = await getPos(); } catch (e) { } }
+  return FKMap.create(el, { dark: true, center: c ? [c.lon, c.lat] : undefined, zoom: c ? 14 : undefined });
+}
 SCREENS.map = (t) => `<div class="screen"><div class="bar"><button class="ib flat" id="mBack" aria-label="Zurück">${icon('back')}</button><h1>${esc(t.label || 'Standort')}</h1></div>
   <div id="mapInfo" class="banner coords">${t.lat.toFixed(5)}, ${t.lon.toFixed(5)}</div><div id="map"></div>
   <div class="composer" style="justify-content:space-between"><button class="btn line" id="mCopy">Position kopieren</button><button class="btn line" id="mGeo">In Karten-App</button></div></div>`;
@@ -1217,7 +1257,7 @@ MOUNT.map = async (t) => {
   $('mBack').onclick = () => SRC.back();
   $('mCopy').onclick = () => copyPosition(t);
   $('mGeo').onclick = () => N.openGeo(t.lat, t.lon, t.label);
-  const maps = N.mapList();
+  const maps = mapRegions();
   const info = $('mapInfo');
   let me = null; try { const p = await getPos(); me = p; } catch (e) { }
   if (me) { await loadScript('map/fkmap.js').catch(() => { }); const G = window.FKMap && FKMap.geo; if (G) info.textContent = `${t.lat.toFixed(5)}, ${t.lon.toFixed(5)} · ${G.fmtDist(G.dist(me, t))} Richtung ${dirName(G.bearing(me, t))} (${Math.round(G.bearing(me, t))}°)`; }
@@ -1242,7 +1282,7 @@ MOUNT.tmap = async (t) => {
   drawTeamPoints(t);
   try { tmapState.me = await getPos(); } catch (e) { }
   drawTeamPoints(t);
-  const maps = N.mapList(); if (!$('map') || tmapState.t !== t) return;
+  const maps = mapRegions(); if (!$('map') || tmapState.t !== t) return;
   if (!maps.length) { $('map').innerHTML = `<div class="empty">Keine Offline-Karte auf diesem Handy (Einstellungen › Karten). Die Liste unten zeigt Entfernung und Richtung.</div>`; return; }
   try {
     const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'map/lib/maplibre-gl.css'; document.head.appendChild(css);
@@ -1349,7 +1389,8 @@ SCREENS.settings = () => {
   <div class="sec">Vault (Nextcloud)</div>
   <button class="set" id="pNc"><div class="grow"><div class="l">${nc.set ? esc(nc.url) : 'Nicht eingerichtet'}</div><div class="h">${nc.set ? esc(nc.user) + ' · Vault-Ordner ' + esc(nc.folder || VAULT_DEFAULT) : 'Für Vault-Pakete: eigene Nextcloud mit App-Passwort'}</div></div><div class="v">${nc.set ? 'ändern' : 'einrichten'}</div></button>
   <div class="sec">Karten</div>
-  <button class="set" id="pMaps"><div class="grow"><div class="l">${maps.length ? maps.length + ' Karte(n) auf dem Handy' : 'Keine Offline-Karte'}</div><div class="h">Field-Kit-Format (StoicRanger_Maps auf Nextcloud)</div></div><div class="v">verwalten</div></button>
+  <button class="set" id="pMaps"><div class="grow"><div class="l">${maps.filter(m => !m.dupe).length ? maps.filter(m => !m.dupe).length + ' Karte(n)' : 'Keine Offline-Karte'}</div><div class="h">${N.mapSource() === 'ok' ? 'Aus SR Recon: eine Kopie für alle Apps' : 'Field-Kit-Format (StoicRanger_Maps auf Nextcloud)'}</div></div><div class="v">verwalten</div></button>
+  ${link.settingsHtml(sw)}
   <div class="sec">Server und Konto</div>
   <div class="kv"><div><span>Server</span><span>${esc(session.server)}</span></div><div><span>Konto</span><span class="mono">${esc(session.userId)}${isAdmin ? ' · Admin' : ''}</span></div><div><span>Gerät</span><span class="mono">${esc(session.deviceId)}</span></div><div><span>Telefonnummer</span><span>nicht nötig</span></div><div><span>Version</span><span>${VERSION}</span></div></div>
   <div class="pad stack"><button class="btn line" id="pMy">Meinen Code zeigen</button><button class="btn red" id="pOut">Abmelden und Daten löschen</button></div>
@@ -1389,6 +1430,7 @@ MOUNT.settings = () => {
   $('pPush').onclick = () => { N.pushRegister(); toast('Push wird über die ntfy-App eingerichtet…'); setTimeout(render, 3000); };
   $('pNc').onclick = () => ncSheet();
   $('pMaps').onclick = () => mapsSheet();
+  $('pLink').onclick = () => link.settingsToggle();
   $('pMy').onclick = () => showMyCode();
   $('pOut').onclick = async () => { if (await confirmSheet('Abmelden?', 'Dieses Gerät wird abgemeldet, alle Schlüssel und Chats darauf werden gelöscht. Ohne anderes Gerät sind alte Nachrichten dann weg.', 'Abmelden', true)) { busy(true, 'Abmelden…'); try { await client.logout(true); } catch (e) { } busy(false); logoutLocal(); } };
 };
@@ -1438,14 +1480,31 @@ function ncSheet() {
   });
 }
 function mapsSheet() {
-  const maps = N.mapList(); const job = N.mapJob();
-  sheet(`<h2>Offline-Karten</h2><div class="note">Gleiches Format wie SR Field Kit (Map Manager am PC legt sie in Nextcloud /StoicRanger_Maps/ ab).</div>
-    ${maps.map(m => `<div class="chk"><span class="grow">${esc(m.name || m.id)}<br><small class="t-muted">${fmtSize(m.bytes || 0)}${m.source === 'fieldkit' ? ' · von Field Kit' : ''}</small></span>${m.source === 'fieldkit' ? '' : `<button class="btn red" data-del="${esc(m.id)}" style="min-height:36px">Löschen</button>`}</div>`).join('') || '<div class="note">Noch keine Karte.</div>'}
+  const maps = N.mapList(); const job = N.mapJob(); const src = N.mapSource();
+  const own = maps.filter(m => m.source !== 'recon'), dupes = own.filter(m => m.dupe);
+  if (src === 'ok' && !prefs.reconMaps) { prefs.reconMaps = true; savePrefs(); }
+  const gone = src === 'missing' && prefs.reconMaps;                 // SR Recon was removed: its maps went with it
+  if (gone && own.length) { prefs.reconMaps = false; savePrefs(); }
+  const row = m => `<div class="chk"><span class="grow">${esc(m.name || m.id)}<br><small class="t-muted">${fmtSize(m.bytes || 0)}${m.source === 'recon' ? ' · von SR Recon' : m.dupe ? ' · eigene Kopie, SR Recon hat sie auch' : ' · eigene Kopie'}</small></span>${m.source === 'recon' ? '' : `<button class="btn red" data-del="${esc(m.id)}" style="min-height:36px">Löschen</button>`}</div>`;
+  const note = src === 'ok' ? 'Karten kommen aus SR Recon: jede Karte liegt nur einmal auf dem Handy. Neue Karten lädst du in SR Recon.'
+    : src === 'no-consent' ? 'SR Recon ist installiert, teilt seine Karten aber noch nicht. In SR Recon › Einstellungen › Verknüpfte Apps „Karten mit SR_Comms teilen“ einschalten, dann liegt jede Karte nur einmal auf dem Handy.'
+      : gone && !own.length ? 'SR Recon ist nicht mehr installiert, seine Karten sind mit ihm gelöscht worden. Karten neu aus Nextcloud laden (oder SR Recon wieder installieren).'
+      : 'Gleiches Format wie SR Field Kit (Map Manager am PC legt sie in Nextcloud /StoicRanger_Maps/ ab).' + (src === 'missing' ? ' Mit SR Recon liegt jede Karte nur einmal auf dem Handy, für alle Apps.' : '');
+  sheet(`<h2>Offline-Karten</h2><div class="note">${esc(note)}</div>
+    ${maps.map(row).join('') || '<div class="note">Noch keine Karte.</div>'}
     ${job && ['run', 'checking'].includes(job.state) ? `<div class="note">Download läuft: ${esc((job.meta && job.meta.name) || '')} ${job.total ? Math.round(100 * job.done / job.total) + ' %' : ''} ${esc(job.wait || '')}</div>` : job && job.state === 'error' ? `<div class="err">${esc(job.msg || 'Download fehlgeschlagen')}</div>` : ''}
-    <button class="btn" data-a="nc">Karten aus Nextcloud laden</button><button class="btn line" data-a="x">Schließen</button>`, (el, close) => {
+    ${dupes.length ? `<button class="btn line" data-a="dedupe">Eigene Kopien löschen, die SR Recon hat (${dupes.length})</button>` : ''}
+    ${src === 'ok' ? '<button class="btn" data-a="recon">Karten in SR Recon laden</button>' : '<button class="btn" data-a="nc">Karten aus Nextcloud laden</button>'}<button class="btn line" data-a="x">Schließen</button>`, (el, close) => {
     el.querySelector('[data-a=x]').onclick = close;
     el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { N.mapDelete(b.dataset.del); close(); mapsSheet(); });
-    el.querySelector('[data-a=nc]').onclick = async () => {
+    if (el.querySelector('[data-a=recon]')) el.querySelector('[data-a=recon]').onclick = () => { close(); if (!N.openReconMaps()) toast('SR Recon lässt sich nicht öffnen.'); };
+    if (el.querySelector('[data-a=dedupe]')) el.querySelector('[data-a=dedupe]').onclick = async () => {
+      if (!(await confirmSheet('Eigene Kopien löschen?', 'Nur Karten, die SR Recon gleich hat: gleiche Größe und gleiche Prüfsumme (SHA-256), Byte für Byte geprüft. Alle anderen bleiben. Das Prüfen dauert bei großen Karten etwas.', 'Prüfen und löschen'))) return;
+      busy(true, 'Karten werden verglichen…'); const r = await N.mapDedupe(); busy(false);
+      toast(r.ok ? (r.removed.length ? r.removed.length + ' Datei(en) gelöscht' : 'Nichts gelöscht') + (r.kept && r.kept.length ? ', ' + r.kept.length + ' behalten (nicht gleich)' : '') : 'SR Recon nicht erreichbar, nichts gelöscht.');
+      mapsSheet();
+    };
+    if (el.querySelector('[data-a=nc]')) el.querySelector('[data-a=nc]').onclick = async () => {
       if (!N.ncGet().set) { toast('Zuerst Nextcloud einrichten.'); return; }
       busy(true, 'Kartenliste wird geladen…');
       const r = await N.nc('GET', '/StoicRanger_Maps/maps.json', null); busy(false);
@@ -1547,7 +1606,7 @@ SRC.unlocked = function () {
   if (li.newpc) { $('lock').classList.remove('hidden'); renderLock(); return; }
   $('lock').classList.add('hidden'); $('lock').innerHTML = '';
   if (unlockWait) { const f = unlockWait; unlockWait = null; f(); }
-  if (client) scheduleRender();
+  if (client) { scheduleRender(); setTimeout(() => { link.take(); link.askIfPending(); }, 300); }
 };
 SRC.resume = function () { if (client) { expiryLoop(); scheduleRender(); } };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleRender(); });
@@ -1555,18 +1614,35 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 /* ---------------- radio (0.4.0) */
 const radio = makeRadio({ NS, S, prefs: () => prefs, savePrefs, client: () => client, syncState: () => syncState, sleep, esc, icon, toast, sheet, confirmSheet, busy, go, top,
   render, scheduleRender, renderLock: () => renderLock(), level, displayName, isDM, dmPartner, members, rooms, dmWith, richRule, fmtTime, getPos, sendContent,
-  qrSvg, scanQr, errText, latestContent, parseGeo, KEY_LIVE });
+  qrSvg, scanQr, errText, latestContent, latestTs, parseGeo, KEY_LIVE });
 SCREENS.channels = () => radio.channelsScreen();
 MOUNT.channels = () => radio.channelsMount();
 SCREENS.mchat = (t) => radio.mchatScreen(t) || SCREENS.list();
 MOUNT.mchat = (t) => { if (radio.M && radio.M.teams[t.roomId]) radio.mchatMount(t); else MOUNT.list(); };
+
+/* ---------------- report templates (0.5.0, #35) and the SR Recon link (0.5.0, #40) */
+const reports = makeReports({ S, esc, toast, sheet, confirmSheet, icon, go, back: () => SRC.back(), render, prefs: () => prefs, savePrefs, client: () => client,
+  richRule, radio, sendContent, timerMs: () => (TIMERS[msgTimer] || TIMERS[0])[1], displayName, roomName, fmtTime, getPos, loadScript, copyPosition,
+  mapsAvailable: () => mapRegions().length > 0, openMap });
+SCREENS.report = (t) => reports.screen(t) || SCREENS.list();
+MOUNT.report = (t) => { if (client.getRoom(t.roomId)) reports.mount(t); else MOUNT.list(); };
+SCREENS.pickpos = () => reports.pickScreen();
+MOUNT.pickpos = (t) => reports.pickMount(t);
+SCREENS.rview = (t) => reports.viewScreen(t) || SCREENS.list();
+MOUNT.rview = (t) => { if (reports.viewScreen(t)) reports.viewMount(t); else MOUNT.list(); };
+const link = makeLink({ esc, toast, sheet, confirmSheet, go, render, scheduleRender, client: () => client, ready: () => !!client && syncState !== 'STOPPED',
+  rooms, isDM, greenOnly, members, others, level, roomName, richRule, sendRule, radio, lives, PERM, prefs: () => prefs,
+  shareLocation, stopLiveRoom, sendContent });
+SRC.link = (method, arg) => link.handle(method, arg);
+SRC.linkAsk = () => link.ask();
+SRC.takeSighting = () => link.take();
 
 /* ---------------- start */
 SRC.version = VERSION;
 SRC.toast = (m) => toast(m);
 SRC.takeInvite = function () { const i = N.takeInvite(); if (i && i.server && i.code) SRC.invite(i.server, i.code); };
 SRC._debug = () => ({ client, levels, prefs, session, rooms: rooms().map(r => r.roomId) });
-SRC._test = { followMoved, setLevel, sendRule, richRule, level, trackVerification, startContact, parseGeo, encryptAttachment, decryptAttachment, openRoom, sdk, radio, lives, stopLiveRoom };
+SRC._test = { followMoved, setLevel, sendRule, richRule, level, trackVerification, startContact, parseGeo, encryptAttachment, decryptAttachment, openRoom, sdk, radio, lives, stopLiveRoom, link, reports, shareLocation };
 (async function boot() {
   const li = N.lockInfo();
   if (li.set && (li.locked || !li.open || li.newpc)) await new Promise(res => { unlockWait = res; SRC.locked(); });
@@ -1574,7 +1650,7 @@ SRC._test = { followMoved, setLevel, sendRule, richRule, level, trackVerificatio
   if (!session) SRC.takeInvite();
   if (session) {
     render();
-    try { await startClient(null); }
+    try { await startClient(null); link.take(); link.askIfPending(); }
     catch (e) { console.error(e); app.innerHTML = `<div class="screen"><div class="pad stack"><div class="err">Start fehlgeschlagen: ${esc(errMsg(e))}</div><button class="btn" id="retry">Nochmal</button><button class="btn red" id="reset">Abmelden</button></div></div>`; $('retry').onclick = () => location.reload(); $('reset').onclick = () => logoutLocal(); }
   } else render();
   window.SRC_READY = true;

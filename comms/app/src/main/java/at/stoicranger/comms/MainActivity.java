@@ -47,6 +47,9 @@ import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import org.json.JSONTokener;
 
 /**
  * SR_Comms Android shell (same design as the other Stoic Ranger apps): one WebView with the app in assets/www,
@@ -81,8 +84,9 @@ public class MainActivity extends Activity {
     private SrWebView web;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private volatile String serverHost = "";
-    private boolean locked = false, authRunning = false;
-    private long stoppedAt = 0;
+    private volatile boolean locked = false;
+    private boolean authRunning = false;
+    private volatile long stoppedAt = 0;
     private String camCb, locCb, pickCb, saveCb;
     private String btCb;
     private long pickMax = PICK_MAX;
@@ -94,12 +98,39 @@ public class MainActivity extends Activity {
     private String geoOrigin;
     private GeolocationPermissions.Callback geoCallback;
     private String pendingInvite;
+    private String pendingSighting;            // SR Recon sighting card (0.5.0, #40): waits for the unlocked page
+    static final String ACTION_SIGHTING = "at.stoicranger.comms.action.SIGHTING";
 
     /** Runs JavaScript in the page if the app is open (used by Push). */
     static void js(final String code) {
         final MainActivity a = current.get();
         if (a == null) return;
         a.ui.post(new Runnable() { @Override public void run() { if (a.web != null) a.web.evaluateJavascript(code, null); } });
+    }
+
+    /** SR Recon link (0.5.0): true only while this window is open and unlocked. */
+    static boolean linkOpen() {
+        MainActivity a = current.get();
+        if (a == null || a.web == null || a.locked || a.isDestroyed()) return false;
+        if (!Lock.isSet(a)) return true;
+        // 30 s in the background count as locked, as SR_Comms does when the user comes back (LOCK_AFTER_MS)
+        boolean timedOut = !inForeground && a.stoppedAt > 0 && System.currentTimeMillis() - a.stoppedAt > LOCK_AFTER_MS;
+        return Lock.open() && !timedOut;
+    }
+    /** Asks the page (js/link.js SRC.link) and waits for its answer on this binder thread; null = no answer. */
+    static String askPage(String method, String arg, long ms) {
+        final MainActivity a = current.get();
+        if (a == null) return null;
+        final String[] out = new String[1];
+        final CountDownLatch done = new CountDownLatch(1);
+        final String code = "(window.SRC && SRC.link) ? SRC.link(" + JSONObject.quote(method) + "," + JSONObject.quote(arg) + ") : null";
+        a.ui.post(new Runnable() { @Override public void run() {
+            if (a.web == null || a.locked) { done.countDown(); return; }
+            a.web.evaluateJavascript(code, new ValueCallback<String>() { @Override public void onReceiveValue(String v) { out[0] = v; done.countDown(); } });
+        }});
+        try { if (!done.await(ms, TimeUnit.MILLISECONDS)) return null; } catch (InterruptedException e) { return null; }
+        if (out[0] == null || "null".equals(out[0])) return null;
+        try { Object o = new JSONTokener(out[0]).nextValue(); return o instanceof String ? (String) o : null; } catch (Exception e) { return null; }
     }
 
     /** WebView whose keyboard does not learn words (incognito keyboard, switchable). */
@@ -120,6 +151,7 @@ public class MainActivity extends Activity {
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         current = new WeakReference<MainActivity>(this);
         wipeShared();
+        if (Store.dropOrphans(this)) getSharedPreferences("src-shell", MODE_PRIVATE).edit().remove("host").commit();   // copied without its key: unreadable
         serverHost = getSharedPreferences("src-shell", MODE_PRIVATE).getString("host", "");
         web = new SrWebView(this);
         web.incognito = getSharedPreferences("src-shell", MODE_PRIVATE).getBoolean("incognito", true);
@@ -145,10 +177,31 @@ public class MainActivity extends Activity {
         web.loadUrl(ORIGIN + "/www/index.html");
     }
 
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); if (takeIntent(i)) js("window.SRC && SRC.takeInvite && SRC.takeInvite()"); }
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i); setIntent(i);
+        if (takeSighting(i)) js("window.SRC && SRC.takeSighting && SRC.takeSighting()");
+        else if (takeIntent(i)) js("window.SRC && SRC.takeInvite && SRC.takeInvite()");
+    }
+
+    /** SR Recon "send in SR_Comms" (0.5.0, #40): card JSON + plain text. Nothing is sent here: the page shows its own
+        picker with green chats only, after the lock screen, and the user sends. */
+    private boolean takeSighting(Intent i) {
+        if (i == null || !ACTION_SIGHTING.equals(i.getAction())) return false;
+        String card = i.getStringExtra("card"), text = i.getStringExtra(Intent.EXTRA_TEXT);
+        if (card == null && text == null) return false;
+        if ((card != null && card.length() > 32768) || (text != null && text.length() > 8192)) return false;
+        try {
+            JSONObject o = new JSONObject().put("text", text == null ? "" : text);
+            if (card != null) { JSONObject c = new JSONObject(card); if ("sr-sighting".equals(c.optString("type"))) o.put("card", c); }
+            pendingSighting = o.toString();
+        } catch (Exception e) { return false; }
+        i.setAction(Intent.ACTION_MAIN);      // taken once, not again after a rotation
+        return true;
+    }
 
     /** srcomms://invite?s=<server>&c=<code> from the invite link or QR. */
     private boolean takeIntent(Intent i) {
+        if (takeSighting(i)) return false;
         if (i == null || i.getData() == null || !"srcomms".equals(i.getData().getScheme())) return false;
         Uri u = i.getData();
         String sv = u.getQueryParameter("s"), code = u.getQueryParameter("c");
@@ -169,7 +222,7 @@ public class MainActivity extends Activity {
         super.onStop();
         if (!authRunning) stoppedAt = System.currentTimeMillis();
     }
-    @Override protected void onDestroy() { super.onDestroy(); wipeShared(); }
+    @Override protected void onDestroy() { super.onDestroy(); wipeShared(); ReconMaps.closeAll(); }
 
     /** Logs a wiped device out on the Pi (only if a wipe left its marker behind). */
     private void finishWipeLater() {
@@ -563,8 +616,24 @@ public class MainActivity extends Activity {
         // offline maps (Field Kit format)
         @JavascriptInterface public String mapList() { return maps(); }
         @JavascriptInterface public String mapRead(String name, double off, int len) {
-            try { return Base64.encodeToString(MapFiles.read(MainActivity.this, name, (long) off, len), Base64.NO_WRAP); } catch (Exception e) { return null; }
+            try {
+                byte[] b = ReconMaps.has(name) ? ReconMaps.read(MainActivity.this, name, (long) off, len) : MapFiles.read(MainActivity.this, name, (long) off, len);
+                return Base64.encodeToString(b, Base64.NO_WRAP);
+            } catch (Exception e) { return null; }
         }
+        /** Where maps come from (0.5.0): ok = SR Recon shares its maps, no-consent, missing, error. */
+        @JavascriptInterface public String mapSource() { return ReconMaps.state; }
+        @JavascriptInterface public boolean openReconMaps() { return ReconMaps.openMaps(MainActivity.this); }
+        /** Deletes own copies of maps that SR Recon has too (same size and SHA-256), in the background. */
+        @JavascriptInterface public void mapDedupe(final String cb) {
+            final Context c = getApplicationContext();
+            new Thread(new Runnable() { @Override public void run() { answer(cb, ReconMaps.dedupe(c)); } }, "map-dedupe").start();
+        }
+        // ---- SR Recon link (0.5.0, #40) ----
+        @JavascriptInterface public String linkInfo() { return LinkProvider.info(MainActivity.this); }
+        @JavascriptInterface public void linkSet(boolean on) { LinkProvider.set(MainActivity.this, on); }
+        @JavascriptInterface public void linkAskSeen() { LinkProvider.clearAsked(MainActivity.this); }
+        @JavascriptInterface public String takeSighting() { String s = pendingSighting; pendingSighting = null; return s == null ? "" : s; }
         @JavascriptInterface public boolean mapDelete(String id) {
             boolean ok = true;
             for (String f : new String[]{id + ".pmtiles", id + "-terrain.pmtiles"}) ok &= MapFiles.delete(MainActivity.this, f);
@@ -579,8 +648,37 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void exitApp() { ui.post(new Runnable() { @Override public void run() { finish(); } }); }
     }
 
-    /** Own map files grouped into regions: <id>.pmtiles (map) and <id>-terrain.pmtiles (terrain). */
+    /** Map regions: SR Recon's (source "recon", when it shares them) and the own files grouped into regions:
+        <id>.pmtiles (map) and <id>-terrain.pmtiles (terrain). An own region whose files Recon has too is marked "dupe"
+        and not used for drawing (Recon's copy is). */
     private String maps() {
+        try {
+            JSONArray out = new JSONArray();
+            JSONObject rc = ReconMaps.list(this);
+            if (rc != null) {
+                JSONArray cat = rc.optJSONArray("maps");
+                if (cat != null) for (int i = 0; i < cat.length(); i++) {
+                    JSONObject m = cat.getJSONObject(i);
+                    JSONObject b = m.optJSONObject("base"), t = m.optJSONObject("terrain");
+                    String bf = b == null ? null : b.optString("file", null), tf = t == null ? null : t.optString("file", null);
+                    if (bf != null && !ReconMaps.has(bf)) bf = null;
+                    if (tf != null && !ReconMaps.has(tf)) tf = null;
+                    if (bf == null && tf == null) continue;
+                    JSONObject r = new JSONObject().put("id", "recon:" + m.optString("id", bf != null ? bf : tf)).put("name", m.optString("name", m.optString("id")))
+                        .put("bytes", (bf != null ? ReconMaps.bytes(bf) : 0) + (tf != null ? ReconMaps.bytes(tf) : 0)).put("source", "recon");
+                    if (bf != null) r.put("base", bf);
+                    if (tf != null) r.put("terrain", tf);
+                    out.put(r);
+                }
+            }
+            for (JSONObject r : ownRegions()) {
+                boolean dupe = rc != null && (!r.has("base") || ReconMaps.has(r.getString("base"))) && (!r.has("terrain") || ReconMaps.has(r.getString("terrain")));
+                out.put(r.put("dupe", dupe));
+            }
+            return out.toString();
+        } catch (Exception e) { return "[]"; }
+    }
+    private java.util.Collection<JSONObject> ownRegions() {
         try {
             JSONArray files = new JSONArray(MapFiles.list(this));
             Map<String, JSONObject> regions = new HashMap<String, JSONObject>();
@@ -594,10 +692,8 @@ public class MainActivity extends Activity {
                 if (r == null) { r = new JSONObject().put("id", id).put("name", names.getString(id, id)).put("bytes", 0L).put("source", "own"); regions.put(id, r); }
                 r.put(terr ? "terrain" : "base", n).put("bytes", r.getLong("bytes") + f.getLong("bytes"));
             }
-            JSONArray out = new JSONArray();
-            for (JSONObject r : regions.values()) out.put(r);
-            return out.toString();
-        } catch (Exception e) { return "[]"; }
+            return regions.values();
+        } catch (Exception e) { return new java.util.ArrayList<JSONObject>(); }
     }
 
     // ---------- the page: assets, the group's server, nothing else ----------

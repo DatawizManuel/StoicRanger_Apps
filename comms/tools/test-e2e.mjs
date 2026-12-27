@@ -10,6 +10,7 @@
 // passcode, "00" emergency wipe (device logged out on the server), login again with the recovery key (cross-signing,
 // trust levels and old messages come back), vault folder following moved.json.
 // 0.4.0: Meshtastic radio as second channel (simulated radios, tools/e2e-mesh.mjs).
+// 0.5.0: SR Recon link, report templates, shared maps (tools/e2e-link.mjs).
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, extname, dirname } from 'node:path';
@@ -17,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { createHmac, randomBytes } from 'node:crypto';
 import { meshTests } from './e2e-mesh.mjs';
+import { linkTests } from './e2e-link.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(join(HERE, '..', 'web-src', 'package.json'));
 const { chromium } = require('playwright');
@@ -286,6 +288,9 @@ try {
 
   /* ---------------- 0.4.0: Meshtastic radio (simulated), see e2e-mesh.mjs */
   await meshTests({ M, B, C, ok, sleep, lastSheet, backTo, openChatWith, seeText, group: 'Team Grün ' + RUN, adminId, adminName, bId });
+
+  /* ---------------- 0.5.0: SR Recon link, report templates, shared maps, see e2e-link.mjs */
+  await linkTests({ M, B, C, ok, sleep, lastSheet, backTo, seeText, group: 'Team Grün ' + RUN, openGroup: 'Offen ' + RUN, bId, cId });
 
   /* ---------------- B and C never verified each other: grey for each other */
   ok(await level(C, bId) === 'grey', 'C sees B as grey (each green/orange member verifies for themselves, #14)');

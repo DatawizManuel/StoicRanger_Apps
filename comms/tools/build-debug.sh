@@ -16,11 +16,12 @@ ECJ=(java -jar "$TOOLS/ecj-3.45.0.jar"); [ -f "$TOOLS/ecj-3.45.0.jar" ] || ECJ=(
 "$AAPT2" compile --dir "$M/res" -o "$OUT/res/res.zip"
 # AGP keeps the package id in build.gradle; aapt2 needs it in the manifest
 sed "s#<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">#<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\" package=\"$PKG\">#; s#\${applicationId}#$PKG#g" "$M/AndroidManifest.xml" > "$OUT/AndroidManifest.xml"
-# an API 23 android.jar does not know these attributes: leave them out (adaptive icon and backup rules still work)
-case "$AJAR" in *android-23*) sed -i '/android:roundIcon=/d; /android:dataExtractionRules=/d' "$OUT/AndroidManifest.xml";; esac
+# 0.5.0: an API 23 android.jar drops android:dataExtractionRules, and then Android 12+ copies the lock and state prefs
+# to a new phone without their Keystore key (lock-out). Release builds need the API 34 jar: stop here.
+case "$AJAR" in *android-23*) echo "API 34 android.jar missing in $TOOLS (raw.githubusercontent.com/Sable/android-platforms/master/android-34/android.jar): without it the manifest loses dataExtractionRules" >&2; exit 1;; esac
 "$AAPT2" link -o "$OUT/base.apk" -I "$AJAR" --manifest "$OUT/AndroidManifest.xml" \
    -A "$M/assets" --java "$OUT/gen" --min-sdk-version 26 --target-sdk-version 34 \
-   --version-code "${VERSION_CODE:-4}" --version-name "${VERSION_NAME:-0.4.0}" --debug-mode \
+   --version-code "${VERSION_CODE:-5}" --version-name "${VERSION_NAME:-0.5.0}" --debug-mode \
    -0 woff2 -0 png -0 jpg -0 wasm "$OUT/res/res.zip"
 # Eclipse compiler: D8 builds trip over some javac 21 class files
 # Newer APIs than the API 23 android.jar (notification channels, clipboard extras) are called by reflection
@@ -43,7 +44,7 @@ KS="${KEYSTORE:-$ROOT/debug.keystore}"
 [ -f "$KS" ] || keytool -genkeypair -keystore "$KS" -storepass android -keypass android -alias androiddebugkey \
    -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
 mkdir -p "$ROOT/build/outputs"
-APK="$ROOT/build/outputs/sr-comms-${VERSION_NAME:-0.4.0}-debug.apk"
+APK="$ROOT/build/outputs/sr-comms-${VERSION_NAME:-0.5.0}-debug.apk"
 if [ -f "$TOOLS/apksigner.jar" ]; then SIGN=(java -jar "$TOOLS/apksigner.jar"); else SIGN=(apksigner); fi
 "${SIGN[@]}" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android \
    --ks-key-alias androiddebugkey --min-sdk-version 26 --out "$APK" "$OUT/aligned.apk"

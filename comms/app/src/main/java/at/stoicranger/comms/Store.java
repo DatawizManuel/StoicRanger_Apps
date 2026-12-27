@@ -31,7 +31,7 @@ final class Store {
 
     // ---------- page state ----------
     /** 0.3.0: the secret part of the state is also encrypted with the master key K from the passcode (Lock, #31). */
-    static final String[] SECRET = {"session", "storeKey", "levels", "seenTx", "ssss", "mesh"};
+    static final String[] SECRET = {"session", "storeKey", "levels", "seenTx", "ssss", "mesh", "drafts"};
     static boolean secret(String name) { for (String n : SECRET) if (n.equals(name)) return true; return false; }
 
     static String get(Context c, String name) {
@@ -128,6 +128,23 @@ final class Store {
     }
 
     // ---------- Android Keystore (AES-256-GCM) ----------
+    /** True if this phone's Keystore holds the state key (false on a fresh install or after a device-to-device copy). */
+    static boolean hasKey() {
+        try { KeyStore ks = KeyStore.getInstance("AndroidKeyStore"); ks.load(null); return ks.containsAlias(KEY); } catch (Exception e) { return true; }
+    }
+    /**
+     * 0.5.0 lock-out guard: prefs that arrived without this phone's Keystore key (e.g. a phone-to-phone transfer from an
+     * older build whose manifest lost dataExtractionRules) can never be decrypted: not by the passcode, not by the
+     * recovery key, by nobody. Left in place they keep SR_Comms locked for good. They are cleared so the app starts
+     * like a fresh install: sign in with the account password and the recovery key brings the chats back from the Pi
+     * (key backup). Nothing is opened or made readable by this. Only when the key is really missing (not on errors).
+     */
+    static boolean dropOrphans(Context c) {
+        if (!c.getSharedPreferences("src-lock", Context.MODE_PRIVATE).contains("pc") && c.getSharedPreferences(STATE, Context.MODE_PRIVATE).getAll().isEmpty()) return false;
+        if (hasKey()) return false;
+        for (String n : new String[]{"src-lock", STATE, STATE + "-bak", NC}) c.getSharedPreferences(n, Context.MODE_PRIVATE).edit().clear().commit();
+        return true;
+    }
     private static SecretKey key() throws Exception {
         KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
         ks.load(null);

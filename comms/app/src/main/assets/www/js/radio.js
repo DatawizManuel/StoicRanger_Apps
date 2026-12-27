@@ -758,7 +758,7 @@ export function makeRadio(x) {
       for (const ev of room.getLiveTimeline().getEvents()) {
         if (ev.getType() !== 'm.room.message' || ev.getSender() === me || ev.isRedacted()) continue;
         const c = x.latestContent(room, ev); if (!c || c.msgtype !== 'm.location' || !c[x.KEY_LIVE] || c[x.KEY_LIVE] < now()) continue;
-        const g = x.parseGeo(c.geo_uri); if (g) latest.set(ev.getSender(), { lat: g.lat, lon: g.lon, ts: ev.getTs(), name: x.displayName(ev.getSender(), room), via: 'Server' });
+        const g = x.parseGeo(c.geo_uri); if (g) latest.set(ev.getSender(), { lat: g.lat, lon: g.lon, acc: g.acc || 0, ts: x.latestTs ? x.latestTs(room, ev) : ev.getTs(), name: x.displayName(ev.getSender(), room), via: 'Server', user: ev.getSender() });
       }
       pts.push(...latest.values());
     }
@@ -766,7 +766,7 @@ export function makeRadio(x) {
       if (now() - g.ts > DAY) continue;
       const p = byNid.get(nid), name = nameOf(nid, room);
       const dup = pts.findIndex(o => p && p.userId && room && o.name === x.displayName(p.userId, room));
-      const pt = { lat: g.lat, lon: g.lon, ts: g.ts, name, via: 'Funk', batt: g.batt };
+      const pt = { lat: g.lat, lon: g.lon, ts: g.ts, name, via: 'Funk', batt: g.batt, user: p && p.userId ? p.userId : null };
       if (dup >= 0) { if (pts[dup].ts < g.ts) pts[dup] = pt; } else pts.push(pt);
     }
     const s = M && M.sos[roomId]; if (s && s.lat && !s.mine) pts.push({ lat: s.lat, lon: s.lon, ts: s.ts, name: 'SOS', via: s.via === 'mesh' ? 'Funk' : 'Server', sos: true });

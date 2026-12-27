@@ -1,4 +1,4 @@
-# SR_Comms (Android) — 0.4.0
+# SR_Comms (Android) — 0.5.0
 
 "StoicRanger_Comms", launcher name **SR_Comms**, package `at.stoicranger.comms`. Secure messenger for a closed
 Stoic Ranger group (up to 100 people), like Signal or Threema, but on the group's own server: a Matrix homeserver
@@ -11,6 +11,42 @@ Guides (kept current and versioned with every change, Manuel 2026-12-15):
 
 ## Versions
 
+- **0.5.0** (versionCode 5, 2026-12-27; Manuel: "baue alle neuen Versionen mit backlog"): REMARKS #40 and the Comms
+  side of #36 (link for SR Recon), #35 (report templates), shared maps (Manuel 2026-12-27: every map only once on the
+  phone), and a lock-out fix. #38 (FalconClaw push-to-talk) stays open: how its button reaches Android needs the device.
+  - Link for SR Recon (contract `recon/LINK-CONTRACT.md` §4): `LinkProvider` (`content://at.stoicranger.comms.link`,
+    exported only behind the Stoic Ranger LINK signature permission; answers only `at.stoicranger.recon` signed with the
+    same key; data methods only after the user's one-time "SR Recon erlauben" in Einstellungen › Verknüpfte Apps,
+    asked in the app when Recon first tries; while SR_Comms is locked, not open, or 30 s in the background: `locked`).
+    `status`, `groups` (green groups only: "Nur Grün" and every other member green), `positions` (newest live position
+    per member from the server or the radio, at most 8 h old, never the own; nothing stored for Recon), `shareState`,
+    `share` (15/60/480 min, every 30 s / 2 min / 10 min, `0` stops; the chat shows "von SR Recon eingeschaltet" + Stopp).
+    Java asks the page (`js/link.js`) through `evaluateJavascript` and waits up to 8 s; no cache in Java.
+    `shareState` for a permanent share answers `until: null, permanent: true`.
+  - Sighting cards (intent `at.stoicranger.comms.action.SIGHTING`, extras `card` + text): after the lock screen,
+    SR_Comms' own picker with green chats and "Nur Grün" groups only; the user confirms and sends. The card is
+    reduced to its documented fields and shown formatted (grid, movement, bearing, distance, map, copy position);
+    over the radio only the text goes.
+  - Report templates (`js/reports.js`, design `12_comms/report-templates-mockup`): Anhängen › Meldung › 9-Liner
+    MEDEVAC or Lagemeldung; position automatic (MGRS 8-digit, accuracy, age), "Neu bestimmen", "Auf Karte wählen",
+    "Von Hand" (MGRS/UTM/degrees); review with "Eilt" (loud alert on the receiving phone; push stays content-free);
+    drafts in the encrypted state (`drafts`), frequency and call sign remembered; card with receipts ("Quittiert: Name
+    hh:mm", receipts are `m.notice` events with `at.stoicranger.comms.report_ack`, hidden as chat lines), Funk-Ansicht
+    (one line at a time, grid spelled "Drei Zwo Tango · Papa Tango …"). Content key `at.stoicranger.comms.report`
+    plus a plain-text body. Green-only like locations. Over the radio: plain text, no card, no receipts.
+    Open choices (mockup recommendations used, Manuel may change): only these two templates (SALUTE/METHANE later),
+    no orange contacts, German labels, no Field Kit "send in SR_Comms" button.
+  - Shared maps: SR Recon holds the map files (Recon link v2: `maps`, `openFile maps/NAME` read-only, seekable). When
+    Recon shares them, SR_Comms reads its maps from there (`ReconMaps.java`), offers no own download ("Karten in SR
+    Recon laden" opens Recon), and own copies of the same maps are no longer drawn. "Eigene Kopien löschen, die SR
+    Recon hat" deletes an own file only after the same size and the same SHA-256 read through Recon. Recon missing or
+    not allowing: own maps and downloads as before.
+  - Live sharing keeps its interval per chat (`iv`, default 1 min); team map positions carry user id and accuracy.
+  - Lock-out fix: 0.3.0/0.4.0 were built against an API 23 android.jar, which dropped `dataExtractionRules`, so an
+    Android 12+ phone-to-phone move could copy the lock/state prefs without their Keystore key (locked for good, even
+    with the recovery key). The build now needs an API 34 android.jar (stops otherwise). On start, prefs whose
+    Keystore key is missing (undecryptable by anyone) are cleared: SR_Comms starts like a fresh install, sign-in plus
+    recovery key bring everything back from the Pi. Nothing is ever opened without the key.
 - **0.4.0** (versionCode 4, 2026-12-27): REMARKS #37 (Meshtastic) and the Comms part of #36 (team live positions).
   The radio-audio route (#38, text as audio through Kenwood / POClink via FalconClaw) is not in it: Manuel's
   FalconClaw test on 2026-12-27 failed, parked.
@@ -98,18 +134,26 @@ Guides (kept current and versioned with every change, Manuel 2026-12-15):
   receipt and end, permanent live position over the radio + team map, range test, radio silence, copy into the room
   when the server is back (no duplicates). `tools/test-mesh.mjs` / `tools/test-mesh-proto.sh`: protobuf codec checked
   against Meshtastic's own .proto files with protobufjs, sealing/opening, signatures, padding, parts (50 checks).
+  0.5.0 adds (165 checks in all, `tools/e2e-link.mjs`): the Recon link through `SRC.link` with the Java side stood
+  in by `window.SRLinkSim` (consent asked and stored, green groups only, share refused outside green groups and for
+  wrong minutes, share 15 min every 30 s, positions of the other member with ISO time/accuracy and never the own,
+  shareState, stop, locked, switched off), sighting card through the picker (only green targets, escaped) to the
+  other phone, 9-Liner (automatic MGRS position, steppers/chips, draft kept and restored, review, Eilt, plain text,
+  receipt, Funk-Ansicht spelled grid, line by line), Lagemeldung, maps sheet with Recon sharing / without consent / uninstalled.
+- **Not tested between real apps yet:** the Recon link and the sighting intent need SR Recon 0.1.1 on the same phone
+  (signature permission and caller check only work on Android); reading maps from Recon likewise.
 - **Not tested with a real Meshtastic radio yet** (Bluetooth pairing, GATT reads, admin messages on real firmware).
 - **Not tested on a real phone yet:** the Android shell (passcode lock screen and its Java side, fingerprint prompt, wipe on the phone, camera, notifications with the ntfy
   app, file picker, Nextcloud / Vault packages, map downloads, invite link), and the server on the Pi with Tailscale.
 - Taking over SR Field Kit's Nextcloud login needs the same signing key as Field Kit (this debug APK has another).
-  Using Field Kit's map files needs a Field Kit update (its link does not share maps yet); until then maps are
-  downloaded from Nextcloud `/StoicRanger_Maps/` into SR_Comms.
+  Maps come from SR Recon when it is installed and allows it (0.5.0); otherwise they are downloaded from Nextcloud
+  `/StoicRanger_Maps/` into SR_Comms.
 
 ## Build
 
 ```
 cd web-src && npm ci && npm run build      # Matrix SDK + Rust crypto (WASM) + QR libs → www/lib (reproducible, pinned)
-cd .. && tools/build-debug.sh              # debug APK without Gradle (cloud); on a PC: ./gradlew assembleRelease
+cd .. && tools/build-debug.sh              # debug APK without Gradle (cloud; needs an API 34 android.jar in $TOOLS); on a PC: ./gradlew assembleRelease
 tools/test-all.sh                          # all tests (Docker for the throwaway server)
 ```
 
@@ -121,5 +165,6 @@ repository; `debug.keystore` is made locally and ignored by git.
 - `server/` – Pi package: `docker-compose.yml`, `homeserver.sr-comms.yaml`, `setup.sh`, `make-config.py`,
   `invite.sh`, `set-retention.sh`, `remove-user.sh`.
 - `app/` – Android shell (Java, no lambdas; `Mesh.java` = Bluetooth link to the radio) and the app in
-  `app/src/main/assets/www` (`js/app.js`, `js/native.js`, `js/mesh.js` + `js/radio.js` for the radio, `lib/nacl-fast.min.js`).
+  `app/src/main/assets/www` (`js/app.js`, `js/native.js`, `js/mesh.js` + `js/radio.js` for the radio, `lib/nacl-fast.min.js`,
+  0.5.0: `js/link.js` SR Recon link, `js/reports.js` report templates; Java `LinkProvider.java`, `ReconMaps.java`).
 - `web-src/` – bundles the npm libraries into `www/lib`. `tools/` – build, icons, docs and tests. `docs/` – guides.

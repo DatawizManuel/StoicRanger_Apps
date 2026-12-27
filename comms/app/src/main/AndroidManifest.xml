@@ -38,6 +38,8 @@
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="geo" /></intent>
         <package android:name="at.stoicranger.fieldkit" />
         <package android:name="io.heckel.ntfy" />
+        <!-- 0.5.0: SR Recon (its link: shared maps; it calls ours for teams, positions and sighting cards) -->
+        <package android:name="at.stoicranger.recon" />
     </queries>
 
     <application
@@ -69,6 +71,11 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="srcomms" android:host="invite" />
             </intent-filter>
+            <!-- 0.5.0 (#40): SR Recon hands over a sighting card; SR_Comms shows its own picker (green chats only), the user sends -->
+            <intent-filter>
+                <action android:name="at.stoicranger.comms.action.SIGHTING" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
         <!-- UnifiedPush: the ntfy app delivers the endpoint and the content-free "something new" -->
@@ -88,6 +95,15 @@
                 <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
             </intent-filter>
         </receiver>
+
+        <!-- 0.5.0 (#40): link for SR Recon (groups, positions, share), recon/LINK-CONTRACT.md §4. Guarded by the Stoic Ranger
+             signature permission; LinkProvider answers only at.stoicranger.recon signed with the same key, only after the
+             user allowed it in Einstellungen › Verknüpfte Apps, and never while SR_Comms is locked. -->
+        <provider
+            android:name=".LinkProvider"
+            android:authorities="at.stoicranger.comms.link"
+            android:exported="true"
+            android:permission="at.stoicranger.permission.LINK" />
 
         <provider
             android:name=".SharedFileProvider"
