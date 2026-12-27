@@ -1,18 +1,21 @@
-# SR Recon link contract (version 1, 2026-12-27)
+# SR Recon link contract (version 2, 2026-12-27)
 
-How SR Recon 0.1.0 talks to SR Field Kit and SR_Comms on the same phone. Recon is the caller only: it offers no
-provider of its own. Recon 0.1.0 is built against this contract. Today neither app answers the new calls, so Recon
+How SR Recon talks to SR Field Kit and SR_Comms on the same phone. v1 (Recon 0.1.0): Recon only calls the other
+apps. **v2 (Recon 0.1.1): one map store** (Manuel 2026-12-27: "für alle apps mit maps - verhindere mehrfaches
+downloaden und laden - ein Speicherort, alle apps greifen darauf zu"): Recon holds the maps and offers them read-only
+(§4). Field Kit gets `navTaken` (§3). The SR_Comms section moved from §4 to §5. Recon 0.1.0 is built against this contract. Today neither app answers the new calls, so Recon
 shows "needs SR Field Kit 0.11.0" / "needs SR_Comms 0.5.0" and uses the fallbacks listed at the end.
 
 Remarks that carry the other side: **Field Kit REMARKS #33** (navData and mapFile, read-only) and
-**SR_Comms REMARKS #40** (groups, positions, share, shareState, sighting intent). Neither is built; both wait for
-Manuel's word, like every new version.
+**SR_Comms REMARKS #40** (groups, positions, share, shareState, sighting intent) and **#41** (maps from Recon).
+Both apps are being built on Manuel's word of 2026-12-27 ("baue alle neuen Versionen mit backlog").
 
 ## 1. Transport
 
 | | Field Kit | SR_Comms |
 |---|---|---|
 | Provider authority | `at.stoicranger.fieldkit.link` (exists since 0.2.0) | `at.stoicranger.comms.link` (new in 0.5.0) |
+| Recon's provider (v2) | `at.stoicranger.recon.link`: maps only (§4) | same |
 | Calls | `ContentResolver.call(uri, method, arg, null)` | same |
 | Answer | Bundle with one string `json` | same |
 | Files | `openFile("content://at.stoicranger.fieldkit.link/maps/<name>", "r")` | none |
@@ -47,7 +50,8 @@ Kit).
      "SR Recon wants to read …" with Allow / Don't allow. Until allowed, data methods answer `no-consent`
      (`status` always answers). The choice can be changed in that app's Settings › Linked apps. Stored in that app's own
      encrypted settings.
-4. **No writes into Field Kit.** Field Kit's new methods are read-only. Comms' `share` only switches Comms' own
+4. **No writes into Field Kit.** Field Kit's new methods are read-only; `navTaken` only reports what Recon holds, and
+   Field Kit decides itself, after its own check, whether it removes a map copy. Comms' `share` only switches Comms' own
    position sharing, which Comms already offers in its own UI.
 
 ## 3. SR Field Kit (0.11.0, remark #33): read-only
@@ -85,12 +89,56 @@ be a plain file name that `sr-maps` lists (no `/`, no `..`, no `.part`); anythin
 Recon copies it to a `.part` file, checks the PMTiles header, then renames it. Field Kit keeps its copy until Navigate
 moves out of Field Kit (#31).
 
+`navData` carries `"fp"`: a fingerprint of the data handed out (Field Kit records it).
+
+`navTaken` (v2; arg `{"fp":"<fp from navData>","at":"ISO time","points":N,"routes":N,"maps":["innsbruck.pmtiles", …]}`)
+→ `{"ok":true,"deleted":[…],"kept":[…]}`. Recon calls it after a take-over; `maps` lists only files Recon now holds
+(same name and byte size as Field Kit's). Field Kit then checks **each file itself**: it reads Recon's copy through
+`content://at.stoicranger.recon.link/maps/<name>` and compares byte size and SHA-256 with its own copy. Only when they
+match does it delete its own copy and read that map from Recon from then on. **Nothing is deleted before that check.**
+Hiding Navigate in Field Kit stays Manuel's own confirm step in Field Kit.
+
 **While Field Kit is locked** (app lock #30 closed): `navData` and `openFile` answer `locked` / throw
 `FileNotFoundException("locked")`. `status` still answers, with `"unlocked": false`. `storage` keeps its 0.10.0
 behaviour (it already answers SR_Comms while locked; changing it would break Comms 0.4.0); Recon calls `storage` only
 after the user tapped "Take the login over".
 
-## 4. SR_Comms (0.5.0, remark #40)
+## 4. One map store: SR Recon holds the maps (v2, Recon 0.1.1)
+
+**Where:** Recon's `files/maps/` (Map Manager files, FK-1 / FK-2, downloaded from `/StoicRanger_Maps/` or moved over
+from Field Kit). Each map file is on the phone once.
+
+**Provider** `at.stoicranger.recon.link`:
+- `status` → `{"app":"sr-recon","version":"0.1.1","link":2}`
+- `maps` → `{"maps":[<sr-maps entries: id, name, date, bbox, attribution, base:{file,bytes}, terrain:{file,bytes}>],
+  "files":[{"name":"innsbruck.pmtiles","bytes":123456789,"mtime":1766830000000}]}`
+- `openFile content://at.stoicranger.recon.link/maps/<name>`, mode `"r"` only: a real file descriptor, so PMTiles
+  range reads can seek. `<name>` = plain `*.pmtiles` name; anything else → `FileNotFoundException`.
+
+**Caller check:** the LINK signature permission (else SecurityException); caller package `at.stoicranger.fieldkit`
+or `at.stoicranger.comms` only (others: `unknown method`); and the user's one-time **"Share maps with …"** in Recon
+(Settings › Linked apps, or the take-over dialog for Field Kit). Until allowed: `{"error":"no-consent"}` /
+`FileNotFoundException("no-consent")`; Recon notes the request and asks the user on its next start or unlock.
+Stored in Recon's native prefs `rc-link` (removed by the "00" wipe; the maps themselves are kept).
+
+**While Recon is locked:** maps are still served. They hold public map data only; sightings, points, routes and
+settings never leave through this provider.
+
+**The other apps:**
+- Recon installed and allowing → read maps from Recon, download none of their own. Their "Download maps" opens Recon's
+  Maps page: intent action `at.stoicranger.recon.action.MAPS`. Label maps "from SR Recon".
+- Own copies of a map Recon also has: delete only after the size + SHA-256 check above.
+- **Recon not installed, or not allowing** (`no-provider` / SecurityException / `no-consent`): keep or download own maps
+  as before (Field Kit 0.10.0 behaviour).
+- **Recon uninstalled:** Android deletes Recon's files, the maps with them. The other apps notice the missing provider,
+  say "Your maps were in SR Recon, which is no longer installed", and offer to download them again from Nextcloud.
+  Recon warns when you delete a map that other apps use ("Also gone for SR Field Kit / SR_Comms").
+
+**Take-over without doubles:** Recon skips files it already has (same name and size), checks free space (map size +
+200 MB) before copying, copies to `.part`, checks the PMTiles header, renames, then calls `navTaken` (§3). A file
+with the same name but another size is not copied; both apps keep theirs and Recon says so.
+
+## 5. SR_Comms (0.5.0, remark #40)
 
 All data methods answer only for **green (verified) groups**, the same rule Comms uses for live positions (#18, #36).
 
@@ -137,7 +185,7 @@ and `status` answers `"unlocked": false`. **No position leaves Comms while it is
 too. The sighting intent opens Comms' lock screen first; after unlocking, the picker. Comms does not unlock itself for
 Recon, and Recon never sees the passcode.
 
-## 5. What Recon 0.1.0 does until the updates exist (fallbacks)
+## 6. What Recon does until the updates exist (fallbacks)
 
 | Function | Needs | Until then |
 |---|---|---|
@@ -146,9 +194,11 @@ Recon, and Recon never sees the passcode.
 | Teams layer on the map, Manage teams | SR_Comms 0.5.0 (#40) | Teams page says "needs SR_Comms 0.5.0"; Comms' own team map works |
 | Share my position from Recon | SR_Comms 0.5.0 (#40) | switch it on in the Comms chat |
 | Send a sighting card to Comms | SR_Comms 0.5.0 (#40) | "Share as text": Android share menu, pick SR_Comms (or any app; Recon warns) |
+| Field Kit removes its map copies after the take-over | Field Kit 0.11.0 (#33, navTaken) | Field Kit keeps its copies; Recon says so |
+| Field Kit / Comms read maps from Recon | Field Kit 0.11.0, SR_Comms 0.5.0 (#41) | each keeps its own maps |
 
-## 6. Testing
+## 7. Testing
 
-`node recon/tools/test-app.mjs` fakes both apps (`linkApps`, `linkCall`, `linkCopyMap`, `linkSendSighting` in the
-test bridge): with an old app it checks the "needs" texts, with a contract app it checks teams, share and take over.
+`node recon/tools/test-app.mjs` fakes both apps (`linkApps`, `linkCall`, `linkCopyMap`, `linkSendSighting`, `mapShareState`, `mapShareSet`,
+`mapCatalogSet` in the test bridge): with an old app it checks the "needs" texts, with a contract app it checks teams, share and take over.
 The real link can only be tested on a phone with both updates.

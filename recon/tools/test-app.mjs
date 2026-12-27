@@ -27,8 +27,8 @@ await new Promise(ok => srv.listen(0, ok));
 const URL0 = `http://127.0.0.1:${srv.address().port}/index.html`;
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
-const BRIDGE = ({ db, maps, comms, fk, dark }) => {
-  const st = { db: db || '', bak: '', backups: [], files: [], shares: [], photos: {}, deleted: [], calls: [], comms: [], sent: [], copied: [], maps: maps || [], compass: false, vib: 0 };
+const BRIDGE = ({ db, maps, comms, fk, dark, asked }) => {
+  const st = { asked, db: db || '', bak: '', backups: [], files: [], shares: [], photos: {}, deleted: [], calls: [], comms: [], sent: [], copied: [], maps: maps || [], compass: false, vib: 0 };
   window.__bridge = st;
   const cb = (id, ok, msg) => setTimeout(() => window.FKNativeCallback(id, { ok, msg }), 5);
   window.FKNative = {
@@ -55,10 +55,14 @@ const BRIDGE = ({ db, maps, comms, fk, dark }) => {
       if (app === 'fieldkit'){ if (!fk) return '{"error":"no-provider"}';
         if (m === 'storage') return JSON.stringify({ mode: 'nextcloud', url: 'https://cloud.example.com', user: 'manuel', folder: '/Stoic Ranger/', hasPassword: true });
         if (m === 'navData') return fk.nav ? JSON.stringify(fk.nav) : '{"error":"unknown method"}';
+        if (m === 'navTaken'){ if (!fk.nav) return '{"error":"unknown method"}'; st.navTaken = a; return JSON.stringify({ ok: true, deleted: a.maps, kept: [] }); }
         if (m === 'status') return JSON.stringify({ app: 'sr-field-kit', version: fk.version, link: fk.nav ? 2 : 1 }); }
       return '{"error":"unknown method"}'; },
     linkAdoptStorage: () => { st.nc = { mode: 'nextcloud', url: 'https://cloud.example.com', user: 'manuel', hasPassword: true }; return true; },
     linkCopyMap: (name, id) => { st.copied.push(name); st.maps.push({ name, bytes: 37615 }); cb(id, true, name); },
+    mapShareState: () => JSON.stringify(st.mapShare || { fieldkit: { allowed: false, asked: st.asked || 0 }, comms: { allowed: false, asked: 0 } }),
+    mapShareSet: (a, on) => { st.mapShare = st.mapShare || { fieldkit: { allowed: false, asked: 0 }, comms: { allowed: false, asked: 0 } }; st.mapShare[a] = { allowed: on, asked: 0 }; },
+    mapCatalogSet: j => { st.catalog = JSON.parse(j); return true; },
     linkSendSighting: j => { if (!comms || !comms.intent) return false; st.sent.push(JSON.parse(j)); return true; },
   };
   // GPS near Innsbruck
@@ -270,7 +274,7 @@ const COMMS = { version: '0.5.0', link: true, intent: true, groups: [{ id: 'g1',
   await p0.click('#tkGo'); await p0.waitForTimeout(100);
   ok((await p0.textContent('#tkMsg')).includes('Taken from SR Field Kit'), '…but the Nextcloud login can be taken over today');
   await p0.context().close();
-  const nav = { points: [{ uid: 'p-1', name: 'Car', lat: 47.27, lon: 11.40 }, { uid: 'p-2', name: 'Hut', lat: 47.28, lon: 11.42 }], routes: [{ id: 'r-1', name: 'Patzerkofel', wps: [{ lat: 47.27, lon: 11.40, name: 'Start' }, { lat: 47.21, lon: 11.46, name: 'Top' }], ticked: 0 }], routeCur: 'r-1', decl: '4.4',
+  const nav = { fp: 'fp-123', points: [{ uid: 'p-1', name: 'Car', lat: 47.27, lon: 11.40 }, { uid: 'p-2', name: 'Hut', lat: 47.28, lon: 11.42 }], routes: [{ id: 'r-1', name: 'Patzerkofel', wps: [{ lat: 47.27, lon: 11.40, name: 'Start' }, { lat: 47.21, lon: 11.46, name: 'Top' }], ticked: 0 }], routeCur: 'r-1', decl: '4.4',
     pos: { lat: 47.2692, lon: 11.4041, src: 'GPS', t: Date.now() }, mapsCfg: { folder: '/StoicRanger_Maps/', wifi: true }, maps: [{ id: 'test', name: 'Innsbruck test', date: '2026-11-01', bbox: [11.2, 47.2, 11.6, 47.35], base: { file: 'test.pmtiles', bytes: 37615 } }] };
   const p = await page({ db, fk: { version: '0.11.0', nav } }, '#take');
   await p.click('#tkAllow'); await p.waitForTimeout(150);
@@ -282,11 +286,27 @@ const COMMS = { version: '0.5.0', link: true, intent: true, groups: [{ id: 'g1',
   ok(d['sr-points'].length === 2 && d['sr-routes'].length === 1 && d['sr-decl'] === '4.4' && d['sr-maps'].length === 1, 'points, route, declination and map entry taken over');
   ok((await p.evaluate(() => window.__bridge.copied)).join() === 'test.pmtiles', 'map file copied from Field Kit');
   ok((await p.evaluate(() => window.__bridge.nc && window.__bridge.nc.user)) === 'manuel', 'Nextcloud login taken over');
+  const nt = await p.evaluate(() => window.__bridge.navTaken);
+  ok(nt && nt.fp === 'fp-123' && nt.maps.join() === 'test.pmtiles' && nt.points === 2 && nt.routes === 1, 'navTaken tells Field Kit what Recon now holds (fp, counts, map files)');
+  ok((await p.textContent('#tkMsg')).includes('1 removed there (now only in Recon)'), 'Field Kit removes its copy only after its own check: one map on the phone');
+  ok(await p.evaluate(() => window.__bridge.mapShare.fieldkit.allowed), 'Field Kit may read the maps from Recon');
+  const cat = await p.evaluate(() => window.__bridge.catalog);
+  ok(cat && cat.length === 1 && cat[0].base.file === 'test.pmtiles', 'map catalog handed to the provider');
   await p.goto(URL0 + '#take'); await p.waitForTimeout(400);
   await p.click('#tkGo'); await p.waitForTimeout(300);
   const d2 = await dbData(p); ok(d2['sr-points'].length === 2 && d2['sr-routes'].length === 1, 'running it again adds nothing twice');
+  // a second take-over must not copy the map again
+  ok((await p.evaluate(() => window.__bridge.copied)).length === 1, 'map not copied twice');
   ok(p.errors.length === 0, 'no script errors: ' + p.errors.join(' | '));
   await p.context().close();
+  // another app asked for the maps while Recon had not allowed it
+  const q = await page({ db: JSON.stringify({ app: 'sr-recon', format: 1, data: { 'rc-welcome': true } }), fk: { version: '0.11.0', nav }, asked: Date.now() });
+  await q.waitForTimeout(900);
+  ok((await q.textContent('.dlg')).includes('SR Field Kit wants to use the maps'), 'Recon asks when Field Kit requested the maps');
+  await q.click('.dlg [data-i="0"]'); await q.waitForTimeout(100);
+  ok(await q.evaluate(() => window.__bridge.mapShare.fieldkit.allowed), 'Allow lets Field Kit read Recon\'s maps');
+  await q.click('#aboutBtn'); ok(await q.isChecked('[data-mapshare="fieldkit"]'), 'Settings › Linked apps shows Share maps with SR Field Kit');
+  await q.context().close();
 }
 
 // ---------- 5. dark mode, read-only newer data ----------

@@ -1,5 +1,10 @@
 # SR Recon data migrations
 
+## 0.1.1 (format 1, 2026-12-27): one map store
+- No data change. New file `files/maps-catalog.json` (plain copy of `sr-maps`: names, regions, file names; no personal
+  data) for the map provider, written whenever `sr-maps` changes and on every start. New native prefs `rc-link`
+  (`maps.fieldkit`, `maps.comms`, `asked.*`); the "00" wipe removes them, maps stay.
+
 ## 0.1.0 (format 1, 2026-12-27): first version
 - New app, new data. Nothing to migrate.
 - Store: `files/db.enc` (encrypted JSON `{app:"sr-recon", format:1, data:{…}}`), previous copy `db.bak.enc`,

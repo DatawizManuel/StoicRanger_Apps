@@ -55,6 +55,27 @@
     $("tTake").textContent = took ? "Taken over " + new Date(took.at).toLocaleDateString() : "Not done yet";
   }
 
+  // ---------- one map store (LINK-CONTRACT §4): Recon holds the maps, Field Kit and Comms read them ----------
+  const catalogSync = () => { if (N && N.mapCatalogSet) N.mapCatalogSet(JSON.stringify(store.get("sr-maps", []) || [])); };
+  const storeSet = store.set.bind(store);
+  store.set = (k, v) => { const r = storeSet(k, v); if (k === "sr-maps") catalogSync(); return r; };
+  catalogSync();
+  const mapShare = () => { try { return N && N.mapShareState ? JSON.parse(N.mapShareState()) : (window.__testMapShare || {}); } catch (e){ return {}; } };
+  const mapShareSet = (app, on) => { if (N && N.mapShareSet) N.mapShareSet(app, on); else { const m = window.__testMapShare = window.__testMapShare || {}; m[app] = { allowed: on, asked: 0 }; } };
+  window.__mapsShared = () => { const m = mapShare(); return !!((m.fieldkit && m.fieldkit.allowed) || (m.comms && m.comms.allowed)); };
+  const APPNAME = { fieldkit: "SR Field Kit", comms: "SR_Comms" };
+  let asking = false;
+  async function mapAsks(){      // another app asked for the maps while Recon had not allowed it yet
+    if (asking || (FK.isLocked && FK.isLocked())) return;
+    const m = mapShare(); asking = true;
+    for (const a of ["fieldkit", "comms"]){
+      if (!m[a] || m[a].allowed || !m[a].asked) continue;
+      const ok = await dialog(`<h3>${APPNAME[a]} wants to use the maps</h3><p>Maps are kept once on this phone, in SR Recon. Allow ${APPNAME[a]} to read them (read-only)? It then downloads no maps of its own. Only maps: no sightings, routes or settings.</p>`, [{ t: "Allow", v: 1 }, { t: "Not now", v: 0, ghost: true }]);
+      mapShareSet(a, !!ok);
+    }
+    asking = false;
+  }
+
   // ---------- Settings and about ----------
   const A = $("about");
   const info = N && N.appInfo ? parse(N.appInfo()) || {} : {};
@@ -102,7 +123,10 @@
     const row = (k, name, what) => { const x = a[k] || {}; return `<label class="check setrow"><input type="checkbox" data-consent="${k}"${c[k] ? " checked" : ""}${x.installed ? "" : " disabled"}> <span><b>${name}</b>${x.installed ? " " + esc(x.version || "") : " · not installed"}<br><small>${what}</small></span></label>`; };
     $("linkBox").innerHTML = row("fieldkit", "SR Field Kit", "Take over points, routes, maps and the Nextcloud login. Read-only.")
       + row("comms", "SR_Comms", "Team positions on the map, Share my position, sending sightings. Green (verified) contacts and groups only.")
-      + `<p class="note">Both apps answer only apps signed with the same key (Stoic Ranger link permission). Off: Recon asks nothing from them.</p>`;
+      + `<p class="note">Both apps answer only apps signed with the same key (Stoic Ranger link permission). Off: Recon asks nothing from them.</p>`
+      + `<h3 class="m0" style="margin-top:12px">Maps on this phone</h3><p class="note">Maps are stored once, here in Recon. The other Stoic Ranger apps read them instead of downloading their own.</p>`
+      + ["fieldkit", "comms"].map(k => { const x = a[k] || {}, m = mapShare()[k] || {}; return `<label class="check setrow"><input type="checkbox" data-mapshare="${k}"${m.allowed ? " checked" : ""}${x.installed ? "" : " disabled"}> <span><b>Share maps with ${APPNAME[k]}</b><br><small>Read-only. Off: ${APPNAME[k]} keeps or downloads its own maps.</small></span></label>`; }).join("");
+    document.querySelectorAll("[data-mapshare]").forEach(cb => cb.onchange = () => mapShareSet(cb.dataset.mapshare, cb.checked));
     document.querySelectorAll("[data-consent]").forEach(cb => cb.onchange = () => { setConsent(cb.dataset.consent, cb.checked); if (window.__teams) __teams.tick(); });
   }
   function trashUi(){
@@ -142,8 +166,8 @@
     const a = fkApps().fieldkit || {}, took = store.get("rc-took", null);
     if (!a.installed){ TB.innerHTML = `<div class="linkstate"><p>SR Field Kit is not installed on this phone, so there is nothing to take over.</p><p class="note">Maps: Tools › Maps (from your Nextcloud). Routes: Route › Routes on Nextcloud or Import GPX file.</p></div>`; return; }
     if (!consent().fieldkit){
-      TB.innerHTML = `<p class="lede">Recon takes over Field Kit's Navigate: saved points, routes, offline maps, declination, last position and the Nextcloud login. It asks first and makes a backup. Field Kit keeps its copy until you have tested Recon.</p><div class="linkstate"><p><b>Allow Recon to read from SR Field Kit ${esc(a.version || "")}?</b> Read-only: nothing in Field Kit changes.</p><div class="actions start"><button type="button" class="button" id="tkAllow">Allow</button></div></div>`;
-      $("tkAllow").onclick = () => { setConsent("fieldkit", true); renderTake(); };
+      TB.innerHTML = `<p class="lede">Recon takes over Field Kit's Navigate: saved points, routes, offline maps, declination, last position and the Nextcloud login. It asks first and makes a backup. Field Kit keeps its copy until you have tested Recon.</p><div class="linkstate"><p><b>Allow Recon to read from SR Field Kit ${esc(a.version || "")}?</b> Read-only: nothing in Field Kit changes. Maps are then kept once on this phone, in Recon, and Field Kit reads them from here.</p><div class="actions start"><button type="button" class="button" id="tkAllow">Allow</button></div></div>`;
+      $("tkAllow").onclick = () => { setConsent("fieldkit", true); mapShareSet("fieldkit", true); renderTake(); };
       return;
     }
     const st = fk("storage"); fkData = fk("navData");
@@ -167,19 +191,21 @@
     const newPts = pts.filter(p => !nav.points.some(q => (p.uid && q.uid === p.uid) || (q.name === p.name && Math.abs(q.lat - p.lat) < 1e-6 && Math.abs(q.lon - p.lon) < 1e-6)));
     const newRts = rts.filter(r => !window.__nav3.routes().some(x => x.id === r.id));
     const mapFiles = maps.flatMap(m => [m.base, m.terrain].filter(Boolean)), newFiles = mapFiles.filter(f => !haveMap.has(f.file));
+    const clash = mapFiles.filter(f => haveMap.has(f.file) && f.bytes && haveMap.get(f.file) !== f.bytes);
     const MB = v => v >= 1e9 ? (v / 1e9).toFixed(2) + " GB" : Math.max(1, Math.round(v / 1e6)) + " MB", bytes = newFiles.reduce((s, f) => s + (f.bytes || 0), 0);
     html += `<div class="sgroup"><h3>Navigate data</h3><div class="takelist">
       <div><span>Saved points</span><b>${pts.length}${pts.length !== newPts.length ? " · " + newPts.length + " new" : ""}</b></div>
       <div><span>Routes</span><b>${rts.length}${rts.length !== newRts.length ? " · " + newRts.length + " new" : ""}</b></div>
       <div><span>Offline maps</span><b>${maps.length}${newFiles.length ? " · " + MB(bytes) + " to copy" : maps.length ? " · already here" : ""}</b></div>
       <div><span>Declination</span><b>${fkData.decl != null && fkData.decl !== "" ? fkData.decl + "°" : "–"}</b></div></div>
-      ${newFiles.length ? `<label class="check"><input type="checkbox" id="tkMaps" checked> Copy the map files (${MB(bytes)}; Field Kit keeps its own until Navigate moves out there)</label>` : ""}</div>
+      ${newFiles.length ? `<label class="check"><input type="checkbox" id="tkMaps" checked> Move the map files to Recon (${MB(bytes)}). Recon copies and checks them; then Field Kit checks the copy itself and only then removes its own, so each map is on the phone once.</label>` : ""}
+      ${clash.length ? `<p class="note">${clash.map(f => esc(f.file)).join(", ")}: Recon already has a different file of that name and keeps its own. Field Kit keeps its copy.</p>` : ""}</div>
       <div class="actions start"><button type="button" class="button" id="tkGo">Take over</button></div><p class="note" id="tkMsg" aria-live="polite"></p>`;
     TB.innerHTML = html;
-    $("tkGo").onclick = () => takeOver(login && $("tkLogin") && $("tkLogin").checked && !$("tkLogin").disabled, !!($("tkMaps") && $("tkMaps").checked), newPts, newRts, maps, newFiles);
+    $("tkGo").onclick = () => takeOver(login && $("tkLogin") && $("tkLogin").checked && !$("tkLogin").disabled, !!($("tkMaps") && $("tkMaps").checked), newPts, newRts, maps, newFiles, mapFiles);
   }
-  function phoneMapFiles(){ try { return new Set((N && N.mapList ? JSON.parse(N.mapList()) : window.__testMapFiles || []).map(f => f.name)); } catch (e){ return new Set(); } }
-  async function takeOver(login, copyMaps, newPts, newRts, maps, newFiles){
+  function phoneMapFiles(){ try { return new Map((N && N.mapList ? JSON.parse(N.mapList()) : window.__testMapFiles || []).map(f => [f.name, f.bytes])); } catch (e){ return new Map(); } }
+  async function takeOver(login, copyMaps, newPts, newRts, maps, newFiles, mapFiles){
     if (taking) return; taking = true;
     const msg = t => { const m = $("tkMsg"); if (m) m.textContent = t; };
     $("tkGo").disabled = true;
@@ -193,6 +219,8 @@
     if (!store.get("sr-maps-cfg", null) && fkData.mapsCfg) store.set("sr-maps-cfg", fkData.mapsCfg);
     if (!store.get("sr-map-view", null) && fkData.mapView) store.set("sr-map-view", fkData.mapView);
     let copied = 0, failed = "";
+    const need = newFiles.reduce((t, f) => t + (f.bytes || 0), 0), free = N && N.mapFree ? +N.mapFree() : Infinity;
+    if (copyMaps && need + 200e6 > free){ copyMaps = false; failed = "not enough free space (" + Math.round(need / 1e6) + " MB needed, " + Math.round(free / 1e6) + " MB free; keep 200 MB spare). Field Kit keeps its maps."; }
     if (copyMaps){
       for (const f of newFiles){
         msg("Copying map " + (copied + 1) + " of " + newFiles.length + ": " + f.file + " …");
@@ -205,12 +233,20 @@
       ["name", "date", "bbox", "attribution"].forEach(k => { if (m[k] != null && x[k] == null) x[k] = m[k]; }); ["base", "terrain"].forEach(k => { if (m[k] && have.has(m[k].file) && !x[k]) x[k] = m[k]; }); });
     store.set("sr-maps", list);
     let lg = ""; if (login) lg = await adoptFk();
+    // Tell Field Kit what Recon now holds (LINK-CONTRACT §3 navTaken). Field Kit checks each map file in Recon itself
+    // (size + SHA-256 through Recon's provider) and only then removes its own copy: each map is then on the phone once.
+    const mine = phoneMapFiles(), held = mapFiles.filter(f => mine.get(f.file) === f.bytes || (!f.bytes && mine.has(f.file))).map(f => f.file);
+    let fkMaps = "";
+    if (held.length) mapShareSet("fieldkit", true);
+    const nt = fk("navTaken", { fp: fkData.fp || "", at: new Date().toISOString(), points: nav.points.length, routes: window.__nav3.routes().length, maps: held });
+    if (!nt.error && nt.ok){ const del = (nt.deleted || []).length, kept = (nt.kept || []).length; fkMaps = del || kept ? ` Field Kit checked the maps: ${del} removed there (now only in Recon)${kept ? ", " + kept + " kept there (" + (nt.kept || []).join(", ") + ")" : ""}.` : ""; }
+    else if (held.length) fkMaps = " Field Kit keeps its own map copies for now (it can't check them yet).";
     const prev = store.get("rc-took", null) || { points: 0, routes: 0, maps: 0 };
     store.set("rc-took", { at: new Date().toISOString(), fk: (fkApps().fieldkit || {}).version, points: prev.points + newPts.length, routes: prev.routes + nr, maps: prev.maps + copied });
     store.flush(); taking = false;
     if (window.__nav3){ __nav3.loadRegions(); __nav3.renderMaps(); }
     renderTake();
-    msg(`Done: ${newPts.length} points, ${nr} routes, ${copied} map file${copied === 1 ? "" : "s"}.` + (failed ? " Maps stopped: " + failed : "") + (lg ? " " + lg : ""));
+    msg(`Done: ${newPts.length} points, ${nr} routes, ${copied} map file${copied === 1 ? "" : "s"}.` + (failed ? " Maps stopped: " + failed : "") + fkMaps + (lg ? " " + lg : ""));
   }
 
   // ---------- first start ----------
@@ -234,8 +270,10 @@
   const prevPause = FK.pause;
   FK.pause = () => { store.flush(); if (prevPause) prevPause(); };
   const prevRes = FK.resume;
-  FK.resume = () => { if (prevRes) prevRes(); if (view() === "take") renderTake(); };
+  if (FK.unlocked){ const prevUn = FK.unlocked; FK.unlocked = () => { prevUn(); setTimeout(mapAsks, 300); }; }
+  FK.resume = () => { if (prevRes) prevRes(); if (view() === "take") renderTake(); mapAsks(); };
   FK.setSysDark = d => { sysDark = !!d; theme(); };
   route();
   setTimeout(welcome, 400);
+  setTimeout(() => { if (store.get("rc-welcome", false)) mapAsks(); }, 900);
 })();

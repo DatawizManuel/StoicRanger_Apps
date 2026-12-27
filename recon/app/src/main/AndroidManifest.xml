@@ -54,7 +54,19 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- SR Field Kit / SR_Comms: "Download maps" opens Recon's Maps page (one map store) -->
+            <intent-filter>
+                <action android:name="at.stoicranger.recon.action.MAPS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
+
+        <!-- One map store on the phone (Manuel 2026-12-27): SR Field Kit and SR_Comms read Recon's maps here, read-only,
+             only with the Stoic Ranger signature permission and after the user allowed it in Recon (LINK-CONTRACT §4). -->
+        <provider
+            android:name=".MapProvider"
+            android:authorities="at.stoicranger.recon.link"
+            android:exported="true" />
 
         <!-- map downloads run in Android's download service; check and store when complete -->
         <receiver android:name=".MapDl$Done" android:exported="true"

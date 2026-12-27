@@ -1,4 +1,4 @@
-# SR Recon 0.1.0 (Android, package at.stoicranger.recon)
+# SR Recon 0.1.1 (Android, package at.stoicranger.recon)
 
 Map, routes and a field notebook for sightings, offline. Navigate from SR Field Kit (position & grid, map & routes,
 position from two bearings, convert, sun & moon, maps) moved into its own app and combined with the sightings
@@ -22,6 +22,13 @@ Manuel's word ("Build it"). Not yet tested on a phone.
 - **Settings (⋯)**: Phone/Light/Dark, units, app lock (as Field Kit 0.10.0 / SR_Comms), Nextcloud login (or take it
   from Field Kit), linked apps (consent), export folder, recently deleted, delete all data.
 
+## 0.1.1 (2026-12-27): one map store
+Manuel: maps are downloaded and stored once on the phone, every app reads them from there. Recon holds the maps and
+gives SR Field Kit and SR_Comms read-only access (provider `at.stoicranger.recon.link`, after "Share maps with …" in
+Settings › Linked apps). The take-over moves maps without leaving doubles: Recon copies and checks, then Field Kit
+checks Recon's copy (size + SHA-256) and only then removes its own (`navTaken`, needs Field Kit 0.11.0). Free space is
+checked first. Contract v2: [LINK-CONTRACT.md](LINK-CONTRACT.md) §3-§4.
+
 ## Data and safety
 - All Recon data is one JSON document (js/store.js) saved **encrypted** on the phone: AES-256-GCM, key in the Android
   Keystore (`files/db.enc`, previous copy `db.bak.enc`, backups `files/backups/*.enc`). Photos are encrypted the same
@@ -40,6 +47,7 @@ Android grants it only to apps installed after it. If Recon was installed first,
 |---|---|
 | Take the Nextcloud login over from Field Kit | yes (Field Kit 0.10.0) |
 | Take over points, routes, maps from Field Kit | needs **SR Field Kit 0.11.0** (Field Kit REMARKS #33). Until then: maps via Tools › Maps, routes via Route (Nextcloud or GPX), points typed in |
+| Field Kit / SR_Comms read maps from Recon (one copy) | needs **SR Field Kit 0.11.0** / **SR_Comms 0.5.0** (Comms #41). Until then each keeps its own |
 | Teams layer, Manage teams, Share my position | needs **SR_Comms 0.5.0** (Comms REMARKS #40) |
 | Send a sighting card into SR_Comms | needs **SR_Comms 0.5.0** (#40). Until then: Share as text → SR_Comms |
 
@@ -48,7 +56,7 @@ Android grants it only to apps installed after it. If Recon was installed first,
 apt-get update && apt-get install -y aapt apksigner dalvik-exchange ecj android-sdk-platform-23
 KEYSTORE=<project files>/03_android/signing/debug.keystore bash recon/tools/build-debug.sh   # fails on LambdaMetafactory
 bash recon/tools/test-lock.sh                    # app lock core (JVM)
-node recon/tools/test-app.mjs                    # 84 web checks in Chromium with a fake phone bridge
+node recon/tools/test-app.mjs                    # 92 web checks in Chromium with a fake phone bridge
 RC_TEST_MAPS=<dir with test.pmtiles> RC_SHOTS=<dir> node recon/tools/test-app.mjs   # + real map drawing, screenshots
 ```
 Test maps: Map Manager `tools/make-test-maps.mjs` (needs geojson-vt@3 and vt-pbf@3).

@@ -93,7 +93,16 @@ public class MainActivity extends Activity {
         });
         locked = Lock.isSet(this) && !Lock.open();     // a new process always starts locked
         if (state != null) web.restoreState(state);
-        else web.loadUrl(ORIGIN + "/www/index.html");
+        else web.loadUrl(ORIGIN + "/www/index.html" + (ACTION_MAPS.equals(getIntent().getAction()) ? "#maps" : ""));
+    }
+
+    /** SR Field Kit / SR_Comms "Download maps" opens Recon's Maps page (one map store, LINK-CONTRACT §4). */
+    static final String ACTION_MAPS = "at.stoicranger.recon.action.MAPS";
+    @Override
+    protected void onNewIntent(android.content.Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        if (ACTION_MAPS.equals(i.getAction()) && web != null) web.evaluateJavascript("location.hash='#maps'", null);
     }
 
     // ---------- app lock ----------
@@ -739,6 +748,13 @@ public class MainActivity extends Activity {
         /** One call to a linked app's provider; only the methods of the contract. Errors come back as {"error": …}. */
         @JavascriptInterface
         public String linkCall(String app, String method, String arg) { return Links.call(MainActivity.this, app, method, arg); }
+        /** One map store (LINK-CONTRACT §4): who may read Recon's maps, and the catalog the provider hands out. */
+        @JavascriptInterface
+        public String mapShareState() { return MapProvider.shareState(MainActivity.this); }
+        @JavascriptInterface
+        public void mapShareSet(String app, boolean on) { if ("fieldkit".equals(app) || "comms".equals(app)) MapProvider.setAllowed(MainActivity.this, app, on); }
+        @JavascriptInterface
+        public boolean mapCatalogSet(String json) { return MapProvider.setCatalog(MainActivity.this, json); }
         /** Takes over SR Field Kit's Nextcloud login (the page never sees the password). */
         @JavascriptInterface
         public boolean linkAdoptStorage() { return Links.adoptStorage(MainActivity.this); }

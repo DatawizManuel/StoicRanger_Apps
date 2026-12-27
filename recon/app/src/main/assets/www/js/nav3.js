@@ -471,7 +471,7 @@
   $("mList").addEventListener("click", async e => {
     const g = e.target.closest("[data-mget]"), d = e.target.closest("[data-mdel]");
     if (d){
-      const id = d.dataset.mdel; if (d.dataset.sure !== "1"){ d.dataset.sure = "1"; d.textContent = "Delete?"; setTimeout(() => { d.dataset.sure = ""; d.textContent = "Delete"; }, 3000); return; }
+      const id = d.dataset.mdel; if (d.dataset.sure !== "1"){ d.dataset.sure = "1"; d.textContent = window.__mapsShared && __mapsShared() ? "Also gone for SR Field Kit / SR_Comms. Delete?" : "Delete?"; setTimeout(() => { d.dataset.sure = ""; d.textContent = "Delete"; }, 3000); return; }
       let list = store.get("sr-maps", []); const m = list.find(x => x.id === id);
       if (m){ [m.base, m.terrain].forEach(f => { if (f && N && N.mapDelete) N.mapDelete(f.file); }); list = list.filter(x => x !== m); store.set("sr-maps", list); }
       renderMaps(); loadRegions(); toast("Map deleted from the phone"); return;

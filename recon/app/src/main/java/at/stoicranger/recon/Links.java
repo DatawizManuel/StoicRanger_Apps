@@ -44,7 +44,7 @@ final class Links {
 
     private static String pkg(String app) { return "fieldkit".equals(app) ? FK : "comms".equals(app) ? COMMS : null; }
     private static boolean allowed(String app, String m) {
-        if ("fieldkit".equals(app)) return "status".equals(m) || "storage".equals(m) || "navData".equals(m);
+        if ("fieldkit".equals(app)) return "status".equals(m) || "storage".equals(m) || "navData".equals(m) || "navTaken".equals(m);
         if ("comms".equals(app)) return "status".equals(m) || "groups".equals(m) || "positions".equals(m) || "share".equals(m) || "shareState".equals(m);
         return false;
     }
