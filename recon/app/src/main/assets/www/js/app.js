@@ -229,36 +229,73 @@
     if (!store.get("sr-pos", null) && fkData.pos) nav.setHere(fkData.pos, fkData.pos.src || "Field Kit");
     if (!store.get("sr-maps-cfg", null) && fkData.mapsCfg) store.set("sr-maps-cfg", fkData.mapsCfg);
     if (!store.get("sr-map-view", null) && fkData.mapView) store.set("sr-map-view", fkData.mapView);
-    let copied = 0, failed = "";
-    const need = newFiles.reduce((t, f) => t + (f.bytes || 0), 0), free = N && N.mapFree ? +N.mapFree() : Infinity;
-    if (copyMaps && need + 200e6 > free){ copyMaps = false; failed = "not enough free space (" + Math.round(need / 1e6) + " MB needed, " + Math.round(free / 1e6) + " MB free; keep 200 MB spare). Field Kit keeps its maps."; }
+    // 0.1.4 (#16): one map file at a time: copy it, record it, let Field Kit check it and remove its own copy, then the
+    // next one. So only the largest file needs spare room (its size + 200 MB), not all maps together.
+    let copied = 0, failed = "", del = 0, keptFk = [], fkChecks = true;
+    const addEntry = f => {
+      const m = maps.find(x => (x.base && x.base.file === f.file) || (x.terrain && x.terrain.file === f.file)); if (!m) return;
+      const list = store.get("sr-maps", []); let x = list.find(y => y.id === m.id); if (!x){ x = { id: m.id }; list.push(x); }
+      ["name", "date", "bbox", "attribution"].forEach(k => { if (m[k] != null && x[k] == null) x[k] = m[k]; });
+      ["base", "terrain"].forEach(k => { if (m[k] && m[k].file === f.file && !x[k]) x[k] = m[k]; });
+      store.set("sr-maps", list); store.flush();
+    };
+    const handOver = f => {                       // LINK-CONTRACT §3 navTaken, for this one file
+      if (!fkChecks) return;
+      const nt = fk("navTaken", { fp: fkData.fp || "", at: new Date().toISOString(), points: nav.points.length, routes: window.__nav3.routes().length, maps: [f.file] });
+      if (nt.error || !nt.ok){ fkChecks = false; return; }
+      del += (nt.deleted || []).length; keptFk = keptFk.concat(nt.kept || []);
+    };
+    const mine0 = phoneMapFiles(), same = mapFiles.filter(f => mine0.get(f.file) === f.bytes || (!f.bytes && mine0.has(f.file)));
+    if (mapFiles.length) mapShareSet("fieldkit", true);
+    same.forEach(f => { addEntry(f); handOver(f); });       // already in Recon (an earlier run): only the hand-over
     if (copyMaps){
-      for (const f of newFiles){
-        msg("Copying map " + (copied + 1) + " of " + newFiles.length + ": " + f.file + " …");
+      const todo = newFiles.slice().sort((x, y) => (x.bytes || 0) - (y.bytes || 0));
+      for (const f of todo){
+        const free = N && N.mapFree ? +N.mapFree() : Infinity;
+        if ((f.bytes || 0) + 200e6 > free){ failed = `not enough free space for ${f.file} (${Math.round((f.bytes || 0) / 1e6)} MB + 200 MB spare needed, ${Math.round(free / 1e6)} MB free). Field Kit keeps it; free some space and run this again.`; break; }
+        msg("Moving map " + (copied + 1) + " of " + todo.length + ": " + f.file + " …");
         const r = N && N.linkCopyMap ? await call(cb => N.linkCopyMap(f.file, cb)) : window.__testFk && __testFk.copyMap ? __testFk.copyMap(f.file) : { ok: false, msg: "Map files can be copied in the Android app." };
-        if (r.ok) copied++; else { failed = r.msg; break; }
+        if (!r.ok){ failed = r.msg; break; }
+        copied++; addEntry(f); handOver(f);
       }
     }
-    const have = phoneMapFiles(), list = store.get("sr-maps", []);
-    maps.forEach(m => { if (!((m.base && have.has(m.base.file)) || (m.terrain && have.has(m.terrain.file)))) return; let x = list.find(y => y.id === m.id); if (!x){ x = { id: m.id }; list.push(x); }
-      ["name", "date", "bbox", "attribution"].forEach(k => { if (m[k] != null && x[k] == null) x[k] = m[k]; }); ["base", "terrain"].forEach(k => { if (m[k] && have.has(m[k].file) && !x[k]) x[k] = m[k]; }); });
-    store.set("sr-maps", list);
+    const handled = same.length + copied;
+    if (!handled && fkChecks){                    // no map handed over: still confirm points and routes to Field Kit
+      const nt = fk("navTaken", { fp: fkData.fp || "", at: new Date().toISOString(), points: nav.points.length, routes: window.__nav3.routes().length, maps: [] });
+      if (nt.error) fkChecks = false;
+    }
     let lg = ""; if (login) lg = await adoptFk();
-    // Tell Field Kit what Recon now holds (LINK-CONTRACT §3 navTaken). Field Kit checks each map file in Recon itself
-    // (size + SHA-256 through Recon's provider) and only then removes its own copy: each map is then on the phone once.
-    const mine = phoneMapFiles(), held = mapFiles.filter(f => mine.get(f.file) === f.bytes || (!f.bytes && mine.has(f.file))).map(f => f.file);
-    let fkMaps = "";
-    if (held.length) mapShareSet("fieldkit", true);
-    const nt = fk("navTaken", { fp: fkData.fp || "", at: new Date().toISOString(), points: nav.points.length, routes: window.__nav3.routes().length, maps: held });
-    if (!nt.error && nt.ok){ const del = (nt.deleted || []).length, kept = (nt.kept || []).length; fkMaps = del || kept ? ` Field Kit checked the maps: ${del} removed there (now only in Recon)${kept ? ", " + kept + " kept there (" + (nt.kept || []).join(", ") + ")" : ""}.` : ""; }
-    else if (held.length) fkMaps = " Field Kit keeps its own map copies for now (it can't check them yet).";
+    const fkMaps = !handled ? "" : fkChecks ? ` Field Kit checked them: ${del} removed there (now only in Recon)${keptFk.length ? ", " + keptFk.length + " kept there (" + keptFk.join(", ") + ")" : ""}.` : " Field Kit keeps its own map copies for now (it can't check them yet).";
     const prev = store.get("rc-took", null) || { points: 0, routes: 0, maps: 0 };
     store.set("rc-took", { at: new Date().toISOString(), fk: (fkApps().fieldkit || {}).version, points: prev.points + newPts.length, routes: prev.routes + nr, maps: prev.maps + copied });
     store.flush(); taking = false;
+    hintCache = null;
     if (window.__nav3){ __nav3.loadRegions(); __nav3.renderMaps(); }
     renderTake();
     msg(`Done: ${newPts.length} points, ${nr} routes, ${copied} map file${copied === 1 ? "" : "s"}.` + (failed ? " Maps stopped: " + failed : "") + fkMaps + (lg ? " " + lg : ""));
   }
+
+  // 0.1.4 (#16): wherever Recon has no map (Map tab, Tools › Maps), point to the maps still in SR Field Kit
+  let hintCache = null;
+  window.__fkMapsHint = () => {
+    const a = fkApps().fieldkit || {};
+    if (!a.installed || taking) return "";
+    if (hintCache && Date.now() - hintCache.t < 60000) return hintCache.h;
+    let h = "";
+    if (!consent().fieldkit) h = `SR Field Kit is on this phone: its maps can be moved here. <a href="#take">Take over from SR Field Kit</a>`;
+    else {
+      const d = fk("navData");
+      if (d.error === "locked") h = `SR Field Kit is locked, so Recon can't see its maps. Open SR Field Kit, unlock it, then <a href="#take">take over</a>.`;
+      else if (d.error === "no-consent") h = `SR Field Kit has not allowed SR Recon yet. Allow it in SR Field Kit, then <a href="#take">take over</a>.`;
+      else if (!d.error){
+        const mine = phoneMapFiles(), left = (d.maps || []).filter(m => [m.base, m.terrain].some(f => f && !mine.has(f.file)));
+        if (left.length) h = `<b>${left.length} map${left.length === 1 ? " is" : "s are"} still in SR Field Kit</b> (${left.map(m => esc(m.name || m.id)).join(", ")}). <a href="#take">Move ${left.length === 1 ? "it" : "them"} to Recon</a>`;
+      }
+    }
+    hintCache = { t: Date.now(), h }; return h;
+  };
+  const hintReset = () => { hintCache = null; };
+  window.addEventListener("hashchange", hintReset);
 
   // ---------- first start ----------
   function welcome(){
@@ -285,6 +322,7 @@
   FK.resume = () => { if (prevRes) prevRes(); if (view() === "take") renderTake(); mapAsks(); };
   FK.setSysDark = d => { sysDark = !!d; theme(); };
   route();
+  if (window.__nav3){ try { __nav3.loadRegions(); } catch (e){ } }
   setTimeout(() => { if (!movedNotice()) welcome(); }, 400);
   setTimeout(() => { if (store.get("rc-welcome", false)) mapAsks(); }, 900);
 })();

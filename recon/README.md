@@ -1,4 +1,4 @@
-# SR Recon 0.1.3 (Android, package at.stoicranger.recon)
+# SR Recon 0.1.4 (Android, package at.stoicranger.recon)
 
 Map, routes and a field notebook for sightings, offline. Navigate from SR Field Kit (position & grid, map & routes,
 position from two bearings, convert, sun & moon, maps) moved into its own app and combined with the sightings
@@ -21,6 +21,20 @@ Manuel's word ("Build it"). Not yet tested on a phone.
   members with bearing/distance and age, old positions faded; Share my position (15 min / 1 h / 8 h; 30 s / 2 min / 10 min).
 - **Settings (⋯)**: Phone/Light/Dark, units, app lock (as Field Kit 0.10.0 / SR_Comms), Nextcloud login (or take it
   from Field Kit), linked apps (consent), export folder, recently deleted, delete all data.
+
+## 0.1.4 (2026-12-27): Manuel's test feedback (Recon REMARKS #14-#17)
+- **#17 Map Download button did nothing:** the page still checked for the old direct download (`mapDownload`), which
+  Recon's app never had, so every tap stopped silently. Downloads now always go through Android's download service,
+  and errors show as a message. New `tools/check-bridge.mjs` (run by the build) stops the build when the page calls a
+  bridge method the app lacks, or the test bridge fakes one; it finds the 4 old gaps in 0.1.3.
+- **#14 Fingerprint is the default unlock:** setting up the app lock ticks "Unlock with fingerprint" (one fingerprint
+  confirmation). Locks set up earlier without fingerprint are asked once after an unlock; "Not now" and the switch in
+  ⋯ › App lock are remembered and never overridden.
+- **#15 Teams without unlocking SR_Comms:** with Comms 0.6.0 (contract v3 §5) teams can be managed and positions seen
+  while Comms is locked; Recon shows how old the team data is and asks to open Comms only to start sharing.
+- **#16 Maps in Field Kit easy to find:** the empty Map tab and Tools › Maps say when maps are still in SR Field Kit
+  (or why Recon can't see them: not allowed, locked) and link to the take-over. Maps now move one file at a time,
+  smallest first, so only the largest needs spare room.
 
 ## 0.1.3 (2026-12-27): fits SR_Comms 0.5.0
 A permanent position share switched on in SR_Comms (`shareState` with `until: null, permanent: true`) shows as
@@ -72,8 +86,9 @@ apt-get update && apt-get install -y aapt apksigner dalvik-exchange ecj android-
 # API 34 android.jar into $TOOLS (default /home/user/tools), else the manifest loses dataExtractionRules + roundIcon:
 curl -Lo /home/user/tools/android.jar https://raw.githubusercontent.com/Sable/android-platforms/master/android-34/android.jar
 KEYSTORE=<project files>/03_android/signing/debug.keystore bash recon/tools/build-debug.sh   # fails on LambdaMetafactory
+node recon/tools/check-bridge.mjs                # page calls vs. MainActivity bridge
 bash recon/tools/test-lock.sh                    # app lock core (JVM)
-node recon/tools/test-app.mjs                    # 95 web checks in Chromium with a fake phone bridge
+node recon/tools/test-app.mjs                    # 110 web checks in Chromium with a fake phone bridge
 RC_TEST_MAPS=<dir with test.pmtiles> RC_SHOTS=<dir> node recon/tools/test-app.mjs   # + real map drawing, screenshots
 ```
 Test maps: Map Manager `tools/make-test-maps.mjs` (needs geojson-vt@3 and vt-pbf@3).

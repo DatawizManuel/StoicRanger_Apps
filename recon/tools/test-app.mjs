@@ -27,8 +27,8 @@ await new Promise(ok => srv.listen(0, ok));
 const URL0 = `http://127.0.0.1:${srv.address().port}/index.html`;
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
-const BRIDGE = ({ db, maps, comms, fk, dark, asked, moved }) => {
-  const st = { asked, moved, db: db || '', bak: '', backups: [], files: [], shares: [], photos: {}, deleted: [], calls: [], comms: [], sent: [], copied: [], maps: maps || [], compass: false, vib: 0 };
+const BRIDGE = ({ db, maps, comms, fk, dark, asked, moved, lock }) => {
+  const st = { lock, asked, moved, db: db || '', bak: '', backups: [], files: [], shares: [], photos: {}, deleted: [], calls: [], comms: [], sent: [], copied: [], maps: maps || [], compass: false, vib: 0 };
   window.__bridge = st;
   const cb = (id, ok, msg) => setTimeout(() => window.FKNativeCallback(id, { ok, msg }), 5);
   window.FKNative = {
@@ -36,9 +36,12 @@ const BRIDGE = ({ db, maps, comms, fk, dark, asked, moved }) => {
     isNight: () => !!dark, appInfo: () => JSON.stringify({ version: '0.1.0', code: 1 }), keepScreenOn: () => {}, hasLocation: () => true, openAppSettings: () => {}, backLog: () => '',
     syncGet: () => JSON.stringify(st.nc || { mode: 'local', url: '', user: '', hasPassword: false }), syncSet: (j, pw) => { st.nc = Object.assign(JSON.parse(j), { hasPassword: !!pw || !!(st.nc && st.nc.hasPassword) }); return true; },
     ncRequest: (m, path, b64, ifm, depth, id) => { st.calls.push(m + ' ' + path + (b64 ? ' ' + atob(b64).length : '')); setTimeout(() => window.FKNativeCallback(id, { status: m === 'PUT' ? 201 : m === 'MKCOL' ? 405 : 404, body: '' }), 5); },
-    mapList: () => JSON.stringify(st.maps), mapFree: () => 5e9, mapDelete: () => true, netState: () => '{"online":true,"wifi":true}', mapJob: () => '{"state":"none"}', mapQueue: () => '{"ok":false}', mapJobCancel: () => {}, mapJobClear: () => {},
+    mapList: () => JSON.stringify(st.maps), mapFree: () => 5e9, mapDelete: () => true, netState: () => '{"online":true,"wifi":true}', mapJob: () => '{"state":"none"}', mapQueue: j => { st.queued = JSON.parse(j); return '{"ok":true}'; }, mapJobCancel: () => {}, mapJobClear: () => {},
     pickFile: (k, id) => cb(id, false, 'cancelled'),
-    lockInfo: () => JSON.stringify({ set: false, open: false, locked: false, bioAvail: false }),
+    lockInfo: () => JSON.stringify(st.lock || { set: false, open: false, locked: false, bioAvail: false }),
+    lockSetup: (id, pc, rk) => { st.lock = Object.assign({}, st.lock, { set: true, open: true }); setTimeout(() => window.FKNativeCallback(id, { ok: true, msg: '{}' }), 5); },
+    lockBioOn: id => { st.bioOnCalls = (st.bioOnCalls || 0) + 1; st.lock = Object.assign({}, st.lock, { bioOn: true }); cb(id, true, ''); },
+    lockBioOff: () => { st.lock = Object.assign({}, st.lock, { bioOn: false }); },
     compassStart: () => { st.compass = true; clearInterval(st.ct); st.ct = setInterval(() => window.RCCompass && window.RCCompass(47.3, 2, 3, true), 100); return true; },
     compassStop: () => { st.compass = false; clearInterval(st.ct); },
     takePhoto: (id, c) => cb(c, true, id), photoSave: (id, b) => { st.photos[id] = b.length; return true; }, photoDelete: id => { st.deleted.push(id); return true; }, photoShare: id => st.shares.push('photo ' + id),
@@ -47,15 +50,17 @@ const BRIDGE = ({ db, maps, comms, fk, dark, asked, moved }) => {
     linkApps: () => JSON.stringify({ fieldkit: { installed: !!fk, version: fk ? fk.version : undefined }, comms: { installed: !!comms, version: comms ? comms.version : undefined } }),
     linkCall: (app, m, arg) => { st.calls.push('link ' + app + ' ' + m); const a = arg ? JSON.parse(arg) : null;
       if (app === 'comms'){ if (!comms || !comms.link) return '{"error":"no-provider"}'; st.comms.push([m, a]);
-        if (m === 'status') return JSON.stringify({ app: 'sr-comms', version: comms.version, link: 1, unlocked: true });
+        if (m === 'status') return JSON.stringify(comms.locked ? { app: 'sr-comms', version: comms.version, link: 2, unlocked: false, linkWhileLocked: true, live: false } : { app: 'sr-comms', version: comms.version, link: 1, unlocked: true });
         if (m === 'groups') return JSON.stringify({ groups: comms.groups });
-        if (m === 'positions') return JSON.stringify({ positions: comms.positions.filter(p => a.groups.includes(p.group)) });
+        if (m === 'positions') return JSON.stringify({ positions: comms.positions.filter(p => a.groups.includes(p.group)), asOf: comms.locked ? '2026-12-27T14:05:00Z' : undefined });
         if (m === 'shareState') return JSON.stringify(st.share || { on: false });
+        if (m === 'share' && comms.locked && a.minutes) return '{"error":"locked","needs":"unlock"}';
         if (m === 'share'){ st.share = a.minutes ? { on: true, group: a.group, until: new Date(Date.now() + a.minutes * 60000).toISOString(), interval: a.interval } : { on: false }; return '{"ok":true}'; } }
       if (app === 'fieldkit'){ if (!fk) return '{"error":"no-provider"}';
         if (m === 'storage') return JSON.stringify({ mode: 'nextcloud', url: 'https://cloud.example.com', user: 'manuel', folder: '/Stoic Ranger/', hasPassword: true });
+        if (m === 'navData' && fk.locked) return '{"error":"locked"}';
         if (m === 'navData') return fk.nav ? JSON.stringify(fk.nav) : '{"error":"unknown method"}';
-        if (m === 'navTaken'){ if (!fk.nav) return '{"error":"unknown method"}'; st.navTaken = a; return JSON.stringify({ ok: true, deleted: a.maps, kept: [] }); }
+        if (m === 'navTaken'){ if (!fk.nav) return '{"error":"unknown method"}'; st.navTaken = a; (st.navTakenAll = st.navTakenAll || []).push(a); return JSON.stringify({ ok: true, deleted: a.maps, kept: [] }); }
         if (m === 'status') return JSON.stringify({ app: 'sr-field-kit', version: fk.version, link: fk.nav ? 2 : 1 }); }
       return '{"error":"unknown method"}'; },
     linkAdoptStorage: () => { st.nc = { mode: 'nextcloud', url: 'https://cloud.example.com', user: 'manuel', hasPassword: true }; return true; },
@@ -269,6 +274,22 @@ const COMMS = { version: '0.5.0', link: true, intent: true, groups: [{ id: 'g1',
   await p.context().close();
 }
 
+// ---------- 3b. Comms 0.6.0 locked but linking (#15): teams work without unlocking Comms ----------
+{
+  const db = JSON.stringify({ app: 'sr-recon', format: 1, data: { 'rc-welcome': true, 'rc-consent': { comms: true }, 'sr-pos': { lat: 47.2692, lon: 11.4041, src: 'GPS', t: Date.now() } } });
+  const p = await page({ db, comms: Object.assign({}, COMMS, { version: '0.6.0', locked: true }) }, '#teams');
+  await p.waitForTimeout(200);
+  const t = await p.textContent('#teamsBox');
+  ok(!t.includes('is locked') && (await p.$$('.teamrow')).length === 1, 'locked SR_Comms 0.6.0: teams can be managed');
+  ok(t.includes('SR_Comms is not running') && /team data from/i.test(t), 'shows that Comms is not running and how old the team data is');
+  await p.selectOption('#tmAdd', 'g2'); await p.click('#tmAddB'); await p.waitForTimeout(100);
+  ok((await p.evaluate(() => window.__teams.teams())).length === 2, 'a team can be added while Comms is locked');
+  await p.click('#shGo'); await p.waitForTimeout(150);
+  ok((await p.textContent('#toast')).includes('open SR_Comms once'), 'starting to share asks to open SR_Comms once');
+  ok(p.errors.length === 0, 'no script errors: ' + p.errors.join(' | '));
+  await p.context().close();
+}
+
 // ---------- 4. take over from Field Kit ----------
 {
   const db = JSON.stringify({ app: 'sr-recon', format: 1, data: { 'rc-welcome': true } });
@@ -280,6 +301,16 @@ const COMMS = { version: '0.5.0', link: true, intent: true, groups: [{ id: 'g1',
   await p0.context().close();
   const nav = { fp: 'fp-123', points: [{ uid: 'p-1', name: 'Car', lat: 47.27, lon: 11.40 }, { uid: 'p-2', name: 'Hut', lat: 47.28, lon: 11.42 }], routes: [{ id: 'r-1', name: 'Patzerkofel', wps: [{ lat: 47.27, lon: 11.40, name: 'Start' }, { lat: 47.21, lon: 11.46, name: 'Top' }], ticked: 0 }], routeCur: 'r-1', decl: '4.4',
     pos: { lat: 47.2692, lon: 11.4041, src: 'GPS', t: Date.now() }, mapsCfg: { folder: '/StoicRanger_Maps/', wifi: true }, maps: [{ id: 'test', name: 'Innsbruck test', date: '2026-11-01', bbox: [11.2, 47.2, 11.6, 47.35], base: { file: 'test.pmtiles', bytes: 37615 } }] };
+  // 0.1.4 (#16): the empty map points to the maps still in Field Kit
+  const h = await page({ db, fk: { version: '0.11.0', nav } });
+  ok((await h.textContent('#v-map')).includes('its maps can be moved here'), 'empty map: hint that SR Field Kit has maps to move');
+  await h.context().close();
+  const h2 = await page({ db: JSON.stringify({ app: 'sr-recon', format: 1, data: { 'rc-welcome': true, 'rc-consent': { fieldkit: true } } }), fk: { version: '0.11.0', nav } }, '#maps');
+  ok((await h2.textContent('#mList')).includes('1 map is still in SR Field Kit'), 'Tools › Maps: names how many maps are still in Field Kit');
+  await h2.context().close();
+  const h3 = await page({ db: JSON.stringify({ app: 'sr-recon', format: 1, data: { 'rc-welcome': true, 'rc-consent': { fieldkit: true } } }), fk: { version: '0.11.0', nav, locked: true } }, '#maps');
+  ok((await h3.textContent('#mList')).includes('SR Field Kit is locked'), 'Field Kit locked: says so instead of showing nothing');
+  await h3.context().close();
   const p = await page({ db, fk: { version: '0.11.0', nav } }, '#take');
   await p.click('#tkAllow'); await p.waitForTimeout(150);
   ok((await p.textContent('#takeBox')).includes('Saved points') && (await p.isVisible('#tkMaps')), 'shows points, routes, maps to take over');
@@ -292,6 +323,7 @@ const COMMS = { version: '0.5.0', link: true, intent: true, groups: [{ id: 'g1',
   ok((await p.evaluate(() => window.__bridge.nc && window.__bridge.nc.user)) === 'manuel', 'Nextcloud login taken over');
   const nt = await p.evaluate(() => window.__bridge.navTaken);
   ok(nt && nt.fp === 'fp-123' && nt.maps.join() === 'test.pmtiles' && nt.points === 2 && nt.routes === 1, 'navTaken tells Field Kit what Recon now holds (fp, counts, map files)');
+  ok((await p.evaluate(() => window.__bridge.navTakenAll.length)) === 1, 'one navTaken per map file (moved one by one)');
   ok((await p.textContent('#tkMsg')).includes('1 removed there (now only in Recon)'), 'Field Kit removes its copy only after its own check: one map on the phone');
   ok(await p.evaluate(() => window.__bridge.mapShare.fieldkit.allowed), 'Field Kit may read the maps from Recon');
   const cat = await p.evaluate(() => window.__bridge.catalog);
@@ -310,6 +342,40 @@ const COMMS = { version: '0.5.0', link: true, intent: true, groups: [{ id: 'g1',
   await q.click('.dlg [data-i="0"]'); await q.waitForTimeout(100);
   ok(await q.evaluate(() => window.__bridge.mapShare.fieldkit.allowed), 'Allow lets Field Kit read Recon\'s maps');
   await q.click('#aboutBtn'); ok(await q.isChecked('[data-mapshare="fieldkit"]'), 'Settings › Linked apps shows Share maps with SR Field Kit');
+  await q.context().close();
+}
+
+// ---------- 4b. map download from Nextcloud (#17: the button did nothing in 0.1.0-0.1.3) ----------
+{
+  const cat = { format: 'FK-1', maps: [{ id: 'tirol', name: 'Tirol', date: '2026-12-01', bbox: [10, 46.8, 12.9, 47.8], base: { file: 'tirol.pmtiles', bytes: 2e8, sha256: 'ab' }, terrain: { file: 'tirol-terrain.pmtiles', bytes: 1e8 } }] };
+  const db = JSON.stringify({ app: 'sr-recon', format: 1, data: { 'rc-welcome': true, 'sr-maps-nc': { fetched: new Date().toISOString(), catalog: cat } } });
+  const p = await page({ db }, '#maps');
+  await p.evaluate(() => window.FKNative.syncSet(JSON.stringify({ mode: 'nextcloud', url: 'https://cloud.example.com', user: 'u' }), 'pw', ''));
+  await p.click('[data-mget="tirol"]'); await p.waitForTimeout(200);
+  const q = await p.evaluate(() => window.__bridge.queued);
+  ok(q && q.meta.id === 'tirol' && q.files.length === 2 && q.files[0].pieces[0].path === '/StoicRanger_Maps/tirol.pmtiles', 'Download hands the region to Android\'s download service (map + terrain)');
+  ok((await p.textContent('#mMsg')).includes('Downloading in the background'), 'Download says it runs in the background');
+  ok(p.errors.length === 0, 'no script errors: ' + p.errors.join(' | '));
+  await p.context().close();
+}
+
+// ---------- 4c. fingerprint is the default unlock (#14) ----------
+{
+  const db = JSON.stringify({ app: 'sr-recon', format: 1, data: { 'rc-welcome': true } });
+  const p = await page({ db, lock: { set: false, open: false, locked: false, bioAvail: true } });
+  await p.click('#aboutBtn'); await p.click('#lkOn'); await p.waitForTimeout(100);
+  await p.fill('#lkA', 'abc12345'); await p.fill('#lkB', 'abc12345'); await p.click('#lkNext'); await p.waitForTimeout(100);
+  ok(await p.isChecked('#lkBioDef'), 'setting up the lock: "Unlock with fingerprint" is ticked by default');
+  await p.check('#lkRecOk'); await p.click('#lkDo'); await p.waitForTimeout(300);
+  ok((await p.evaluate(() => window.__bridge.bioOnCalls)) === 1 && (await p.textContent('#toast')).includes('with fingerprint'), 'turning the lock on also turns fingerprint on');
+  await p.context().close();
+  // a lock set up earlier without fingerprint: asked once after the next unlock
+  const q = await page({ db, lock: { set: true, open: true, locked: false, bioAvail: true, bioOn: false } });
+  await q.evaluate(() => window.FK.unlocked()); await q.waitForTimeout(700);
+  ok((await q.textContent('.dlg')).includes('Use fingerprint from now on?'), 'older lock without fingerprint: asked once after unlocking');
+  await q.click('.dlg [data-i="1"]'); await q.waitForTimeout(100);
+  await q.evaluate(() => window.FK.unlocked()); await q.waitForTimeout(700);
+  ok(!(await q.isVisible('.dlg')) && !(await q.evaluate(() => window.__bridge.bioOnCalls)), '"Not now" is remembered: not asked again, fingerprint stays off');
   await q.context().close();
 }
 

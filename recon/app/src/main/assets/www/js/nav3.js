@@ -188,7 +188,8 @@
     if (!window.FKMap) return;
     const list = phoneMaps().filter(m => m.hasBase || m.hasTerrain);
     regionInfo = await FKMap.setRegions(list.map(m => ({ key: m.id, name: m.name, base: m.hasBase ? reader(m.base.file) : null, dem: m.hasTerrain ? reader(m.terrain.file) : null })));
-    if (!list.length) mapMsg('No map on this phone yet. Open <b>Maps</b> below to download a region from your Nextcloud. Routes and bearings work without a map too.'); else mapMsg("");
+    const fkHint = window.__fkMapsHint ? window.__fkMapsHint() : "";   // 0.1.4 (#16): maps still in SR Field Kit
+    if (!list.length) mapMsg((fkHint ? fkHint + ' ' : '') + 'Or open <b>Tools › Maps</b> to download a region from your Nextcloud. Routes and bearings work without a map too.'); else mapMsg("");
     if (!first && map){ FKMap.restyle(map, dark()); map.once("styledata", drawAll); }
   }
 
@@ -326,7 +327,6 @@
   $("rtImport").onclick = async () => {
     let o;
     if (N && N.pickFile){ const r = await call(id => N.pickFile("gpx", id)); if (!r.ok){ if (r.msg !== "cancelled") $("rtMsg").textContent = r.msg; return; } try { o = JSON.parse(r.msg); } catch (e){ return; } }
-    else if (N && N.openFile){ const r = await call(id => N.openFile("", id)); if (!r.ok){ if (r.msg !== "cancelled") $("rtMsg").textContent = r.msg; return; } o = { name: r.msg, text: new TextDecoder().decode(unb64(r.data)) }; }   // iPhone web app
     else return toast("Import works in the app");
     try { $("rtMsg").textContent = "Imported " + importGpx(o.text, o.name) + "."; } catch (e){ $("rtMsg").textContent = e.message; }
   };
@@ -442,7 +442,8 @@
       const btn = job ? "" : c && (!on || newer || !full) ? `<button class="button${on ? " ghost" : ""}" type="button" data-mget="${esc(id)}">${on && !newer ? "Complete" : newer ? "Update" : "Download"}</button>` : "";
       return `<div class="maprow"><div class="grow"><b>${esc((c || p).name)}</b><small>${[fmtDate((on ? p : c).date), MB(size || 0), on ? "" : "on Nextcloud"].filter(Boolean).join(" · ")}${c && !c.terrain ? " · no terrain" : ""}</small>${st}</div><div class="mapbtns2">${btn}${on && !job ? `<button class="button ghost" type="button" data-mdel="${esc(id)}">Delete</button>` : ""}</div></div>`;
     });
-    $("mList").innerHTML = rows.length ? rows.join("") : `<p class="note">No maps yet. Tap "Check Nextcloud" to see the regions in ${esc(folder())}.</p>`;
+    const fkHint = window.__fkMapsHint ? window.__fkMapsHint() : "";
+    $("mList").innerHTML = (fkHint ? `<div class="linkstate"><p>${fkHint}</p></div>` : "") + (rows.length ? rows.join("") : `<p class="note">No maps yet. Tap "Check Nextcloud" to see the regions in ${esc(folder())}.</p>`);
     const free = N && N.mapFree ? N.mapFree() : 0;
     $("mFree").textContent = (ph.length ? "On this phone: " + MB(ph.reduce((a, m) => a + (m.bytes || 0), 0)) + ". " : "") + (free ? "Free space: " + MB(free) + "." : "") + (ncs && ncs.fetched ? " Nextcloud checked " + new Date(ncs.fetched).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) + "." : "");
   }
@@ -458,16 +459,6 @@
     renderMaps();
   };
   /** Downloads map and terrain of one region; the phone entry is updated after each finished file. */
-  window.FKMapProgress = (id, done, total, state, msg) => { if (!job || job.id !== id) return; if (state === "run") job.onRun(done, total); else job.finish(state === "done" ? null : msg || "failed"); };
-  function dlFile(path, f, label, base, all){
-    return new Promise(res => {
-      job = { id: uid("dl-"), onRun: (d, t) => { const p = all ? (base + d) / all : 0; $("mDlBar").style.width = Math.round(p * 100) + "%"; $("mDlTxt").textContent = label + " · " + MB(base + d) + (all ? " of " + MB(all) : ""); }, finish: e => res(e) };
-      if (Array.isArray(f.parts) && f.parts.length){
-        if (!N.mapDownloadParts){ res("This map is saved in parts; update SR Recon."); return; }
-        N.mapDownloadParts(folder(), f.file, JSON.stringify(f.parts.map(p => ({ file: String(p.file), bytes: +p.bytes || 0, sha256: String(p.sha256 || "") }))), f.sha256 || "", f.bytes || 0, job.id);
-      } else N.mapDownload(path, f.file, f.sha256 || "", f.bytes || 0, job.id);
-    });
-  }
   $("mList").addEventListener("click", async e => {
     const g = e.target.closest("[data-mget]"), d = e.target.closest("[data-mdel]");
     if (d){
@@ -477,38 +468,25 @@
       renderMaps(); loadRegions(); toast("Map deleted from the phone"); return;
     }
     if (!g || job) return;
-    if (!N || !N.mapDownload){ $("mMsg").textContent = "Downloads work in the Android app."; return; }
-    const why = ncReady(); if (why){ $("mMsg").textContent = why; return; }
-    if ($("mWifi").checked && !N.mapQueue){ let ns = {}; try { ns = JSON.parse(N.netState()); } catch (x){ } if (!ns.wifi){ $("mMsg").textContent = "Not on Wi-Fi. Connect to Wi-Fi, or switch off \"Download maps on Wi-Fi only\"."; return; } }
+    // 0.1.4 (#17): Recon downloads only through Android's download service (mapQueue). 0.1.0-0.1.3 still checked for the
+    // old direct download (mapDownload), which Recon's app never had, so every tap stopped here without a visible message.
+    const say = t => { $("mMsg").textContent = t; toast(t); };
+    if (!N || !N.mapQueue){ say("Downloads work in the Android app."); return; }
+    const why = ncReady(); if (why){ say(why); return; }
     const cat = (store.get("sr-maps-nc", {}).catalog || {}).maps || [], c = cat.find(m => m.id === g.dataset.mget); if (!c) return;
     const files = [["Map", c.base], ["Terrain", c.terrain]].filter(x => x[1] && x[1].file);
     const all = files.reduce((a, x) => a + (x[1].bytes || 0), 0);
-    if (N.mapQueue){   // 0.5.0 (#16): Android's download service fetches the files; it goes on with the app closed
+    {   // Android's download service fetches the files; it goes on with the app closed
       const jobDef = { id: uid("dl-"), wifi: $("mWifi").checked, meta: { id: c.id, name: c.name, bbox: c.bbox, attribution: c.attribution, date: c.date },
         files: files.map(([label, f]) => ({ key: label === "Map" ? "base" : "terrain", name: f.file, sha256: f.sha256 || "", bytes: f.bytes || 0,
           pieces: Array.isArray(f.parts) && f.parts.length ? f.parts.map(p => ({ path: folder() + String(p.file), bytes: +p.bytes || 0, sha256: String(p.sha256 || "") })) : [{ path: folder() + f.file, bytes: f.bytes || 0, sha256: "" }] })) };
       let r = {}; try { r = JSON.parse(N.mapQueue(JSON.stringify(jobDef))); } catch (x){ r = { ok: false, msg: String(x) }; }
-      if (!r.ok){ $("mMsg").textContent = "Download not started: " + (r.msg || "failed"); return; }
+      if (!r.ok){ say("Download not started: " + (r.msg || "failed")); return; }
       $("mMsg").textContent = "Downloading in the background: you can close the app or lock the phone; the progress is in the notification bar.";
       pollJob(); return;
     }
-    $("mDl").hidden = false; $("mMsg").textContent = ""; let base = 0, err = null;
-    job = { id: "" }; renderMaps();
-    for (const [label, f] of files){
-      err = await dlFile(folder() + f.file, f, c.name + " · " + label, base, all);
-      if (err) break;
-      base += f.bytes || 0;
-      const list = store.get("sr-maps", []); let m = list.find(x => x.id === c.id); if (!m){ m = { id: c.id }; list.push(m); }
-      Object.assign(m, { name: c.name, bbox: c.bbox, attribution: c.attribution, downloaded: new Date().toISOString() });
-      m[label === "Map" ? "base" : "terrain"] = { file: f.file, bytes: f.bytes, sha256: f.sha256, date: c.date };
-      if (files.every(x => (x[0] === "Map" ? m.base : m.terrain) && (x[0] === "Map" ? m.base : m.terrain).date === c.date)){ m.date = c.date; delete m.imported; }
-      store.set("sr-maps", list); store.flush();
-    }
-    job = null; $("mDl").hidden = true;
-    $("mMsg").textContent = err ? (err === "cancelled" ? "Download stopped. Nothing half-done was kept." : "Download failed: " + err) : c.name + " is on the phone now and works offline.";
-    renderMaps(); loadRegions();
   });
-  $("mDlStop").onclick = () => { if (N && N.mapJobCancel && job && job.dm){ N.mapJobCancel(); pollJob(); return; } if (N && N.mapCancel) N.mapCancel(); };
+  $("mDlStop").onclick = () => { if (N && N.mapJobCancel){ N.mapJobCancel(); pollJob(); } };
   /* 0.5.0 (#16): the background download's state. Read when the app opens or comes back and every second while a
      download runs; finished files go into the phone's map list (also when they finished with the app closed). */
   let pollT = null;

@@ -12,6 +12,8 @@ M="$ROOT/app/src/main"
 AAPT2="$TOOLS/aapt2"; [ -x "$AAPT2" ] || AAPT2=aapt2
 AJAR="$TOOLS/android.jar"; [ -f "$AJAR" ] || AJAR=/usr/lib/android-sdk/platforms/android-23/android.jar   # Ubuntu: apt install android-sdk-platform-23
 ECJ=(java -jar "$TOOLS/ecj-3.45.0.jar"); [ -f "$TOOLS/ecj-3.45.0.jar" ] || ECJ=(ecj)                     # Ubuntu: apt install ecj
+# 0.1.4 (#17): every bridge call of the page must exist in MainActivity, else stop
+node "$ROOT/tools/check-bridge.mjs" || { echo "ERROR: page calls bridge methods the app does not have" >&2; exit 1; }
 "$AAPT2" compile --dir "$M/res" -o "$OUT/res/res.zip"
 # AGP keeps the package id in build.gradle; aapt2 needs it in the manifest
 sed "s#<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">#<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\" package=\"$PKG\">#; s#\${applicationId}#$PKG#g" "$M/AndroidManifest.xml" > "$OUT/AndroidManifest.xml"
@@ -21,7 +23,7 @@ sed "s#<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">#<
 case "$AJAR" in *android-23*) echo "ERROR: needs an API 34 android.jar in $TOOLS (README: Build and test)" >&2; exit 1;; esac
 "$AAPT2" link -o "$OUT/base.apk" -I "$AJAR" --manifest "$OUT/AndroidManifest.xml" \
    -A "$M/assets" --java "$OUT/gen" --min-sdk-version 26 --target-sdk-version 34 \
-   --version-code "${VERSION_CODE:-4}" --version-name "${VERSION_NAME:-0.1.3}" --debug-mode \
+   --version-code "${VERSION_CODE:-5}" --version-name "${VERSION_NAME:-0.1.4}" --debug-mode \
    -0 woff2 -0 png -0 jpg "$OUT/res/res.zip"
 # Eclipse compiler: D8 builds trip over some javac 21 class files
 # API 28+ classes the API 23 android.jar lacks (BiometricPrompt): compile against stubs, never pack them into the APK
@@ -44,7 +46,7 @@ KS="${KEYSTORE:-$ROOT/debug.keystore}"
 [ -f "$KS" ] || keytool -genkeypair -keystore "$KS" -storepass android -keypass android -alias androiddebugkey \
    -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
 mkdir -p "$ROOT/build/outputs"
-APK="$ROOT/build/outputs/sr-recon-${VERSION_NAME:-0.1.3}-debug.apk"
+APK="$ROOT/build/outputs/sr-recon-${VERSION_NAME:-0.1.4}-debug.apk"
 if [ -f "$TOOLS/apksigner.jar" ]; then SIGN=(java -jar "$TOOLS/apksigner.jar"); else SIGN=(apksigner); fi
 "${SIGN[@]}" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android \
    --ks-key-alias androiddebugkey --min-sdk-version 26 --out "$APK" "$OUT/aligned.apk"

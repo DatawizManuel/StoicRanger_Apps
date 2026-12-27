@@ -1,5 +1,8 @@
 # SR Recon data migrations
 
+## 0.1.4 (format 1, 2026-12-27)
+- No data change. New key `rc-bio-asked` (fingerprint question answered).
+
 ## 0.1.3 (format 1, 2026-12-27)
 - No data change.
 

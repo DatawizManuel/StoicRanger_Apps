@@ -1,9 +1,12 @@
-# SR Recon link contract (version 2, 2026-12-27)
+# SR Recon link contract (version 3, 2026-12-27)
 
 How SR Recon talks to SR Field Kit and SR_Comms on the same phone. v1 (Recon 0.1.0): Recon only calls the other
 apps. **v2 (Recon 0.1.1): one map store** (Manuel 2026-12-27: "für alle apps mit maps - verhindere mehrfaches
 downloaden und laden - ein Speicherort, alle apps greifen darauf zu"): Recon holds the maps and offers them read-only
-(§4). Field Kit gets `navTaken` (§3). The SR_Comms section moved from §4 to §5. Recon 0.1.0 is built against this contract. Today neither app answers the new calls, so Recon
+(§4). Field Kit gets `navTaken` (§3). The SR_Comms section moved from §4 to §5.
+**v3 (Recon 0.1.4, Comms 0.6.0, Field Kit 0.12.0):** SR_Comms answers group names, positions and share state while it
+is locked (§5, Recon #15 / Comms #44; chats, messages and keys stay locked); Recon moves maps one file at a time with
+one `navTaken` per file (§3, Recon #16). Recon 0.1.0 is built against this contract. Today neither app answers the new calls, so Recon
 shows "needs SR Field Kit 0.11.0" / "needs SR_Comms 0.5.0" and uses the fallbacks listed at the end.
 
 Remarks that carry the other side: **Field Kit REMARKS #33** (navData and mapFile, read-only) and
@@ -92,7 +95,11 @@ moves out of Field Kit (#31).
 `navData` carries `"fp"`: a fingerprint of the data handed out (Field Kit records it).
 
 `navTaken` (v2; arg `{"fp":"<fp from navData>","at":"ISO time","points":N,"routes":N,"maps":["innsbruck.pmtiles", …]}`)
-→ `{"ok":true,"deleted":[…],"kept":[…]}`. Recon calls it after a take-over; `maps` lists only files Recon now holds
+→ `{"ok":true,"deleted":[…],"kept":[…]}`. **v3:** Recon calls it once per map file (`maps` holds one name), right
+after that file is copied and recorded, smallest file first, then moves on; with no map file it calls it once with
+`maps: []`. Field Kit treats the calls as idempotent and cumulative. So only the largest file needs spare room
+(its size + 200 MB). Recon also reads `navData` (cached 60 s) on its Map tab and in Tools › Maps to say how many maps
+are still in Field Kit. Before v3 Recon called it once after a take-over; `maps` lists only files Recon now holds
 (same name and byte size as Field Kit's). Field Kit then checks **each file itself**: it reads Recon's copy through
 `content://at.stoicranger.recon.link/maps/<name>` and compares byte size and SHA-256 with its own copy. Only when they
 match does it delete its own copy and read that map from Recon from then on. **Nothing is deleted before that check.**
@@ -144,7 +151,11 @@ with the same name but another size is not copied; both apps keep theirs and Rec
 
 All data methods answer only for **green (verified) groups**, the same rule Comms uses for live positions (#18, #36).
 
-`status` → `{"app":"sr-comms","version":"0.5.0","link":1,"unlocked":true}`
+`status` → `{"app":"sr-comms","version":"0.5.0","link":1,"unlocked":true}`; from Comms 0.6.0 (v3):
+`{"app":"sr-comms","version":"0.6.0","link":2,"unlocked":bool,"linkWhileLocked":bool,"live":bool}`.
+`linkWhileLocked` = the user's switch in Comms (Verknüpfte Apps, default on); false = the old behaviour below.
+`live` = Comms has been unlocked since the phone/app started and is running, so it receives and decrypts new
+positions; false = only cached data.
 
 `groups` → `{"groups":[{"id":"!room:server","name":"Team 1","green":true,"members":4}]}`
 Only groups the user is in and that are fully verified. Name = the Comms group name (Recon names teams after it).
@@ -183,7 +194,15 @@ chats and groups only**, the user picks and sends there (Recon never picks a rec
 
 Photos and sketches are not sent in 0.1.0. Comms 0.5.0 may show `card` as a formatted card; older readers see `text`.
 
-**While Comms is locked** (passcode not entered since the last lock; Comms 0.5.0 counts as locked 30 s after it went
+**While Comms is locked, with `linkWhileLocked` (v3, Comms 0.6.0):** `groups` answers from a small cache (id, name,
+green, members: names only). `positions` answers `{"positions":[…],"asOf":"ISO or null"}`, `asOf` = last successful
+sync; with `live` false it is `[]` or the last in-memory snapshot. `shareState` as usual. `share` with `minutes: 0`
+always works (stored and applied before any share resumes if Comms is not running); starting a share works when
+`live` is true, else `{"error":"locked","needs":"unlock"}`. Chats, messages and keys stay locked; the "00" wipe and
+log-out clear the cache. Recon then lets you manage teams, shows "team data from HH:MM", says when Comms is not
+running, and asks you to open Comms once only to start sharing.
+
+**While Comms is locked without `linkWhileLocked`** (switch off, or Comms 0.5.0) (passcode not entered since the last lock; Comms 0.5.0 counts as locked 30 s after it went
 to the background, like its own relock, open to change for Manuel): every data method answers `{"error":"locked"}`
 and `status` answers `"unlocked": false`. **No position leaves Comms while it is locked.** `share` answers `locked`
 too. The sighting intent opens Comms' lock screen first; after unlocking, the picker. Comms does not unlock itself for

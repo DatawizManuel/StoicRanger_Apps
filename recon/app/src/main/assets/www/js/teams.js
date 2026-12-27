@@ -36,16 +36,19 @@
     if (!consent()){ state = { ok: false, why: "consent", version: a.version }; return; }
     const st = link("status");
     if (st.error){ state = { ok: false, version: a.version, why: st.error === "not-permitted" ? "Recon may not link to SR_Comms: either the apps are signed with different keys, or SR Field Kit was not installed before Recon (install Field Kit, then reinstall Recon)." : `Your SR_Comms (${esc(a.version || "?")}) can't share team positions with Recon yet: it needs <b>SR_Comms 0.5.0</b> (Comms remark #40).` }; return; }
-    if (st.unlocked === false){ state = { ok: false, version: st.version, why: "SR_Comms is locked (it locks 30 s after you leave it). Open SR_Comms and unlock it; then the team positions show here." }; return; }
+    // contract v3 §5 (Comms 0.6.0, Recon #15): with "linkWhileLocked" Comms answers groups, positions and share state
+    // while it is locked (chats and keys stay locked); "live" false = only what Comms had before, "asOf" = its age.
+    if (st.unlocked === false && !st.linkWhileLocked){ state = { ok: false, version: st.version, why: "SR_Comms is locked (it locks 30 s after you leave it). Open SR_Comms and unlock it; then the team positions show here." }; return; }
     const g = link("groups");
     if (g.error){ state = { ok: false, version: st.version, why: g.error === "locked" ? "SR_Comms is locked (it locks 30 s after you leave it). Open SR_Comms and unlock it; then the team positions show here." : g.error === "no-consent" ? "SR_Comms has not allowed SR Recon yet. Open SR_Comms and allow it there (Settings › Linked apps)." : "SR_Comms did not answer (" + esc(g.error) + ")." }; return; }
     groups = (g.groups || []).filter(x => x && x.id && x.green !== false);
-    state = { ok: true, version: st.version };
+    state = { ok: true, version: st.version, locked: st.unlocked === false, live: st.live !== false };
     teams.forEach(t => { const gg = groups.find(x => x.id === t.id); if (gg) t.name = gg.name; });   // names follow Comms
     if (!teams.length && groups.length){ teams.push({ id: groups[0].id, name: groups[0].name, shape: "tri", color: COLORS[0][0], on: true }); store.set("rc-teams", teams); }
     const ids = teams.filter(t => t.on !== false).map(t => t.id);
     const p = ids.length ? link("positions", { groups: ids }) : { positions: [] };
     positions = p.error ? [] : (p.positions || []).filter(x => x && isFinite(x.lat) && isFinite(x.lon));
+    state.asOf = p.error ? null : p.asOf || null;
     const sh = link("shareState"); share = sh.error ? null : sh;
   }
 
@@ -87,7 +90,9 @@
     }
     const used = id => teams.filter(t => t.id !== id).map(t => t.shape);
     const free = groups.filter(g => !teams.some(t => t.id === g.id)), me = nav.here();
-    B.innerHTML = `<div class="linkstate ok"><p>Linked with SR_Comms ${esc(state.version || "")}. ${teams.length} of ${MAX} teams on the map.</p></div>` +
+    const asOf = state.asOf ? new Date(state.asOf).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+    const fresh = !state.live ? `<p class="note">SR_Comms is not running, so no new positions come in${asOf ? `: team data from ${asOf}` : ""}. Open SR_Comms once to get new ones.</p>` : asOf ? `<p class="note">Team data from ${asOf}.</p>` : "";
+    B.innerHTML = `<div class="linkstate ok"><p>Linked with SR_Comms ${esc(state.version || "")}. ${teams.length} of ${MAX} teams on the map.</p>${fresh}</div>` +
       teams.map(t => { const mem = positions.filter(p => p.group === t.id);
         return `<div class="teamrow" style="--c:${t.color}"><div class="trh">${shapeEl(t.shape, t.color, "lg2")}<b>${esc(t.name)}</b><label class="check"><input type="checkbox" data-on="${esc(t.id)}"${t.on !== false ? " checked" : ""}> On map</label></div>
           <div class="shapes" role="group" aria-label="Symbol">${SHAPES.map(([k, n]) => `<button type="button" data-shape="${k}" data-t="${esc(t.id)}" aria-label="${n}" aria-pressed="${t.shape === k}"${used(t.id).includes(k) ? " disabled" : ""}>${shapeEl(k, t.color, "sm")}</button>`).join("")}</div>
@@ -112,7 +117,7 @@
     B.querySelectorAll("[data-dur]").forEach(b => b.onclick = () => { ui.dur = +b.dataset.dur; store.set("rc-share-ui", ui); render(); });
     B.querySelectorAll("[data-int]").forEach(b => b.onclick = () => { ui.int = +b.dataset.int; store.set("rc-share-ui", ui); render(); });
     $("shGroup").onchange = () => { ui.group = $("shGroup").value; store.set("rc-share-ui", ui); };
-    $("shGo").onclick = () => { const g = $("shGroup").value; if (!g) return; ui.group = g; store.set("rc-share-ui", ui); const r = link("share", { group: g, minutes: ui.dur, interval: ui.int }); if (r.error || r.ok === false) toast("SR_Comms did not start sharing" + (r.error ? " (" + r.error + ")" : "")); else toast("SR_Comms shares your position"); tick(); };
+    $("shGo").onclick = () => { const g = $("shGroup").value; if (!g) return; ui.group = g; store.set("rc-share-ui", ui); const r = link("share", { group: g, minutes: ui.dur, interval: ui.int }); if (r.needs === "unlock") toast("To start sharing, open SR_Comms once and unlock it."); else if (r.error || r.ok === false) toast("SR_Comms did not start sharing" + (r.error ? " (" + r.error + ")" : "")); else toast("SR_Comms shares your position"); tick(); };
     if ($("shStop")) $("shStop").onclick = () => { link("share", { group: share.group, minutes: 0 }); toast("Stopped sharing"); tick(); };
   }
 
