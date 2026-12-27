@@ -127,10 +127,10 @@
     on('lkOn', setupSheet); on('lkNowB', () => call('now')); on('lkChg', changeSheet); on('lkRkNew', newRecSheet); on('lkOffB', offSheet);
     if ($('lkAfter')) $('lkAfter').onchange = async () => { await call('after', +$('lkAfter').value); toast('Saved'); };
     if ($('lkBioSw')) $('lkBioSw').onchange = async () => {
-      if (!$('lkBioSw').checked) { await call('bioOff'); toast(`${li.bioName} off: only the passcode opens the dashboard.`); return renderBox(); }
-      $('lkBioSw').disabled = true; setMsg(`Confirm with ${li.bioName} …`);
+      if (!$('lkBioSw').checked) { await call('bioOff'); toast(`${cap(li.bioName)} off: only the passcode opens the dashboard.`); return renderBox(); }
+      $('lkBioSw').disabled = true; setMsg(`Confirm with ${li.bioName} …`, true);
       const r = await call('bioOn');
-      renderBox(); if (r.ok) toast(`${li.bioName} unlock on.`); else if (r.msg !== 'cancelled') setMsg(r.msg);
+      renderBox(); if (r.ok) toast(`${cap(li.bioName)} unlock on.`); else if (r.msg !== 'cancelled') setMsg(r.msg);
     };
     if ($('lkWipeSw')) $('lkWipeSw').onchange = async () => {
       if (!$('lkWipeSw').checked) { await call('wipeArm', false, ''); toast('Emergency wipe off.'); return renderBox(); }
@@ -139,7 +139,8 @@
     if (sheetHtml && sheetInit) sheetInit();
   }
   let sheetInit = null;
-  const setMsg = t => { const e = $('lkSetMsg'); if (e) e.textContent = t || ''; };
+  const setMsg = (t, plain) => { const e = $('lkSetMsg'); if (e) { e.textContent = t || ''; e.classList.toggle('plain', !!plain); } };
+  const cap = t => String(t || '').charAt(0).toUpperCase() + String(t || '').slice(1);
   const shMsg = (t, plain) => { const e = $('lkShMsg'); if (e) { e.textContent = t; e.classList.toggle('plain', !!plain); } };
   const msgEl = '<p class="lkmsg" id="lkShMsg" aria-live="polite"></p>';
   const pcFields = (a, b) => `<label class="lkf">${a}<input id="lkA" type="password" autocomplete="new-password"></label><label class="lkf">${b}<input id="lkB" type="password" autocomplete="new-password"></label>`;
@@ -165,7 +166,7 @@
             closeSheet(); toast('App lock on.');
             const li = await call('bioCheck');
             renderBox();
-            if (li && li.bioOn) setMsg(`${li.bioName} is on: the lock screen asks for it first, the passcode always works too. Switch it off above if you prefer the passcode only.`);
+            if (li && li.bioOn) setMsg(`${cap(li.bioName)} is on: the lock screen asks for it first, the passcode always works too. Switch it off above if you prefer the passcode only.`, true);
           };
         });
       };
