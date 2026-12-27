@@ -338,6 +338,9 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface
         public void lockBioOff() { Lock.bioOff(MainActivity.this); }
+        /** "Not now" to fingerprint unlock (0.3.0, remark #14): not offered again; can be turned on in the settings. */
+        @JavascriptInterface
+        public void lockBioNo() { Lock.bioAsked(MainActivity.this); }
         /** Fingerprint on the lock screen → GSNativeCallback(cb, {ok, msg = "" | "cancelled" | "off" | "changed" | "blocked" | error}) */
         @JavascriptInterface
         public void lockBioUnlock(final String cb) {

@@ -116,7 +116,27 @@
     L.hidden = true; L.innerHTML = ''; mode = '';
     document.documentElement.classList.remove('gslocked');
     if (onSettings()) renderBox();
+    setTimeout(offerBio, 300);
   };
+  /* 0.3.0 (remark #14): fingerprint is the default unlock. A lock set up without it (0.2.x, or the prompt was
+     cancelled) is offered it once after an unlock; "Not now" or switching it off is kept for good. */
+  function offerBio() {
+    if (!N || GS.isLocked() || ov) return;
+    const li = info();
+    if (!li.set || !li.open || li.newpc || !li.bioAvail || li.bioOn || li.bioAsked) return;
+    sheet('<p><b>Use your fingerprint from now on?</b> SR GunSafe then asks for your fingerprint straight away when it is locked; the passcode stays as the fallback and is needed once after a phone restart. You can switch it off under Settings › App lock.</p>' + msgEl
+      + '<div class="actions start"><button type="button" class="button" id="lkBioYes">Use fingerprint</button><button type="button" class="button ghost" id="lkBioNo">Not now</button></div>');
+    GS.overlay = ovBack = () => { N.lockBioNo(); closeSheet(); };
+    $('lkBioNo').onclick = () => { N.lockBioNo(); closeSheet(); if (onSettings()) drawBox(); GS.toast('Only the passcode opens the app. Fingerprint can be turned on under Settings › App lock.'); };
+    $('lkBioYes').onclick = async () => {
+      $('lkBioYes').disabled = true;
+      const r = await call(id => N.lockBioOn(id));
+      if (!r.ok && r.msg !== 'cancelled') { $('lkBioYes').disabled = false; return shMsg(r.msg); }
+      if (!r.ok) N.lockBioNo();
+      closeSheet(); if (onSettings()) drawBox();
+      GS.toast(r.ok ? 'Fingerprint unlock on.' : 'Fingerprint not turned on. You can turn it on under Settings › App lock.');
+    };
+  }
   GS.isLocked = () => !!(L && !L.hidden);
   // back in the app: the fingerprint prompt comes up by itself once per lock (GS.resume is taken by app.js)
   document.addEventListener('visibilitychange', () => {
@@ -166,7 +186,8 @@
   const setMsg = t => { const e = $('lkSetMsg'); if (e) e.textContent = t || ''; };
   // dialogs as overlays (as GunSafe's confirm sheet): Back closes them first (GS.overlay), a re-render keeps them
   let ov = null;
-  function closeSheet() { if (!ov) return; ov.remove(); ov = null; if (GS.overlay === closeSheet) GS.overlay = null; }
+  let ovBack = null;      // Back handler of a sheet that does more than close (offerBio)
+  function closeSheet() { if (!ov) return; ov.remove(); ov = null; if (GS.overlay === closeSheet || (ovBack && GS.overlay === ovBack)) GS.overlay = null; ovBack = null; }
   const sheet = html => {
     if (!ov) { ov = document.createElement('div'); ov.className = 'overlay lkov'; ov.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-label="App lock"></div>'; document.body.appendChild(ov); }
     ov.firstChild.innerHTML = '<h3>App lock</h3>' + html;
@@ -194,15 +215,23 @@
     $('lkNext').onclick = () => {
       const a = $('lkA').value, bad = pcProblem(a, $('lkB').value); if (bad) return shMsg(bad);
       const rec = genRec();
-      sheet(recBlock(rec) + msgEl + '<div class="actions start"><button type="button" class="button" id="lkDo" disabled>Turn on app lock</button><button type="button" class="button ghost" id="lkCancel">Cancel</button></div>');
+      const bioAv = info().bioAvail;
+      sheet(recBlock(rec) + (bioAv ? '<label class="check setrow"><input type="checkbox" id="lkBioDef" checked> Unlock with fingerprint (passcode as fallback)</label>' : '') + msgEl + '<div class="actions start"><button type="button" class="button" id="lkDo" disabled>Turn on app lock</button><button type="button" class="button ghost" id="lkCancel">Cancel</button></div>');
       $('lkRecOk').onchange = () => { $('lkDo').disabled = !$('lkRecOk').checked; };
       $('lkCancel').onclick = renderBox;
       $('lkDo').onclick = async () => {
         $('lkDo').disabled = true; shMsg('Turning on …', true);
         const r = resOf(await call(id => N.lockSetup(id, a, rec)));
         if (!r.ok) { $('lkDo').disabled = false; return shMsg(r.msg || 'Could not turn on the app lock.'); }
-        renderBox(); GS.toast('App lock on.');
-        if (info().bioAvail) setMsg('Tip: turn on fingerprint unlock above for everyday unlocking.');
+        // 0.3.0 (remark #14): fingerprint on in the same step, one fingerprint confirmation; unticked = passcode only
+        const wantBio = bioAv && $('lkBioDef') && $('lkBioDef').checked;
+        if (!wantBio) { if (bioAv) N.lockBioNo(); renderBox(); return GS.toast('App lock on.'); }
+        shMsg('Touch the sensor to confirm your fingerprint …', true);
+        const b = await call(id => N.lockBioOn(id));
+        if (!b.ok) N.lockBioNo();
+        renderBox();
+        GS.toast(b.ok ? 'App lock on, fingerprint unlock on.' : 'App lock on. Fingerprint not turned on.');
+        if (!b.ok) setMsg(b.msg === 'cancelled' ? 'Fingerprint unlock is off. Turn it on above whenever you like.' : b.msg);
       };
     };
   }

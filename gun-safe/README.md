@@ -1,4 +1,19 @@
-# SR GunSafe 0.2.1 (Stoic Ranger Gun Safe)
+# SR GunSafe 0.3.0 (Stoic Ranger Gun Safe)
+
+## 0.3.0 (2026-12-27): fingerprint is the default unlock (remark #14)
+Manuel: "Use Fingerprint as default unlock method unless it is switched off - for all apps", then "OK - build the
+new versions" (2026-12-27).
+- Turning the app lock on: "Unlock with fingerprint (passcode as fallback)" is ticked by default (only shown when the
+  phone has a fingerprint and a screen lock). One fingerprint confirmation in the same step turns it on. Unticked,
+  or the fingerprint prompt cancelled: passcode only.
+- From then on the lock screen asks for the fingerprint straight away; the passcode stays the fallback and is needed
+  once after a phone restart (and after Android's own lock-out of the sensor).
+- A lock set up in 0.2.x without fingerprint: after the next passcode unlock the app asks once "Use your fingerprint
+  from now on?". "Not now" (or Back) is kept and never asked again. A user who switched fingerprint off in the
+  settings is never asked: 0.3.0 remembers every explicit answer (`bioAsked`). The only case the app cannot tell
+  apart is a 0.2.x lock whose fingerprint was switched off there: it gets the one question.
+- Switch it off any time under Settings › App lock › Unlock with fingerprint. iPhone web app: no fingerprint, its
+  own password as before.
 
 ## 0.2.1 (2026-12-27): no lock-out after moving to a new phone
 - Found in Daily Thoughts 0.4.0 and the same in GunSafe 0.2.0: the cloud build used an API 23 android.jar, so the

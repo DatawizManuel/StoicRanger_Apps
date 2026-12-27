@@ -1,4 +1,4 @@
-// SR GunSafe 0.2.0 app lock (remark #12, same as SR Field Kit 0.10.0): lock screen and Settings › App lock, with a
+// SR GunSafe 0.3.0 app lock (remark #12, #14 fingerprint default; same design as SR Field Kit): lock screen and Settings › App lock, with a
 // fake Android bridge. The real passcode check (PBKDF2, counter, "00" wipe) is Java (LockCore), tested by
 // tools/test-lock.sh. Run: node gun-safe/tools/test-lock-ui.mjs
 import { createServer } from 'node:http';
@@ -17,7 +17,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 
 // Fake bridge: same answers as MainActivity / Lock.java
 const BRIDGE = (init) => {
-  const L = window.__L = Object.assign({ set: false, pc: '', rk: '', fails: 0, wipe: false, newpc: false, after: 30, open: false, locked: false, bioAvail: true, bioOn: false, bioNow: false, calls: [], wiped: 0, bioAsks: 0, bioAnswer: { ok: true, msg: '' } }, init);
+  const L = window.__L = Object.assign({ set: false, pc: '', rk: '', fails: 0, wipe: false, newpc: false, after: 30, open: false, locked: false, bioAvail: true, bioOn: false, bioNow: false, bioAsked: false, calls: [], wiped: 0, bioAsks: 0, bioAnswer: { ok: true, msg: '' } }, init);
   const norm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const cb = (id, ok, msg) => setTimeout(() => GSNativeCallback(id, { ok, msg }), 5);
   const res = (ok, msg) => JSON.stringify({ ok, msg: msg || '' });
@@ -27,7 +27,7 @@ const BRIDGE = (init) => {
     isNight: () => false, appInfo: () => '{"version":"0.2.0","code":5}', backLog: () => 'fake',
     srStatus: () => '{"installed":false}', srCall: () => '{"error":"no-provider"}',
     storageGet: () => JSON.stringify({ mode: 'local', folder: '/Stoic Ranger/' }), storageSet: j => j, storagePush: () => true, storagePull: () => JSON.stringify({ mode: 'local' }),
-    lockInfo: () => JSON.stringify({ set: L.set, open: L.open, locked: L.locked, fails: L.newpc ? 3 : L.fails, blocked: L.newpc || L.fails >= 3, max: 3, wipe: L.wipe, newpc: L.newpc, after: L.after, bioAvail: L.bioAvail, bioOn: L.bioOn, bioNow: L.bioNow && L.fails < 3 }),
+    lockInfo: () => JSON.stringify({ set: L.set, open: L.open, locked: L.locked, fails: L.newpc ? 3 : L.fails, blocked: L.newpc || L.fails >= 3, max: 3, wipe: L.wipe, newpc: L.newpc, after: L.after, bioAvail: L.bioAvail, bioOn: L.bioOn, bioNow: L.bioNow && L.fails < 3, bioAsked: L.bioAsked }),
     lockNow: () => { L.calls.push('lockNow'); if (L.set) { L.locked = true; L.open = false; setTimeout(() => GS.locked(), 5); } },
     lockSetup: (id, pc, rk) => { L.calls.push('setup'); L.set = true; L.pc = pc; L.rk = norm(rk); L.open = true; L.locked = false; cb(id, true, res(true)); },
     lockTry: (id, input, wipe) => {
@@ -43,8 +43,8 @@ const BRIDGE = (init) => {
     lockChange: (id, pc) => { if (!L.open) return cb(id, false, res(false, 'Locked.')); L.pc = pc; L.fails = 0; L.newpc = false; L.locked = false; cb(id, true, res(true)); },
     lockSetRecovery: rk => { L.rk = norm(rk); return res(true); },
     lockWipeArm: on => { L.wipe = !!on; }, lockAfter: s => { L.after = s; },
-    lockOff: () => { L.set = false; L.open = false; L.pc = ''; L.wipe = false; L.bioOn = false; },
-    lockBioOn: id => { L.bioOn = true; cb(id, true, ''); }, lockBioOff: () => { L.bioOn = false; },
+    lockOff: () => { L.set = false; L.open = false; L.pc = ''; L.wipe = false; L.bioOn = false; L.bioAsked = false; },
+    lockBioOn: id => { L.bioOns = (L.bioOns || 0) + 1; const a = L.enrollAnswer || { ok: true, msg: '' }; if (a.ok) { L.bioOn = true; L.bioAsked = true; } cb(id, a.ok, a.msg); }, lockBioOff: () => { L.bioOn = false; L.bioAsked = true; }, lockBioNo: () => { L.bioAsked = true; },
     lockBioUnlock: id => { L.bioAsks++; const a = L.bioAnswer; if (a.ok) { L.open = true; L.locked = false; L.fails = 0; } cb(id, a.ok, a.msg); },
   };
 };
@@ -142,6 +142,79 @@ const vis = (p, sel) => p.$eval(sel, e => !e.hidden && getComputedStyle(e).displ
   await p.click('#menuBtn'); await p.waitForTimeout(50); await p.click('#lkOffB'); await p.fill('#lkOld', '246810'); await p.click('#lkDo'); await p.waitForTimeout(50);
   ok(await p.evaluate(() => !__L.set) && /Off\./.test(await p.textContent('#lockBox')) && !(await vis(p, '#hLock')), 'Turn off (with passcode): lock off');
   ok(p.errors.length === 0, 'no script errors ' + p.errors.join(' | '));
+  await p.context().close();
+}
+
+// 5. 0.3.0 (remark #14): fingerprint is the default unlock
+const unlockPc = async (p, pc) => { await p.evaluate(() => { __L.locked = true; __L.open = false; GS.locked(); }); await p.waitForTimeout(30); await p.fill('#lkPc', pc); await p.click('#lkGo'); await p.waitForTimeout(450); };
+{
+  // a) turning the lock on: fingerprint box pre-ticked, one fingerprint confirmation in the same step
+  const p = await page({});
+  await p.click('#menuBtn'); await p.waitForTimeout(50); await p.click('#lkOn');
+  await p.fill('#lkA', '246810'); await p.fill('#lkB', '246810'); await p.click('#lkNext');
+  ok(await p.$eval('#lkBioDef', e => e.checked), 'setup: "Unlock with fingerprint" is ticked by default');
+  await p.check('#lkRecOk'); await p.click('#lkDo'); await p.waitForTimeout(80);
+  ok(await p.evaluate(() => __L.set && __L.bioOn && __L.bioOns === 1), 'setup: lock on and fingerprint on with one confirmation');
+  ok(await p.$eval('#lkBioSw', e => e.checked), 'settings show fingerprint on');
+  await unlockPc(p, '246810');
+  ok(!(await p.$('.lkov')), 'fingerprint already on: nothing offered after a passcode unlock');
+  // f) switched off by the user stays off
+  await p.evaluate(() => { location.hash = '#settings'; }); await p.waitForTimeout(80);
+  await p.click('#lkBioSw'); await p.waitForTimeout(50);
+  ok(await p.evaluate(() => !__L.bioOn && __L.bioAsked), 'fingerprint switched off in the settings');
+  await unlockPc(p, '246810');
+  ok(!(await p.$('.lkov')), 'switched off: not offered again after an unlock');
+  ok(p.errors.length === 0, 'no script errors ' + p.errors.join(' | '));
+  await p.context().close();
+}
+{
+  // b) unticked at setup: passcode only, never asked again
+  const p = await page({});
+  await p.click('#menuBtn'); await p.waitForTimeout(50); await p.click('#lkOn');
+  await p.fill('#lkA', '246810'); await p.fill('#lkB', '246810'); await p.click('#lkNext');
+  await p.uncheck('#lkBioDef'); await p.check('#lkRecOk'); await p.click('#lkDo'); await p.waitForTimeout(80);
+  ok(await p.evaluate(() => __L.set && !__L.bioOn && !__L.bioOns && __L.bioAsked), 'unticked at setup: passcode only, no fingerprint prompt');
+  await unlockPc(p, '246810');
+  ok(!(await p.$('.lkov')), 'unticked at setup: not offered after an unlock');
+  await p.context().close();
+}
+{
+  // c) fingerprint prompt cancelled at setup: lock on, fingerprint off, not offered again
+  const p = await page({ enrollAnswer: { ok: false, msg: 'cancelled' } });
+  await p.click('#menuBtn'); await p.waitForTimeout(50); await p.click('#lkOn');
+  await p.fill('#lkA', '246810'); await p.fill('#lkB', '246810'); await p.click('#lkNext');
+  await p.check('#lkRecOk'); await p.click('#lkDo'); await p.waitForTimeout(80);
+  ok(await p.evaluate(() => __L.set && !__L.bioOn && __L.bioAsked) && /Turn it on above/.test(await p.textContent('#lockBox')), 'fingerprint cancelled at setup: lock on, hint shown, kept as "no"');
+  await p.context().close();
+}
+{
+  // d) a lock from 0.2.x without fingerprint: offered once after the next passcode unlock
+  const p = await page({ set: true, pc: '246810', rk: 'X', locked: true });
+  await p.fill('#lkPc', '246810'); await p.click('#lkGo'); await p.waitForTimeout(450);
+  ok(/Use your fingerprint from now on/.test(await p.textContent('.lkov')), 'old lock without fingerprint: offered once after the unlock');
+  ok(await p.evaluate(() => GS.back()) === true && !(await p.$('.lkov')) && await p.evaluate(() => __L.bioAsked && !__L.bioOn), 'Back on the offer = "Not now", kept');
+  await unlockPc(p, '246810');
+  ok(!(await p.$('.lkov')), '"Not now": not offered again');
+  ok(p.errors.length === 0, 'no script errors ' + p.errors.join(' | '));
+  await p.context().close();
+}
+{
+  // e) offer accepted
+  const p = await page({ set: true, pc: '246810', rk: 'X', locked: true });
+  await p.fill('#lkPc', '246810'); await p.click('#lkGo'); await p.waitForTimeout(450);
+  await p.click('#lkBioYes'); await p.waitForTimeout(60);
+  ok(await p.evaluate(() => __L.bioOn) && !(await p.$('.lkov')), 'offer accepted: fingerprint on');
+  await p.context().close();
+}
+{
+  // g) phone without a fingerprint: no box, no offer
+  const p = await page({ bioAvail: false });
+  await p.click('#menuBtn'); await p.waitForTimeout(50); await p.click('#lkOn');
+  await p.fill('#lkA', '246810'); await p.fill('#lkB', '246810'); await p.click('#lkNext');
+  ok(await p.$('#lkBioDef') === null, 'no fingerprint on the phone: no fingerprint box');
+  await p.check('#lkRecOk'); await p.click('#lkDo'); await p.waitForTimeout(60);
+  await unlockPc(p, '246810');
+  ok(!(await p.$('.lkov')) && await p.evaluate(() => !__L.bioOns), 'no fingerprint on the phone: nothing offered');
   await p.context().close();
 }
 
