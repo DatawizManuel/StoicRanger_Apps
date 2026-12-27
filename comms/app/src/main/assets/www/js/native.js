@@ -283,7 +283,13 @@
     /** Deletes own map copies that SR Recon has too (same size and SHA-256 checked in Java). → {ok, removed, kept} */
     mapDedupe() { return A ? call(id => A.mapDedupe(id)) : Promise.resolve({ ok: LSIM.mapSource === 'ok', removed: [], kept: [] }); },
     /** SR Recon link (0.5.0, #40): {recon: allowed, asked: Recon asked without consent, installed} */
-    linkInfo() { return A ? JSON.parse(A.linkInfo()) : { recon: LSIM.recon, asked: LSIM.asked, installed: LSIM.installed }; },
+    linkInfo() { return A ? JSON.parse(A.linkInfo()) : { recon: LSIM.recon, asked: LSIM.asked, installed: LSIM.installed, whileLocked: LSIM.whileLocked !== false }; },
+    /** 0.6.0 (#44): Teams for SR Recon also while SR_Comms is locked (default on). */
+    linkSetWhileLocked(on) { if (A) A.linkSetWhileLocked(!!on); else LSIM.whileLocked = !!on; },
+    /** Group list (ids, names, member counts) for SR Recon while nothing is decrypted yet (Keystore-encrypted, no content). */
+    linkCacheGroups(json) { if (A) A.linkCacheGroups(json); else LSIM.groups = json; },
+    /** Share stops SR Recon asked for while SR_Comms was not running: [roomId]. */
+    linkTakeStops() { if (A) return JSON.parse(A.linkTakeStops() || '[]'); const s = LSIM.stops || []; LSIM.stops = []; return s; },
     linkSet(on) { if (A) A.linkSet(!!on); else { LSIM.recon = !!on; LSIM.asked = false; } },
     linkAskSeen() { if (A) A.linkAskSeen(); else LSIM.asked = false; },
     /** A sighting card from SR Recon that opened the app: {card, text} or null. */

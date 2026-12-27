@@ -207,7 +207,7 @@ final class Lock {
         if (server.startsWith("https://") && !token.isEmpty()) saveMarker(c, server, token);
         try { Push.unregister(c); } catch (Exception ignored) { }
         K = null;
-        for (String n : new String[]{"src-state", "src-state-bak", "src-nc", "src-push", "src-shell", "src-mapdl", P}) c.getSharedPreferences(n, Context.MODE_PRIVATE).edit().clear().commit();
+        for (String n : new String[]{"src-state", "src-state-bak", "src-nc", "src-push", "src-shell", "src-mapdl", "src-link", P}) c.getSharedPreferences(n, Context.MODE_PRIVATE).edit().clear().commit();
         Bio.forget(c);
         Store.forgetKey();
         deleteTree(c.getCacheDir(), false);

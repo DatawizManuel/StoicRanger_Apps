@@ -1,6 +1,6 @@
 # SR_Comms – Anleitung für den Admin
 
-**Version 0.5.0 · Stand 27.12.2026** · gilt für App 0.5.0 und das Server-Paket 0.1.0 (für 0.2.0 bis 0.5.0 unverändert)
+**Version 0.6.0 · Stand 27.12.2026** · gilt für App 0.6.0 und das Server-Paket 0.1.0 (für 0.2.0 bis 0.6.0 unverändert)
 Diese Anleitung wird mit jeder Änderung an App oder Server mit aktualisiert (siehe Änderungen am Ende).
 
 SR_Comms ist ein verschlüsselter Messenger für eine geschlossene Gruppe (bis 100 Personen). Der Server läuft
@@ -179,7 +179,11 @@ an Grün und in Gruppen „Nur Grün“. **Kein Notruf:** bei Lebensgefahr zuers
 **SR Recon verknüpfen:** Einstellungen › Verknüpfte Apps › *SR Recon* (oder die Frage, wenn Recon zum ersten Mal
 anfragt). Recon sieht dann nur deine „Nur Grün“-Gruppen und die dort geteilten Live-Positionen (höchstens 8 Std
 alt, nie deine eigene) und kann dein Live-Teilen in so einer Gruppe einschalten; im Chat steht dann „von SR Recon
-eingeschaltet“ mit *Stopp*. Ist SR_Comms gesperrt (oder seit 30 s im Hintergrund), bekommt Recon nichts.
+eingeschaltet“ mit *Stopp*. Ab 0.6.0 geht das auch bei gesperrtem SR_Comms (Schalter *Teams für SR Recon auch
+gesperrt*, Standard an): Recon bekommt dann Gruppennamen, Positionen und den Teilen-Status, Chats, Nachrichten und
+Schlüssel bleiben gesperrt. Neue Positionen kommen nur, wenn SR_Comms seit dem Start des Handys einmal entsperrt war
+und noch läuft; sonst zeigt Recon den letzten Stand mit Uhrzeit. Teilen beenden geht immer, Teilen starten braucht
+SR_Comms einmal entsperrt. Schalter aus: Recon bekommt nur etwas, solange SR_Comms entsperrt ist.
 Sichtungen aus Recon öffnen in SR_Comms eine Auswahl nur mit grünen Chats und Gruppen; gesendet wird erst, wenn du
 bestätigst. Voraussetzung wie bei Field Kit: alle Apps mit dem gleichen Stoic-Ranger-Schlüssel signiert, Field Kit
 zuerst installiert.
@@ -188,6 +192,9 @@ zuerst installiert.
 Verknüpfte Apps › „Karten mit SR_Comms teilen“), liest SR_Comms die Karten von dort und lädt selbst keine mehr;
 *Karten in SR Recon laden* öffnet Recon. Alte eigene Kopien löscht *Eigene Kopien löschen, die SR Recon hat*, aber nur
 Dateien, die Byte für Byte gleich sind. Ohne Recon bleibt alles wie bisher (Nextcloud).
+
+**Fingerabdruck (ab 0.6.0):** Standard zum Entsperren. Wer den Code ohne Fingerabdruck eingerichtet hat, wird einmal
+gefragt „Fingerabdruck ab jetzt verwenden?“. Wer ihn in den Einstellungen ausschaltet, wird nie wieder gefragt.
 
 **Neues Handy:** Ab 0.5.0 nimmt Android beim Umzug nichts von SR_Comms mit. Auf dem neuen Handy anmelden und den
 Wiederherstellungsschlüssel eingeben; kam doch ein unlesbarer Rest mit (Umzug mit 0.3.0/0.4.0), startet SR_Comms
@@ -243,3 +250,4 @@ iPhone und Laptop (später). Siehe Backlog `REMARKS.md`.
 | 0.3.0 | 22.12.2026 | App 0.3.0: eigener Code, Wiederherstellungsschlüssel mit verschlüsselter Sicherung am Pi, 3 Versuche, Notlöschung „00“, Fingerabdruck abschaltbar (neu: Abschnitt 5a, Abschnitt 3 Punkt 3); Vault-Ordner wählbar und Umzug folgen (Abschnitt 3 Punkt 5); Handy verloren und Sicherung angepasst; Server unverändert |
 | 0.4.0 | 27.12.2026 | App 0.4.0: Funk als zweiter Weg (Meshtastic) mit Kacheln, SOS, Funkstille, Reichweitentest, Team-Schlüssel und QR-Aufnahme (neu: Abschnitt 5b); Live-Standort auch dauerhaft, nur im eingeschalteten Chat, Team-Karte; Server unverändert |
 | 0.5.0 | 27.12.2026 | App 0.5.0: Meldungen (9-Liner, Lagemeldung), Verknüpfung mit SR Recon, Karten aus SR Recon, Umzug auf ein neues Handy (neu: Abschnitt 5c); Server unverändert |
+| 0.6.0 | 27.12.2026 | App 0.6.0: SR Recon sieht Teams auch bei gesperrtem SR_Comms (Schalter), Fingerabdruck als Standard (Abschnitt 5c); Server unverändert |

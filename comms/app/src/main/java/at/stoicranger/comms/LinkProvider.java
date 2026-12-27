@@ -19,9 +19,14 @@ import org.json.JSONObject;
  * of that only the package at.stoicranger.recon, signed with the same key as SR_Comms, gets an answer (everyone else
  * "unknown method"). Data methods need the user's one-time "SR Recon erlauben" (Einstellungen › Verknüpfte Apps);
  * until then they answer no-consent and SR_Comms asks the user the next time it is open.
- * While SR_Comms is locked (or not open: a new window always starts locked) every data method answers "locked":
- * no position leaves SR_Comms. The answers come from the page (js/link.js, green groups only), which holds the
- * decrypted chats in memory; nothing is cached here.
+ * 0.6.0 (#44, contract v3 §5): with the user's switch "Teams für SR Recon auch gesperrt" (default on) groups,
+ * positions and shareState also answer while SR_Comms is locked. Nothing behind the passcode is opened for that:
+ *  - live: SR_Comms was unlocked since it started and its process still runs (the lock is a screen over the running
+ *    app; master key and Matrix keys are in memory anyway) → the page answers as when unlocked;
+ *  - not live (cold start, nothing decrypted yet): groups from a small cache (ids, names, member counts; Keystore-
+ *    encrypted, no content, no keys), positions = the last answer still in memory (or none) with asOf, shareState
+ *    likewise. Stop sharing works always (stored, applied before any share resumes); start needs live.
+ * Messages, chats, the recovery key and the master key never go through here. The "00" wipe and log out clear it all.
  */
 public final class LinkProvider extends ContentProvider {
     static final String RECON = "at.stoicranger.recon";
@@ -44,8 +49,8 @@ public final class LinkProvider extends ContentProvider {
         String caller = getCallingPackage();
         if (c == null || !RECON.equals(caller) || !sameKey(c, caller)) return err("unknown method");
         if ("status".equals(method)) {
-            return new JSONObject().put("app", "sr-comms").put("version", version(c)).put("link", 1)
-                .put("unlocked", MainActivity.linkOpen()).toString();
+            return new JSONObject().put("app", "sr-comms").put("version", version(c)).put("link", 2)
+                .put("unlocked", MainActivity.linkOpen()).put("linkWhileLocked", whileLocked(c)).put("live", MainActivity.pageLive()).toString();
         }
         if (!"groups".equals(method) && !"positions".equals(method) && !"shareState".equals(method) && !"share".equals(method)) return err("unknown method");
         if (!allowed(c)) {
@@ -53,12 +58,55 @@ public final class LinkProvider extends ContentProvider {
             MainActivity.js("window.SRC && SRC.linkAsk && SRC.linkAsk()");
             return err("no-consent");
         }
-        if (!MainActivity.linkOpen()) return err("locked");
+        boolean open = MainActivity.linkOpen();
+        if (!open && !whileLocked(c)) return err("locked");
         String a = arg == null || arg.length() == 0 ? "{}" : arg;
         if (a.length() > 8192) return err("failed");
-        String r = MainActivity.askPage(method, a, 8000);
-        return r == null ? err("failed") : r;
+        if (MainActivity.pageLive()) {
+            String r = MainActivity.askPage(method, a, open, 8000);
+            if (r != null) { remember(method, a, r); return r; }
+            if (open) return err("failed");
+        }
+        return cold(c, method, a);
     }
+
+    /* ---------- answers while SR_Comms has nothing decrypted (not live) ---------- */
+    private static final java.util.Map<String, String> last = new java.util.HashMap<String, String>();
+    private static synchronized void remember(String method, String arg, String r) {
+        if (r.contains("\"error\"")) return;
+        if ("positions".equals(method)) last.put("positions" + arg, r);
+        else if ("shareState".equals(method)) last.put("shareState", r);
+    }
+    private static synchronized String cold(Context c, String method, String arg) throws Exception {
+        if ("groups".equals(method)) {
+            String g = Store.decrypt(prefs(c).getString("groups", ""));
+            return g.isEmpty() ? "{\"groups\":[]}" : g;
+        }
+        if ("positions".equals(method)) { String r = last.get("positions" + arg); return r != null ? r : "{\"positions\":[],\"asOf\":null}"; }
+        if ("shareState".equals(method)) { String r = last.get("shareState"); return r != null ? r : "{\"on\":false}"; }
+        // share
+        JSONObject o = new JSONObject(arg);
+        if (o.optInt("minutes", -1) == 0 && o.optString("group").length() > 0) {
+            org.json.JSONArray st = new org.json.JSONArray(prefs(c).getString("stops", "[]"));
+            st.put(o.getString("group"));
+            prefs(c).edit().putString("stops", st.toString()).apply();
+            last.remove("shareState");
+            return "{\"ok\":true}";
+        }
+        return "{\"error\":\"locked\",\"needs\":\"unlock\"}";
+    }
+    /** Group list for the cold answers (written by the page whenever it answers groups or starts). */
+    static void cacheGroups(Context c, String json) {
+        if (json == null || json.length() > 65536) return;
+        String enc = Store.encrypt(json);
+        if (!enc.isEmpty()) prefs(c).edit().putString("groups", enc).apply();
+    }
+    /** Stops asked for while SR_Comms was not running: the page applies them before resuming live shares. */
+    static String takeStops(Context c) { String s = prefs(c).getString("stops", "[]"); prefs(c).edit().remove("stops").apply(); return s; }
+    static boolean whileLocked(Context c) { return prefs(c).getBoolean("whileLocked", true); }
+    static void setWhileLocked(Context c, boolean on) { prefs(c).edit().putBoolean("whileLocked", on).apply(); }
+    /** Log out and "00" wipe: consent, cache and pending stops go too. */
+    static synchronized void clear(Context c) { prefs(c).edit().clear().commit(); last.clear(); }
 
     static boolean sameKey(Context c, String pkg) {
         try { return c.getPackageManager().checkSignatures(c.getPackageName(), pkg) == PackageManager.SIGNATURE_MATCH; }
@@ -69,7 +117,7 @@ public final class LinkProvider extends ContentProvider {
     /** {recon: consent given, asked: Recon asked without consent, installed} for Einstellungen › Verknüpfte Apps. */
     static String info(Context c) {
         try {
-            return new JSONObject().put("recon", allowed(c)).put("asked", prefs(c).getBoolean("asked", false))
+            return new JSONObject().put("recon", allowed(c)).put("asked", prefs(c).getBoolean("asked", false)).put("whileLocked", whileLocked(c))
                 .put("installed", Push.installed(c, RECON)).toString();
         } catch (Exception e) { return "{}"; }
     }

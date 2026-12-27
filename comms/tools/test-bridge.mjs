@@ -50,7 +50,7 @@ ok(!/KeyguardManager/.test(main), 'MainActivity: no phone-lock fallback, the own
 // 0.5.0: SR Recon link and the lock-out guard
 const lp = readFileSync(join(ROOT, 'app/src/main/java/at/stoicranger/comms/LinkProvider.java'), 'utf8');
 ok(/android:name="\.LinkProvider"[\s\S]{0,200}android:exported="true"[\s\S]{0,120}android:permission="at\.stoicranger\.permission\.LINK"/.test(man), 'manifest: LinkProvider exported only behind the LINK signature permission (0.5.0)');
-ok(/RECON\.equals\(caller\)/.test(lp) && /sameKey\(/.test(lp) && /no-consent/.test(lp) && /linkOpen\(\)\) return err\("locked"\)/.test(lp), 'LinkProvider: caller package + same key, consent, locked checks (0.5.0)');
+ok(/RECON\.equals\(caller\)/.test(lp) && /sameKey\(/.test(lp) && /no-consent/.test(lp) && /!open && !whileLocked\(c\)\) return err\("locked"\)/.test(lp) && /needs\\":\\"unlock/.test(lp), 'LinkProvider: caller package + same key, consent; while locked only with the switch, starting a share needs a live app (0.6.0)');
 ok(/action\.SIGHTING/.test(man), 'manifest: SR Recon sighting intent (0.5.0)');
 ok(/dropOrphans/.test(main) && /containsAlias/.test(readFileSync(join(ROOT, 'app/src/main/java/at/stoicranger/comms/Store.java'), 'utf8')), 'Store: prefs copied without their Keystore key are dropped, never opened (0.5.0)');
 const bd = readFileSync(join(ROOT, 'tools/build-debug.sh'), 'utf8');

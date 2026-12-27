@@ -117,15 +117,20 @@ public class MainActivity extends Activity {
         boolean timedOut = !inForeground && a.stoppedAt > 0 && System.currentTimeMillis() - a.stoppedAt > LOCK_AFTER_MS;
         return Lock.open() && !timedOut;
     }
+    /** 0.6.0 (#44): the page runs with its keys in memory (unlocked once since start), even if the lock screen is up. */
+    static boolean pageLive() {
+        MainActivity a = current.get();
+        return a != null && a.web != null && !a.isDestroyed() && (!Lock.isSet(a) || Lock.open());
+    }
     /** Asks the page (js/link.js SRC.link) and waits for its answer on this binder thread; null = no answer. */
-    static String askPage(String method, String arg, long ms) {
+    static String askPage(String method, String arg, boolean unlocked, long ms) {
         final MainActivity a = current.get();
         if (a == null) return null;
         final String[] out = new String[1];
         final CountDownLatch done = new CountDownLatch(1);
-        final String code = "(window.SRC && SRC.link) ? SRC.link(" + JSONObject.quote(method) + "," + JSONObject.quote(arg) + ") : null";
+        final String code = "(window.SRC && SRC.link) ? SRC.link(" + JSONObject.quote(method) + "," + JSONObject.quote(arg) + "," + unlocked + ") : null";
         a.ui.post(new Runnable() { @Override public void run() {
-            if (a.web == null || a.locked) { done.countDown(); return; }
+            if (a.web == null) { done.countDown(); return; }
             a.web.evaluateJavascript(code, new ValueCallback<String>() { @Override public void onReceiveValue(String v) { out[0] = v; done.countDown(); } });
         }});
         try { if (!done.await(ms, TimeUnit.MILLISECONDS)) return null; } catch (InterruptedException e) { return null; }
@@ -234,6 +239,7 @@ public class MainActivity extends Activity {
         locked = false;
         web.loadUrl("about:blank");
         Lock.wipe(this);
+        LinkProvider.clear(this);
         web.clearCache(true);
         web.clearHistory();
         wipeShared();
@@ -393,7 +399,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public String lockSetRecovery(String rk) { return Lock.setRecovery(MainActivity.this, rk); }
         @JavascriptInterface public void lockWipeArm(boolean on) { Lock.setWipe(MainActivity.this, on); }
-        @JavascriptInterface public void lockReset() { Lock.reset(MainActivity.this); ui.post(new Runnable() { @Override public void run() { locked = false; } }); }
+        @JavascriptInterface public void lockReset() { Lock.reset(MainActivity.this); LinkProvider.clear(MainActivity.this); ui.post(new Runnable() { @Override public void run() { locked = false; } }); }
         @JavascriptInterface public void bioOn(final String cb) {
             ui.post(new Runnable() { @Override public void run() {
                 authRunning = true;
@@ -633,6 +639,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String linkInfo() { return LinkProvider.info(MainActivity.this); }
         @JavascriptInterface public void linkSet(boolean on) { LinkProvider.set(MainActivity.this, on); }
         @JavascriptInterface public void linkAskSeen() { LinkProvider.clearAsked(MainActivity.this); }
+        @JavascriptInterface public void linkSetWhileLocked(boolean on) { LinkProvider.setWhileLocked(MainActivity.this, on); }
+        @JavascriptInterface public void linkCacheGroups(String json) { LinkProvider.cacheGroups(MainActivity.this, json); }
+        @JavascriptInterface public String linkTakeStops() { return LinkProvider.takeStops(MainActivity.this); }
         @JavascriptInterface public String takeSighting() { String s = pendingSighting; pendingSighting = null; return s == null ? "" : s; }
         @JavascriptInterface public boolean mapDelete(String id) {
             boolean ok = true;

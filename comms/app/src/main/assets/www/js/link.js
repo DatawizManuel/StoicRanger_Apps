@@ -7,7 +7,10 @@
      the user's own; nothing is stored for Recon;
    - share = the same live sharing as Anhängen › Standort in that group (encrypted, green only, server or radio).
    Sighting cards from SR Recon (intent at.stoicranger.comms.action.SIGHTING) open SR_Comms' own picker with green
-   chats and groups only; the user picks and sends. Nothing leaves SR_Comms without the user. */
+   chats and groups only; the user picks and sends. Nothing leaves SR_Comms without the user.
+   0.6.0 (#44, contract v3 §5): groups, positions (+ asOf), shareState and share also while the lock screen is up, when
+   the user's switch "Teams für SR Recon auch gesperrt" is on (Java decides; the page only runs with its keys in memory
+   once it was unlocked). Group names are cached for the cold case (N.linkCacheGroups). */
 
 export const KEY_SIGHT = 'at.stoicranger.comms.sighting';
 const H8 = 8 * 3600e3;
@@ -26,7 +29,9 @@ export function makeLink(x) {
   const greenGroups = () => x.rooms().filter(green);
 
   function groups() {
-    return { groups: greenGroups().map(r => ({ id: r.roomId, name: x.roomName(r), green: true, members: x.members(r).length })) };
+    const out = { groups: greenGroups().map(r => ({ id: r.roomId, name: x.roomName(r), green: true, members: x.members(r).length })) };
+    const j = J(out); if (j !== groups.cached) { groups.cached = j; N.linkCacheGroups(j); }
+    return out;
   }
   function positions(arg) {
     const cl = x.client(), me = cl.getUserId(), now = Date.now(), out = [];
@@ -40,7 +45,7 @@ export function makeLink(x) {
         out.push({ group: id, user: p.user, name: p.name, lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6), acc: p.acc ? Math.round(p.acc) : null, t: iso(p.ts), via: p.via === 'Funk' ? 'mesh' : 'lte' });
       }
     }
-    return { positions: out };
+    const ls = x.lastSync(); return { positions: out, asOf: ls ? iso(ls) : null };
   }
   function shareState() {
     const cl = x.client(); let best = null;
@@ -68,12 +73,13 @@ export function makeLink(x) {
   }
 
   /** Called by Java (LinkProvider → MainActivity.askPage). Returns a JSON string. */
-  function handle(method, argStr) {
+  function handle(method, argStr, unlocked) {
     try {
       const cl = x.client();
       if (!cl || !x.ready()) return J({ error: 'failed' });
-      if (N.lockInfo().locked) return J({ error: 'locked' });
-      if (!N.linkInfo().recon) return J({ error: 'no-consent' });
+      const li = N.linkInfo();
+      if (!li.recon) return J({ error: 'no-consent' });
+      if ((unlocked === false || N.lockInfo().locked) && !li.whileLocked) return J({ error: 'locked' });
       let arg = {}; try { arg = JSON.parse(argStr || '{}') || {}; } catch (e) { }
       if (method === 'groups') return J(groups());
       if (method === 'positions') return J(positions(arg));
@@ -84,7 +90,7 @@ export function makeLink(x) {
   }
 
   /* ---------------- consent: asked once, switchable in Einstellungen › Verknüpfte Apps */
-  const CONSENT_TEXT = 'SR Recon darf dann sehen: deine Gruppen mit „Nur Grün“ (Name, Anzahl Mitglieder) und die Live-Positionen, die dir dort geteilt werden (höchstens 8 Std alt, nie deine eigene). Auf deinen Wunsch schaltet es in einer dieser Gruppen dein Live-Teilen ein. Nur solange SR_Comms entsperrt ist. Jederzeit abschaltbar in Einstellungen › Verknüpfte Apps.';
+  const CONSENT_TEXT = 'SR Recon darf dann sehen: deine Gruppen mit „Nur Grün“ (Name, Anzahl Mitglieder) und die Live-Positionen, die dir dort geteilt werden (höchstens 8 Std alt, nie deine eigene). Auf deinen Wunsch schaltet es in einer dieser Gruppen dein Live-Teilen ein oder aus. Das geht auch bei gesperrtem SR_Comms; Chats, Nachrichten und Schlüssel bleiben gesperrt. Jederzeit abschaltbar in Einstellungen › Verknüpfte Apps.';
   let asking = false;
   function ask() {
     const li = N.linkInfo(); if (li.recon || asking || !x.client()) return;
@@ -101,8 +107,12 @@ export function makeLink(x) {
   function settingsHtml(sw) {
     const li = N.linkInfo();
     return `<div class="sec">Verknüpfte Apps</div>
-    ${sw('pLink', li.recon, 'SR Recon', li.recon ? 'Darf deine „Nur Grün“-Gruppen und die dort geteilten Positionen sehen und dein Live-Teilen einschalten, nur solange SR_Comms entsperrt ist' : li.installed ? 'Aus: SR Recon bekommt nichts' + (li.asked ? ' · SR Recon hat gefragt' : '') : 'Aus · SR Recon ist nicht installiert')}`;
+    ${sw('pLink', li.recon, 'SR Recon', li.recon ? 'Darf deine „Nur Grün“-Gruppen und die dort geteilten Positionen sehen und dein Live-Teilen ein- und ausschalten' : li.installed ? 'Aus: SR Recon bekommt nichts' + (li.asked ? ' · SR Recon hat gefragt' : '') : 'Aus · SR Recon ist nicht installiert')}
+    ${li.recon ? sw('pLinkLk', li.whileLocked, 'Teams für SR Recon auch gesperrt', li.whileLocked ? 'Gruppennamen, Positionen und Teilen-Status auch bei gesperrtem SR_Comms. Chats, Nachrichten und Schlüssel bleiben gesperrt. Neue Positionen nur, solange SR_Comms seit dem Start einmal entsperrt war und läuft.' : 'Aus: SR Recon bekommt nur etwas, solange SR_Comms entsperrt ist') : ''}`;
   }
+  function settingsWhileLocked() { const on = !N.linkInfo().whileLocked; N.linkSetWhileLocked(on); toast(on ? 'SR Recon sieht Teams auch bei gesperrtem SR_Comms.' : 'SR Recon bekommt nur noch etwas, solange SR_Comms entsperrt ist.'); x.render(); }
+  /** Stops SR Recon asked for while SR_Comms was not running (applied before live shares resume). */
+  function takeStops() { const st = N.linkTakeStops(); return Array.isArray(st) ? st.map(String) : []; }
   async function settingsToggle() {
     if (N.linkInfo().recon) { N.linkSet(false); toast('SR Recon bekommt nichts mehr.'); x.render(); return; }
     if (await x.confirmSheet('SR Recon erlauben?', CONSENT_TEXT, 'Erlauben')) { N.linkSet(true); toast('SR Recon ist verknüpft.'); }
@@ -162,5 +172,5 @@ export function makeLink(x) {
       ${o && id ? `<div class="btns" style="margin-top:6px"><button class="btn line" data-act="smap" data-ev="${esc(id)}" style="min-height:36px;font-size:13px">Karte</button><button class="btn line" data-act="scopy" data-ev="${esc(id)}" style="min-height:36px;font-size:13px">Position kopieren</button></div>` : ''}${tm || ''}</div>`;
   }
 
-  return { handle, ask, askIfPending, settingsHtml, settingsToggle, take, cardHtml, green, _test: { positions, groups, shareState, share, clean, targets, setPending: s => { pending = s; } } };
+  return { handle, ask, askIfPending, settingsHtml, settingsToggle, settingsWhileLocked, takeStops, cacheGroups: () => { if (N.linkInfo().recon) groups(); }, take, cardHtml, green, _test: { positions, groups, shareState, share, clean, targets, setPending: s => { pending = s; } } };
 }

@@ -41,10 +41,24 @@ export async function linkTests(o) {
   await B.waitForFunction(r => !SRC._test.lives.has(r), roomId, { timeout: 10000 });
   ok((await L(B, 'shareState')).on === false, 'link: shareState off after the stop');
 
-  /* ---------------- lock: nothing while locked */
+  /* ---------------- 0.6.0 (#44): teams for SR Recon also while SR_Comms is locked (switchable) */
+  ok((await L(B, 'share', { group: roomId, minutes: 60, interval: 120 })).ok, 'link: B shares again (1 h) for the locked checks');
+  await B.waitForFunction(r => SRC._test.lives.has(r), roomId, { timeout: 20000 });
+  await M.waitForFunction(r => JSON.parse(SRC.link('positions', JSON.stringify({ groups: [r] }), false)).positions.length > 0, roomId, { timeout: 30000 });
+  const Lk = (p, m, a) => p.evaluate(([mm, aa]) => JSON.parse(SRC.link(mm, JSON.stringify(aa || {}), false)), [m, a]);
+  const lp = await Lk(M, 'positions', { groups: [roomId] });
+  ok(lp.positions[0].user === bId && /Z$/.test(lp.asOf), 'link: locked (switch on, default) → positions still answer, with asOf (' + lp.asOf + ')');
+  ok((await Lk(M, 'groups')).groups.some(x => x.id === roomId) && /Team Grün/.test(await R(M, () => SRLinkSim.groups || '')), 'link: locked → groups answer; group names cached for a cold start (no content, no keys)');
+  ok((await Lk(B, 'shareState')).on === true, 'link: locked → shareState answers');
+  ok((await Lk(B, 'share', { group: roomId, minutes: 0 })).ok, 'link: locked → Recon can stop sharing');
+  await B.waitForFunction(r => !SRC._test.lives.has(r), roomId, { timeout: 10000 });
+  await R(M, () => N.linkSetWhileLocked(false));
+  ok((await Lk(M, 'positions', { groups: [roomId] })).error === 'locked' && (await L(M, 'groups')).groups, 'link: switch "Teams für SR Recon auch gesperrt" off → locked answers locked again, unlocked still works');
+  await R(M, () => N.linkSetWhileLocked(true));
   await R(M, () => { window.__lk = N.lockInfo; N.lockInfo = () => Object.assign(window.__lk(), { locked: true }); });
-  ok((await L(M, 'positions', { groups: [roomId] })).error === 'locked', 'link: while SR_Comms is locked positions answers locked');
+  ok(!!(await L(M, 'groups')).groups, 'link: the page answers under its lock screen when the switch is on');
   await R(M, () => { N.lockInfo = window.__lk; });
+  ok(await R(M, r => { SRLinkSim.stops = [r]; return SRC._test.link.takeStops()[0] === r && SRC._test.link.takeStops().length === 0; }, roomId), 'link: stops asked for while SR_Comms was not running are taken once (applied before shares resume)');
   await R(M, () => N.linkSet(false));
   ok((await L(M, 'positions', { groups: [roomId] })).error === 'no-consent', 'link: switched off again in Einstellungen → no-consent');
   await R(M, () => N.linkSet(true));
@@ -132,5 +146,12 @@ export async function linkTests(o) {
   ok(/nicht mehr installiert/.test(await lastSheet(M).innerText()) && await lastSheet(M).locator('[data-a=nc]').count() === 1, 'maps: Recon uninstalled → says its maps went with it, offers the download again');
   await R(M, () => SRC.back());
   ok(/Verknüpfte Apps/.test(await M.textContent('#app')) && /SR Recon/.test(await M.textContent('#app')), 'settings: "Verknüpfte Apps › SR Recon" switch');
+  /* ---------------- 0.6.0 (#43): fingerprint as default unlock: asked once, never over an explicit "Aus" */
+  await R(M, () => { window.__lk = N.lockInfo; N.lockInfo = () => Object.assign(window.__lk(), { set: true, bioAvail: true, bioOn: false }); SRC._debug().prefs.bioAsked = false; SRC._test.askBioDefault(); });
+  await M.waitForSelector('.veil .sheet:has-text("Fingerabdruck ab jetzt verwenden?")', { timeout: 5000 });
+  await lastSheet(M).locator('[data-a=no]').click();
+  await R(M, () => SRC._test.askBioDefault()); await sleep(300);
+  ok(!(await M.$('.veil .sheet:has-text("Fingerabdruck ab jetzt")')), 'fingerprint: an existing passcode without fingerprint asks once "Fingerabdruck ab jetzt verwenden?", not again');
+  await R(M, () => { N.lockInfo = window.__lk; });
   await backTo(M, 'list');
 }

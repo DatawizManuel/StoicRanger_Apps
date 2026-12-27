@@ -1,4 +1,4 @@
-# SR_Comms (Android) — 0.5.0
+# SR_Comms (Android) — 0.6.0
 
 "StoicRanger_Comms", launcher name **SR_Comms**, package `at.stoicranger.comms`. Secure messenger for a closed
 Stoic Ranger group (up to 100 people), like Signal or Threema, but on the group's own server: a Matrix homeserver
@@ -11,6 +11,22 @@ Guides (kept current and versioned with every change, Manuel 2026-12-15):
 
 ## Versions
 
+- **0.6.0** (versionCode 6, 2026-12-27; Manuel: "OK - build the new versions"): REMARKS #44 and #43.
+  - #44 SR Recon Teams without unlocking SR_Comms (contract v3 §5): with the switch "Teams für SR Recon auch gesperrt"
+    (Einstellungen › Verknüpfte Apps, default on) `groups`, `positions`, `shareState` and `share` answer while the lock
+    screen is up. How, without weakening the lock: the lock is a screen over the running app, the master key and the
+    Matrix keys are in memory once the passcode opened it since start (as in 0.3.0–0.5.0). While that runs ("live"),
+    the page keeps syncing and decrypting and answers as when unlocked. Not live (cold start, nothing decrypted):
+    `groups` from a cache of ids, names and member counts (Keystore-encrypted, no content, no keys), `positions` = the
+    last answer still in memory (or none), `shareState` likewise; `share` with minutes 0 is stored and applied before
+    any share resumes; starting a share answers `{"error":"locked","needs":"unlock"}`. `positions` carries `asOf`
+    (last successful sync). `status` carries `link: 2`, `linkWhileLocked`, `live`. Chats, messages, the recovery key
+    and the master key never go through the link; log out and the "00" wipe clear consent and cache.
+    What is not possible: new positions while SR_Comms has not been unlocked since the phone/app started (the
+    encrypted events can only be read with keys behind the passcode); Recon then shows the age.
+  - #43 fingerprint as the default unlock: the passcode setup already pre-ticks it and the lock screen asks for the
+    finger straight away; new: a passcode set without fingerprint asks once "Fingerabdruck ab jetzt verwenden?"
+    (never after an explicit "Aus" in the settings, `prefs.bioAsked`).
 - **0.5.0** (versionCode 5, 2026-12-27; Manuel: "baue alle neuen Versionen mit backlog"): REMARKS #40 and the Comms
   side of #36 (link for SR Recon), #35 (report templates), shared maps (Manuel 2026-12-27: every map only once on the
   phone), and a lock-out fix. #38 (FalconClaw push-to-talk) stays open: how its button reaches Android needs the device.
@@ -134,6 +150,8 @@ Guides (kept current and versioned with every change, Manuel 2026-12-15):
   receipt and end, permanent live position over the radio + team map, range test, radio silence, copy into the room
   when the server is back (no duplicates). `tools/test-mesh.mjs` / `tools/test-mesh-proto.sh`: protobuf codec checked
   against Meshtastic's own .proto files with protobufjs, sealing/opening, signatures, padding, parts (50 checks).
+  0.6.0 adds (173 checks in all): Recon calls under the lock screen (positions with asOf, groups + name cache,
+  shareState, stop), switch off → locked again, stops taken once, the one-time fingerprint question.
   0.5.0 adds (165 checks in all, `tools/e2e-link.mjs`): the Recon link through `SRC.link` with the Java side stood
   in by `window.SRLinkSim` (consent asked and stored, green groups only, share refused outside green groups and for
   wrong minutes, share 15 min every 30 s, positions of the other member with ISO time/accuracy and never the own,

@@ -38,6 +38,10 @@ löschen, die SR Recon hat", and only files with the same size and SHA-256 as Re
 the key they are encrypted with (a phone-to-phone copy): they cannot be decrypted by anyone, and left in place they
 lock SR_Comms for good. Sign in again, the recovery key restores everything from the Pi.
 
+0.6.0: prefs `src-link` gain `whileLocked` (default on), `groups` (Keystore-encrypted group ids/names/member counts
+for SR Recon) and `stops` (share stops from Recon while SR_Comms was not running); `prefs` gains `bioAsked`. Nothing
+converted. The "00" wipe and log out now also clear `src-link`.
+
 Future versions: new keys only; `prefs` gains new fields with defaults (`Object.assign(defaults, saved)`).
 
 ## On the Pi (server 0.1.0)

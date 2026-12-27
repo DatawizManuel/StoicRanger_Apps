@@ -17,7 +17,7 @@ import { makeRadio, PERM } from './radio.js';
 import { makeLink, KEY_SIGHT } from './link.js';
 import { makeReports, KEY_REPORT } from './reports.js';
 
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 const T = sdk.EventType || {};
 const NS = 'at.stoicranger.comms';
 const EV_GREEN_ONLY = NS + '.green_only';          // room state {enabled: bool}
@@ -125,7 +125,7 @@ function confirmSheet(title, text, okLabel, danger) {
 }
 
 /* ---------------------------------------------------------------- Matrix client */
-let client = null, session = null, syncState = 'STOPPED', isAdmin = false, syncedAt = 0;
+let client = null, session = null, syncState = 'STOPPED', isAdmin = false, syncedAt = 0, lastSyncOk = 0;
 let ssss = null;            // {id, key}: the recovery key = default secret storage key of the account (0.3.0)
 const seenTx = new Set();
 function rememberTx(id) { seenTx.add(id); S.set('seenTx', [...seenTx].slice(-300)); }
@@ -143,7 +143,7 @@ async function startClient(pw) {
   await client.initRustCrypto({ useIndexedDB: true, cryptoDatabasePrefix: 'srcomms-' + s.deviceId, storageKey: N.storeKey() });
   const cr = client.getCrypto();
   cr.globalBlacklistUnverifiedDevices = true;            // keys only for devices of verified people (#8)
-  client.on(sdk.ClientEvent.Sync, (st) => { syncState = st; if (st === 'PREPARED' || st === 'SYNCING' || st === 'ERROR') scheduleRender(); });
+  client.on(sdk.ClientEvent.Sync, (st) => { syncState = st; if (st === 'SYNCING' || st === 'PREPARED') lastSyncOk = Date.now(); if (st === 'PREPARED' || st === 'SYNCING' || st === 'ERROR') scheduleRender(); });
   client.on(sdk.RoomEvent.Timeline, onTimeline);
   client.on(sdk.MatrixEventEvent.Decrypted, (ev) => { const r = client.getRoom(ev.getRoomId()); if (r) { radio.onMatrixEvent(ev, r); reports.onEvent(ev, r); } });
   client.on(sdk.RoomEvent.MyMembership, (room, m) => { scheduleRender(); });
@@ -230,6 +230,7 @@ async function setupLock(pw) {
     const r = await N.lockSetup(p.pc, B64.enc(ssss.key)); busy(false);
     if (!r.ok) { toast(r.msg || 'Nicht gespeichert.'); continue; }
     S.set('ssss', { id: ssss.id, key: B64.enc(ssss.key) });
+    prefs.bioAsked = true; savePrefs();
     if (p.bio) { const b = await N.bioOn(); if (!b.ok && b.msg !== 'cancelled') toast(b.msg); }
     break;
   }
@@ -1215,6 +1216,8 @@ function startLive(roomId, eventId, until, g, iv, by) {
 }
 function resumeLives() {
   const M = radio.M; if (!M || !M.lives) return;
+  const stops = link.takeStops();                       // SR Recon stopped them while SR_Comms was not running (#44)
+  if (stops.length) { for (const r of stops) delete M.lives[r]; radio.save(); }
   for (const [roomId, l] of Object.entries(M.lives)) if (l.until > Date.now() && !lives.has(roomId) && client.getRoom(roomId)) startLive(roomId, l.eventId, l.until, null, l.iv, l.by);
 }
 async function editLocation(room, eventId, g, until) {
@@ -1401,6 +1404,7 @@ MOUNT.settings = () => {
   $('pPc').onclick = () => changePasscodeSheet();
   $('pCh').onclick = () => go('channels');
   if ($('pBio')) $('pBio').onclick = async () => {
+    prefs.bioAsked = true; savePrefs();                                   // an explicit choice: never asked again (#43)
     if (N.lockInfo().bioOn) { N.bioOff(); toast('Fingerabdruck aus: nur der Code öffnet SR_Comms.'); render(); return; }
     const r = await N.bioOn(); if (r.ok) toast('Fingerabdruck an.'); else if (r.msg !== 'cancelled') toast(r.msg); render();
   };
@@ -1431,6 +1435,7 @@ MOUNT.settings = () => {
   $('pNc').onclick = () => ncSheet();
   $('pMaps').onclick = () => mapsSheet();
   $('pLink').onclick = () => link.settingsToggle();
+  if ($('pLinkLk')) $('pLinkLk').onclick = () => link.settingsWhileLocked();
   $('pMy').onclick = () => showMyCode();
   $('pOut').onclick = async () => { if (await confirmSheet('Abmelden?', 'Dieses Gerät wird abgemeldet, alle Schlüssel und Chats darauf werden gelöscht. Ohne anderes Gerät sind alte Nachrichten dann weg.', 'Abmelden', true)) { busy(true, 'Abmelden…'); try { await client.logout(true); } catch (e) { } busy(false); logoutLocal(); } };
 };
@@ -1606,8 +1611,17 @@ SRC.unlocked = function () {
   if (li.newpc) { $('lock').classList.remove('hidden'); renderLock(); return; }
   $('lock').classList.add('hidden'); $('lock').innerHTML = '';
   if (unlockWait) { const f = unlockWait; unlockWait = null; f(); }
-  if (client) { scheduleRender(); setTimeout(() => { link.take(); link.askIfPending(); }, 300); }
+  if (client) { scheduleRender(); setTimeout(() => { link.take(); link.askIfPending(); askBioDefault(); }, 300); }
 };
+/** #43 (Manuel 2026-12-27: fingerprint is the default unlock unless switched off): a passcode set without fingerprint
+    asks once "Fingerabdruck ab jetzt verwenden?"; an explicit "Aus" in the settings is never overridden. */
+async function askBioDefault() {
+  const li = N.lockInfo();
+  if (!li.set || li.bioOn || !li.bioAvail || prefs.bioAsked || nav.closers.length) return;
+  prefs.bioAsked = true; savePrefs();
+  if (!(await confirmSheet('Fingerabdruck ab jetzt verwenden?', 'SR_Comms öffnet sich dann mit deinem Fingerabdruck; der Code bleibt der Ersatz (und ist nach einem Neustart des Handys einmal nötig). Abschaltbar in Einstellungen › Sperre und Notfall.', 'Verwenden'))) return;
+  const r = await N.bioOn(); if (r.ok) toast('Fingerabdruck an.'); else if (r.msg !== 'cancelled') toast(r.msg);
+}
 SRC.resume = function () { if (client) { expiryLoop(); scheduleRender(); } };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleRender(); });
 
@@ -1632,8 +1646,8 @@ SCREENS.rview = (t) => reports.viewScreen(t) || SCREENS.list();
 MOUNT.rview = (t) => { if (reports.viewScreen(t)) reports.viewMount(t); else MOUNT.list(); };
 const link = makeLink({ esc, toast, sheet, confirmSheet, go, render, scheduleRender, client: () => client, ready: () => !!client && syncState !== 'STOPPED',
   rooms, isDM, greenOnly, members, others, level, roomName, richRule, sendRule, radio, lives, PERM, prefs: () => prefs,
-  shareLocation, stopLiveRoom, sendContent });
-SRC.link = (method, arg) => link.handle(method, arg);
+  shareLocation, stopLiveRoom, sendContent, lastSync: () => lastSyncOk });
+SRC.link = (method, arg, unlocked) => link.handle(method, arg, unlocked);
 SRC.linkAsk = () => link.ask();
 SRC.takeSighting = () => link.take();
 
@@ -1642,7 +1656,7 @@ SRC.version = VERSION;
 SRC.toast = (m) => toast(m);
 SRC.takeInvite = function () { const i = N.takeInvite(); if (i && i.server && i.code) SRC.invite(i.server, i.code); };
 SRC._debug = () => ({ client, levels, prefs, session, rooms: rooms().map(r => r.roomId) });
-SRC._test = { followMoved, setLevel, sendRule, richRule, level, trackVerification, startContact, parseGeo, encryptAttachment, decryptAttachment, openRoom, sdk, radio, lives, stopLiveRoom, link, reports, shareLocation };
+SRC._test = { askBioDefault, followMoved, setLevel, sendRule, richRule, level, trackVerification, startContact, parseGeo, encryptAttachment, decryptAttachment, openRoom, sdk, radio, lives, stopLiveRoom, link, reports, shareLocation };
 (async function boot() {
   const li = N.lockInfo();
   if (li.set && (li.locked || !li.open || li.newpc)) await new Promise(res => { unlockWait = res; SRC.locked(); });
@@ -1650,7 +1664,7 @@ SRC._test = { followMoved, setLevel, sendRule, richRule, level, trackVerificatio
   if (!session) SRC.takeInvite();
   if (session) {
     render();
-    try { await startClient(null); link.take(); link.askIfPending(); }
+    try { await startClient(null); link.take(); link.askIfPending(); link.cacheGroups(); }
     catch (e) { console.error(e); app.innerHTML = `<div class="screen"><div class="pad stack"><div class="err">Start fehlgeschlagen: ${esc(errMsg(e))}</div><button class="btn" id="retry">Nochmal</button><button class="btn red" id="reset">Abmelden</button></div></div>`; $('retry').onclick = () => location.reload(); $('reset').onclick = () => logoutLocal(); }
   } else render();
   window.SRC_READY = true;
