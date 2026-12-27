@@ -24,6 +24,11 @@ app version opens read-only and is never written.
 Unknown keys are kept unchanged.
 
 ## Changes
+- 0.10.0 (format 1): no change to db.json. The app lock lives in SharedPreferences `fk-lock` (passcode and recovery
+  key copies of the lock key, each also encrypted with the Android Keystore key `fk-lock-ks`; wrong-attempt counter;
+  settings) and the fingerprint key `fk-lock-bio`. Nothing is converted; the lock is off until the user turns it
+  on. Going back to 0.9.0 keeps all data; 0.9.0 simply ignores the lock. The emergency wipe (opt-in) is the one
+  deliberate exception to "never lose device data" and is only possible after a warning and the passcode.
 
 - 0.9.0 (format 1, add-only): `sr-vault.wipe00` is new (missing = off). New app-private preferences
   `fk-vault-guard` (not in db.json, not backed up, kept by the emergency wipe): `fails:<account>|<folder>`, `needRec`,

@@ -10,12 +10,14 @@
 <link rel="stylesheet" href="map/lib/maplibre-gl.css">
 <link rel="stylesheet" href="css/map.css">
 <link rel="stylesheet" href="css/vault.css">
+<script src="js/lockgate.js"></script>
 </head>
 <body>
 <div class="phone" id="app">
   <header class="appbar" id="appbar">
     <a class="srhome" id="hHome" href="#home" aria-label="SR Field Kit home"></a>
     <h1 id="hTitle">SR Field Kit</h1>
+    <button type="button" class="ib lkb" id="hLock" aria-label="Lock the app now" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
     <button type="button" class="ib" id="aboutBtn" aria-label="About, settings and data">⋯</button>
   </header>
   <div class="screen">
@@ -331,6 +333,8 @@
     <p class="note">Imperial shows yards, inches, fps, grains, ft·lb, mph, feet and °F. MIL and MOA stay as they are.</p>
     <label class="check setrow"><input type="checkbox" id="setLink" checked> Offer Stoic Ranger data in Drop &amp; wind</label>
     <p class="note">Off: the link box in Shooting helpers stays hidden and nothing is read from Stoic Ranger.</p>
+    <h3>App lock</h3>
+    <div class="lockbox" id="lockBox"></div>
     <h3>Where your data is stored</h3>
     <div class="storage" id="storageBox">
       <label class="check setrow"><input type="radio" name="stm" value="local" checked> <span><b>On this phone only</b><br><small>As before. Nothing leaves the phone.</small></span></label>
@@ -354,11 +358,13 @@
     <details class="backlog" id="backLogBox" hidden><summary>Back button log (for fixing problems)</summary><pre id="backLog"></pre></details>
   </div>
 </div>
+<div class="lockscr" id="lockScr" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div id="printout" aria-hidden="true"></div>
 <script src="js/fk.js"></script>
 <script src="js/store.js"></script>
 <script src="js/emblem.js"></script>
+<script src="js/lock.js"></script>
 <script src="js/ballistics.js"></script>
 <script src="js/kit.js"></script>
 <script src="js/link.js"></script>

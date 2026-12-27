@@ -228,6 +228,7 @@
     closeAll();
     if (was) { S.lockMsg = msg || ""; if (location.hash === "#vault") render(); }
   }
+  window.__vaultLock = lock;   // 0.10.0: locking the app also locks the vault
   function tick() {
     S.left--;
     const c = $("vtCount"); if (c) c.textContent = Math.floor(S.left / 60) + ":" + String(S.left % 60).padStart(2, "0");
@@ -420,7 +421,7 @@
   const bioReady = () => { const b = bio(); return !!(b.avail && bioMine(b) && b.boot === b.bootNow); };
   const bioStale = () => { const b = bio(); return !!(b.avail && bioMine(b) && b.boot !== b.bootNow); };
   async function bioUnlock() {
-    if (isOpen() || !bioReady()) return;
+    if (isOpen() || !bioReady() || (window.FK && FK.isLocked && FK.isLocked())) return;
     const m = $("vtLkMsg"), say = (t, bad) => { if (m) { m.textContent = t; m.classList.toggle("bad", !!bad); } };
     const r = await call(id => N.vaultBioUnlock(account(), id));
     if (isOpen()) return;

@@ -1,4 +1,4 @@
-# SR Field Kit (Android) — 0.9.0
+# SR Field Kit (Android) — 0.10.0
 
 "Stoic Ranger - Field Kit", launcher name **SR_Field Kit**, package `at.stoicranger.fieldkit`.
 Android port of the web Field Kit (stoic-ranger.com, Release 1.5) plus the Shooting helpers spec, in the
@@ -8,6 +8,25 @@ WebView itself stays offline (other web requests are blocked, only the Java side
 
 ## Versions
 
+- **0.10.0** (versionCode 14, 2026-12-27): remarks #29 and #30 (Manuel: "build it", 2026-12-27).
+  - **App lock** (#30), optional, off by default: ⋯ › App lock › Turn on. Same design as SR_Comms 0.3.0 (Lock.java,
+    LockCore.java, Bio.java; page js/lock.js, js/lockgate.js). Own passcode (at least 6 characters, not starting with
+    00) opens the app on every start and after the chosen time in the background (at once, 30 s default, 1 min,
+    5 min); lock button in the header for "lock now". Fingerprint for everyday unlocking (own Keystore key, separate
+    from the vault's), switchable; after a phone restart the passcode is needed once. After 3 wrong passcodes in a
+    row only the recovery key opens the app (24 characters, shown once when turning the lock on, "New recovery key"
+    in the settings), then a new passcode. Opt-in emergency wipe: "00" + the correct passcode on the lock screen
+    wipes SR Field Kit on this phone (db.json, its previous copy and backups, Nextcloud login and its Keystore key,
+    map download job, fingerprint keys of app lock and vault, cache, WebView storage, the lock itself) and the app
+    starts like a fresh install. Not wiped: data on Nextcloud, the vault on Nextcloud, offline maps (public map
+    data), the vault's own safeguard counters (#27/#28). Turning on the wipe and turning the lock off both need the
+    passcode. Back on the lock screen: "Press back again to close".
+    The lock guards the app; it does **not** encrypt db.json (decided 2026-12-27, open to change: the master key
+    already exists, so encryption can be added later without a new passcode). Locking the app also locks the vault;
+    the vault keeps its own password, recovery key, 3-attempt limit and "00" wipe as a second layer.
+  - **Vault folder for SR_Comms** (#29): the link provider's `storage` answer now has `vaultFolder` (the folder from
+    the vault settings, else `<data folder>vault/`), read from db.json. SR_Comms 0.3.0+ already reads it when it takes
+    over the Nextcloud login from Field Kit, so the folder no longer has to be typed in by hand there.
 - **0.9.0** (versionCode 13, 2026-12-22): vault safeguards, remarks #27 and #28, as Manuel decided on 2026-12-19/21.
   - **3 wrong passwords** (#27): after 3 wrong vault passwords in a row the password field disappears and only
     "Use recovery key" is offered (then a new password). Counted on the phone (app-private prefs `fk-vault-guard`)
@@ -205,7 +224,9 @@ version opens read-only; a damaged file is backed up and the previous copy is us
 ## Build and test
 
 ```
-node field-kit/tools/test-app.mjs          # 36 checks
+node field-kit/tools/test-app.mjs          # web layer (routes, solver, MGRS, units, link, data, maps)
+node field-kit/tools/test-lock-ui.mjs      # 0.10.0 app lock screens with a fake lock bridge
+bash field-kit/tools/test-lock.sh          # 0.10.0 app lock logic on the JVM (LockCore: PBKDF2, 3 attempts, 00 wipe)
 node field-kit/tools/test-sync.mjs         # 20 checks against a fake Nextcloud (contract v1) in Chromium: routes, solver, MGRS, units, link, data safety
 KEYSTORE=/path/to/debug.keystore VERSION_CODE=6 VERSION_NAME=0.2.0 field-kit/tools/build-debug.sh
 ```

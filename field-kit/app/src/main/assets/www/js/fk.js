@@ -24,6 +24,11 @@
   };
   FK.back = function () {
     try {
+      var lk = byId('lockScr');                  // 0.10.0 app lock: nothing behind it can be reached; double Back closes
+      if (lk && !lk.hidden) {
+        if (Date.now() - backAt < 2000) { backAt = 0; return false; }
+        backAt = Date.now(); FK.toast('Press back again to close'); return true;
+      }
       var about = byId('about'), ws = byId('wsView'), pv = byId('preview');
       var ov = document.querySelector('.fkover:not([hidden])');   // red screen, signal flash, map full screen
       if (ov) { if (ov.fkClose) ov.fkClose(); else ov.hidden = true; return true; }

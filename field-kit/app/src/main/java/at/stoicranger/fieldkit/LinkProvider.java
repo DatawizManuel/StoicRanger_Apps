@@ -15,7 +15,9 @@ import org.json.JSONObject;
  * Shared storage rule (Manuel 2026-11-07): one database file for all linked apps; switching storage in one app
  * switches all linked apps.
  *   call("status")              → {app, version, link}
- *   call("storage")             → {mode, url, user, folder, file, changed, password}
+ *   call("storage")             → {mode, url, user, folder, file, changed, password, vaultFolder}
+ *                                 vaultFolder (0.10.0, remark #29): the vault folder from the vault settings, always
+ *                                 given (the default <folder>vault/ when none was chosen); SR_Comms reads it.
  *   call("setStorage", json)    → {ok}; json as above (password optional). Applied only if newer than ours.
  */
 public class LinkProvider extends ContentProvider {
@@ -37,6 +39,8 @@ public class LinkProvider extends ContentProvider {
                 o.put("link", 1);
             } else if ("storage".equals(method)) {
                 o = SyncStore.get(getContext(), true);
+                String vf = SyncStore.vaultFolder(getContext());
+                o.put("vaultFolder", vf.isEmpty() ? o.optString("folder", "/Stoic Ranger/") + "vault/" : vf);
             } else if ("setStorage".equals(method)) {
                 JSONObject in = new JSONObject(arg == null ? "{}" : arg);
                 String theirs = in.optString("changed", ""), ours = SyncStore.get(getContext(), false).optString("changed", "");
