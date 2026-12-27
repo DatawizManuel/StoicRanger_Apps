@@ -60,9 +60,12 @@ the Android WebDAV code (`DavHttp.java`, on the desktop JVM) and the app's sync 
     fingerprint straight away, the passcode is the fallback (and needed once after a phone restart). A lock set up
     without fingerprint (1.7.0) asks once after the next passcode unlock: "Use fingerprint from now on?". A "no", an
     unticked box or switching it off in Settings is kept (prefs "sr-lock" bioNo) and never turned back on by itself.
-  - Windows/Linux and the iPhone web app: no fingerprint unlock (Electron has no Windows Hello / fprintd API without a
-    native add-on; the web app would need WebAuthn PRF passkeys). Passcode only, unchanged.
-  - Test: `node tools/test-lock-bio.mjs` (web build with a fake Android lock bridge).
+  - Windows/Linux: Windows Hello (fingerprint, face or Hello PIN) or the Linux fingerprint reader (fprintd), the same
+    default and the same way as SR Dashboard 0.3.0 (Hello through PowerShell's UserConsentVerifier, `fprintd-verify`).
+    A yes opens the app with a copy of the lock key kept under DPAPI / the desktop keyring (`cfg.lock.bk`); without
+    a keyring there is no fingerprint unlock. iPhone web app: passcode only (would need WebAuthn PRF passkeys).
+  - Tests: `node tools/test-lock-bio.mjs` (web build with a fake Android lock bridge), the "PC:" part of
+    `windows/tools/test-desktop.mjs` (faked reader). Not tried with real Windows Hello or a real reader.
 - **1.7.0** (versionCode 18; Android, web, Windows and Linux 1.7.0; 2026-12-27): optional app lock (#30), the same
   as SR Field Kit 0.10.0 and SR_Comms, so all Stoic Ranger apps behave alike. Off by default; Settings › App lock.
   - Own passcode (at least 6 characters, not starting with 00) on every start and after the chosen time away from the

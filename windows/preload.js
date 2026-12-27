@@ -21,7 +21,10 @@ function print(html, job, size) {
   document.body.appendChild(f);
 }
 
-const lockCall = (cb, m, ...a) => { ipcRenderer.invoke('sr:lock', m, a).then(r => { let o = {}; try { o = JSON.parse(r); } catch { } answer(cb, { ok: !!o.ok, msg: r }); }, e => answer(cb, { ok: false, msg: e.message })); };
+const lockCall = (cb, m, plain, ...a) => {
+  if (plain !== true) { a.unshift(plain); plain = false; }
+  ipcRenderer.invoke('sr:lock', m, a).then(r => { let o = {}; try { o = JSON.parse(r); } catch { } answer(cb, { ok: !!o.ok, msg: plain ? o.msg || '' : r }); }, e => answer(cb, { ok: false, msg: e.message }));
+};
 // picking a file (a target photo …) opens a system dialog: that is not "leaving the app" either
 document.addEventListener('click', e => { const t = e.target; if (t && t.matches && t.matches('input[type=file]')) ipcRenderer.sendSync('sr', 'lockHold', []); }, true);
 
@@ -48,8 +51,9 @@ window.SRNative = {
   lockChange: (cb, pc) => lockCall(cb, 'lockChange', pc),
   lockNewRecovery: (cb, rk) => lockCall(cb, 'lockNewRecovery', rk),
   lockSetRecovery: () => JSON.stringify({ ok: false, msg: 'Use lockNewRecovery.' }),
-  lockBioOn: cb => answer(cb, { ok: false, msg: 'Fingerprint unlock is only in the Android app.' }),
-  lockBioUnlock: cb => answer(cb, { ok: false, msg: 'off' }),
+  // Windows Hello / the Linux fingerprint reader (1.8.0, remark #31): msg is the plain answer ("", "cancelled", "off" …)
+  lockBioOn: cb => lockCall(cb, 'lockBioOn', true),
+  lockBioUnlock: cb => lockCall(cb, 'lockBioUnlock', true),
   print: (html, job) => print(html, job, 'A4'),
   printSized: (html, job, size) => print(html, job, /^A[456]$/.test(size) ? size : 'A4'),
 };

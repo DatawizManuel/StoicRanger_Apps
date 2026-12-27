@@ -211,6 +211,42 @@ if (process.platform === 'linux') {
   await close(a);
 }
 
+// 1.8.0 (#31): Windows Hello / fingerprint reader as the default unlock (faked reader: SR_TEST_BIO)
+{
+  const lcall = (pg, m, ...args) => pg.evaluate(([m, args]) => new Promise(res => {
+    const prev = window.SRNativeCallback;
+    window.SRNativeCallback = (id, r) => { if (id === 'tlk') { window.SRNativeCallback = prev; res(r); } else if (prev) prev(id, r); };
+    SRNative[m]('tlk', ...args);
+  }), [m, args]);
+  const info = pg => pg.evaluate(() => JSON.parse(SRNative.lockInfo()));
+  a = await launch({ SR_TEST: '1', SR_TEST_BIO: 'ok' });
+  await a.page.goto('app://sr/www/index.html#/data'); await a.page.waitForTimeout(1200);
+  ok((await info(a.page)).bioAvail && await a.page.evaluate(() => { document.getElementById('lkOn').click(); return document.getElementById('lkBioSet').checked; }), 'PC: turning the lock on has "Unlock with fingerprint" ticked when the PC has a reader / Windows Hello');
+  await a.page.fill('#lkA', '246810'); await a.page.fill('#lkB', '246810'); await a.page.click('#lkNext'); await a.page.check('#lkRecOk'); await a.page.click('#lkDo');
+  await a.page.waitForFunction(() => JSON.parse(SRNative.lockInfo()).bioOn, null, { timeout: 20000 }).catch(() => { });
+  const li = await info(a.page), raw = fs.readFileSync(path.join(USERDATA, 'config.json'), 'utf8');
+  ok(li.set && li.bioOn && /"bk": "ss:/.test(raw), 'PC: lock on with fingerprint; the key copy for it is under safeStorage');
+  await close(a);
+  a = await launch({ SR_TEST: '1', SR_TEST_BIO: 'ok' });
+  await a.page.waitForFunction(() => !JSON.parse(SRNative.lockInfo()).locked, null, { timeout: 10000 }).catch(() => { });
+  ok(!(await info(a.page)).locked && await a.page.evaluate(() => !SR.isLocked()), 'PC: at the start the fingerprint is asked straight away and opens the app');
+  await close(a);
+  a = await launch({ SR_TEST: '1', SR_TEST_BIO: 'cancelled' });
+  await a.page.waitForTimeout(1500);
+  ok((await info(a.page)).locked && await a.page.$('#lkPc') && await a.page.$('#lkBio'), 'PC: fingerprint cancelled: the passcode field is the fallback');
+  const r = await lcall(a.page, 'lockTry', '246810', 1);
+  ok(JSON.parse(r.msg).ok, 'PC: the passcode opens');
+  await a.page.evaluate(() => { SR.unlocked(); SRNative.lockBioOff(); });
+  ok((await info(a.page)).bioNo && !(await info(a.page)).bioOn && !cfg().lock.bk, 'PC: switched off: kept as the user\'s choice, the key copy is gone');
+  await close(a);
+  a = await launch({ SR_TEST: '1', SR_TEST_BIO: 'ok' });
+  await a.page.waitForTimeout(1500);
+  ok((await info(a.page)).locked, 'PC: switched off stays off (no fingerprint at the next start)');
+  await lcall(a.page, 'lockTry', '246810', 0);
+  await a.page.evaluate(() => SRNative.lockOff());
+  await close(a);
+}
+
 fs.rmSync(T, { recursive: true, force: true });
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

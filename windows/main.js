@@ -8,6 +8,7 @@
    Settings (database.xlsx path, window size, theme) live in %APPDATA%\Stoic Ranger\config.json. */
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell, nativeTheme, protocol, net, clipboard, safeStorage, powerMonitor } = require('electron');
 const crypto = require('crypto');
+const { execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -237,10 +238,49 @@ const lkFails = () => cfg.lock.newpc ? LK_MAX : (cfg.lock.fails || 0);
 const lkAfter = () => (cfg.lock && cfg.lock.after != null ? cfg.lock.after : 30);
 const lkRes = (ok, msg) => JSON.stringify({ ok, msg: msg || '' });
 function lockClose(show) { if (lockK) lockK.fill(0); lockK = null; if (show && lkSet()) js('window.SR && SR.locked && SR.locked()'); }
+/* ---------- Windows Hello / fingerprint (1.8.0, remark #31: the default unlock wherever the PC has it) ----------
+   The same way as SR Dashboard 0.3.0: Windows asks Windows Hello (UserConsentVerifier, through PowerShell: fingerprint,
+   face or the Hello PIN), Linux asks the fingerprint reader (fprintd). A yes opens the app with a copy of the lock key
+   K kept under DPAPI / the desktop keyring (cfg.lock.bk), so settings work as after the passcode; without a real
+   keyring there is no such copy and no fingerprint unlock. On by default; "no" or "off" is kept (cfg.lock.bioNo).
+   The passcode stays the fallback; after 3 wrong passcodes only the recovery key opens (no fingerprint either).
+   Test run: SR_TEST_BIO=ok|cancelled|none fakes the reader. */
+const WIN = process.platform === 'win32';
+const runP = (cmd, args, ms) => new Promise(res => execFile(cmd, args, { timeout: ms, windowsHide: true }, (e, out) => res({ code: e ? (e.code || 1) : 0, out: String(out || '') })));
+const PS_HEAD = "$ErrorActionPreference='Stop';Add-Type -AssemblyName System.Runtime.WindowsRuntime;"
+  + "$at=([System.WindowsRuntimeSystemExtensions].GetMethods()|?{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'})[0];"
+  + "function W($op,[Type]$t){$x=$at.MakeGenericMethod($t).Invoke($null,@($op));$x.Wait(-1)|Out-Null;$x.Result};"
+  + "$V=[Windows.Security.Credentials.UI.UserConsentVerifier,Windows.Security.Credentials.UI,ContentType=WindowsRuntime];";
+const ps = (script, ms) => runP(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', PS_HEAD + script], ms);
+let bioAvail = null, bioBusy = false;
+async function bioCheck() {
+  const t = process.env.SR_TEST === '1' && process.env.SR_TEST_BIO; if (t) return t !== 'none';
+  if (!keyringOk()) return false;                        // no safe place for the key copy
+  if (WIN) { const r = await ps("W ($V::CheckAvailabilityAsync()) ([Windows.Security.Credentials.UI.UserConsentVerifierAvailability])", 20000); return /Available/.test(r.out) && !/NotAvailable|NotConfigured|Disabled/.test(r.out); }
+  if (LINUX) { const r = await runP('fprintd-list', [require('os').userInfo().username], 10000); return r.code === 0 && /#\d+:/.test(r.out); }
+  return false;
+}
+async function bioVerify() {
+  const t = process.env.SR_TEST === '1' && process.env.SR_TEST_BIO; if (t) return t === 'ok' ? 'ok' : 'cancelled';
+  if (WIN) { const r = await ps("W ($V::RequestVerificationAsync('Unlock Stoic Ranger Shooting')) ([Windows.Security.Credentials.UI.UserConsentVerificationResult])", 120000); return /Verified/.test(r.out) ? 'ok' : /Canceled/.test(r.out) ? 'cancelled' : 'Windows Hello did not confirm it is you.'; }
+  if (LINUX) { const r = await runP('fprintd-verify', [], 60000); return r.code === 0 && /verify-match/.test(r.out) ? 'ok' : /verify-no-match/.test(r.out) ? 'The fingerprint did not match.' : 'The fingerprint reader did not answer.'; }
+  return 'off';
+}
+/** Runs the check (Hello / reader) with the window kept unlocked while the system prompt is in front. */
+async function bioAsk() {
+  if (bioBusy) return 'cancelled';
+  bioBusy = true; lockHold = true;
+  try { return await bioVerify(); } finally { bioBusy = false; setTimeout(() => { if (win && !win.isDestroyed()) win.focus(); }, 100); }
+}
+function bioRefresh() {
+  bioCheck().then(v => { const was = bioAvail; bioAvail = v; if (was !== v) js('window.SRLock && SRLock.bioReady && SRLock.bioReady()'); }, () => { bioAvail = false; });
+}
+const lkBioOn = () => !!(lkSet() && cfg.lock.bk && !cfg.lock.bioNo && bioAvail);
 function lkInfo() {
   const set = lkSet(), f = set ? lkFails() : 0;
   return { set, open: !!(set && lockK), locked: lkLocked(), fails: f, blocked: f >= LK_MAX, max: LK_MAX, wipe: !!(set && cfg.lock.wipe),
-    newpc: !!(set && cfg.lock.newpc), after: set ? lkAfter() : 30, bioAvail: false, bioOn: false, bioNow: false };
+    newpc: !!(set && cfg.lock.newpc), after: set ? lkAfter() : 30, bioAvail: !!bioAvail, bioOn: lkBioOn(),
+    bioNow: lkBioOn() && f < LK_MAX, bioNo: !!(set && cfg.lock.bioNo), bioName: WIN ? 'Windows Hello' : 'fingerprint' };
 }
 /** Leaving the app: the window lost focus or was minimised. Locks after the chosen time unless the user is back. */
 function lkAway() {
@@ -269,10 +309,29 @@ const LOCK_SYNC = {
   lockWipeArm: on => { if (lkSet() && lockK) { cfg.lock.wipe = !!on; saveCfg(); } return true; },
   lockAfter: sec => { if (lkSet() && lockK) { sec = +sec || 0; cfg.lock.after = sec <= 0 ? 0 : sec <= 30 ? 30 : sec <= 60 ? 60 : 300; saveCfg(); } return true; },
   lockOff: () => { if (lkSet() && lockK) { delete cfg.lock; lockClose(false); saveCfg(); } return true; },
-  lockBioOff: () => true,
+  lockBioOff: () => { if (lkSet()) { delete cfg.lock.bk; cfg.lock.bioNo = true; saveCfg(); } return true; },
   lockHold: () => { lockHold = true; return true; },
 };
 const LOCK_ASYNC = {
+  async lockBioOn() {
+    if (!lkSet() || !lockK) return lkRes(false, 'Locked.');
+    if (bioAvail === null) bioAvail = await bioCheck();
+    if (!bioAvail) return lkRes(false, WIN ? 'Windows Hello is not set up on this PC (Windows Settings › Accounts › Sign-in options).' : 'No fingerprint is set up for this user (fprintd-enroll), or there is no desktop keyring.');
+    const v = await bioAsk(); if (v !== 'ok') return lkRes(false, v);
+    const bk = lkSeal(lockK.toString('base64'));
+    if (!bk.startsWith('ss:')) return lkRes(false, 'There is no desktop keyring to keep the key safe.');
+    cfg.lock.bk = bk; cfg.lock.bioNo = false; saveCfg(); return lkRes(true);
+  },
+  async lockBioUnlock() {
+    if (!lkSet()) return lkRes(false, 'off');
+    if (bioAvail === null) bioAvail = await bioCheck();
+    if (!lkBioOn()) return lkRes(false, 'off');
+    if (lkFails() >= LK_MAX) return lkRes(false, 'blocked');
+    const v = await bioAsk(); if (v !== 'ok') return lkRes(false, v);
+    let k = null; try { k = Buffer.from(lkUnseal(cfg.lock.bk), 'base64'); } catch { }
+    if (!k || k.length !== 32) { delete cfg.lock.bk; saveCfg(); return lkRes(false, 'changed'); }
+    cfg.lock.fails = 0; saveCfg(); lockK = k; awayAt = 0; return lkRes(true);
+  },
   async lockSetup(pc, rkT) {
     const bad = pcBad(pc), rk = rkBytes(rkT);
     if (bad) return lkRes(false, bad);
@@ -280,6 +339,8 @@ const LOCK_ASYNC = {
     if (lkSet() && !lockK) return lkRes(false, 'Locked.');
     const k = lockK || crypto.randomBytes(32), old = cfg.lock || {};
     cfg.lock = { pc: await lkWrapPc(k, pc), rk: lkWrapRk(k, rk), fails: 0, wipe: !!old.wipe, newpc: false, after: old.after != null ? old.after : 30 };
+    if (old.bk) cfg.lock.bk = old.bk; if (old.bioNo) cfg.lock.bioNo = true;
+    bioRefresh();
     lockK = k; saveCfg(); return lkRes(true);
   },
   async lockTry(input, wipe) {
@@ -473,6 +534,7 @@ else {
       return net.fetch(pathToFileURL(f).toString());
     });
     loadCfg(); nativeTheme.themeSource = cfg.theme || 'system';
+    bioRefresh();                                          // Hello / fingerprint reader there? (a few seconds on Windows)
     // app lock: the screen locks or the PC sleeps = away at once
     try { for (const ev of ['lock-screen', 'suspend']) powerMonitor.on(ev, () => { if (lkSet() && lockK) lockClose(true); }); } catch { }
     buildMenu(); createWindow();

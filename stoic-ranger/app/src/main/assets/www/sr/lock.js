@@ -9,7 +9,8 @@
        phone has a fingerprint set up, unless the user switches it off; the lock screen asks for it straight away and
        the passcode is the fallback (and needed once after a phone restart). A lock set up without fingerprint is
        asked once, on the next unlock ("Use fingerprint from now on?"); a "no" or "off" is kept and never overridden.
-       Windows/Linux and the iPhone web app have no fingerprint unlock (passcode only).
+       Windows/Linux (1.8.0): Windows Hello or the Linux fingerprint reader, the same default (as SR Dashboard 0.3.0).
+       The iPhone web app has no fingerprint unlock (passcode only).
      - 3 wrong passcodes in a row: only the recovery key (24 characters, shown once when the lock is turned on)
        opens the app, then a new passcode.
      - Opt-in emergency wipe: "00" + the correct passcode on the lock screen wipes SR Shooting on THIS device only
@@ -30,7 +31,7 @@
   const call = fn => new Promise(res => { const id = 'srlk-' + (++cbn); cbs[id] = res; fn(id); });
   const resOf = r => { const m = parse(r && r.msg); return Object.assign({ ok: !!(r && r.ok) }, m); };
   const device = (() => { try { const a = parse(N && window.SRNative.appInfo()); return a.android && a.android !== 'web app' ? 'phone' : (a.windows || a.linux ? 'computer' : 'device'); } catch (e) { return 'device'; } })();
-  const bioWord = 'fingerprint';
+  const bn = () => info().bioName || 'fingerprint';       // "Windows Hello" on Windows
 
   /** Recovery key: 24 characters from a 32-letter alphabet (no 0/O, 1/I), in groups of 4 (same as the other apps). */
   function genRec() { const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = new Uint8Array(24); crypto.getRandomValues(r); let s = ''; for (let i = 0; i < 24; i++) { s += abc[r[i] % 32]; if (i % 4 === 3 && i < 23) s += '-'; } return s; }
@@ -123,8 +124,8 @@
     }
     h = head
       + '<form id="lkForm" autocomplete="off"><label for="lkPc">Passcode</label><input id="lkPc" type="password" autocomplete="current-password" enterkeyhint="go">' + m
-      + '<div class="lkbtns"><button type="submit" class="lkb pri" id="lkGo">Unlock</button>' + (li.bioNow ? '<button type="button" class="lkb" id="lkBio">Use ' + bioWord + '</button>' : '') + '</div></form>'
-      + (li.bioOn && !li.bioNow && !li.blocked ? '<p class="lknote">After a phone restart the passcode is needed once, then the fingerprint works again.</p>' : '')
+      + '<div class="lkbtns"><button type="submit" class="lkb pri" id="lkGo">Unlock</button>' + (li.bioNow ? '<button type="button" class="lkb" id="lkBio">Use ' + bn() + '</button>' : '') + '</div></form>'
+      + (li.bioOn && !li.bioNow && !li.blocked ? (device === 'phone' ? '<p class="lknote">After a phone restart the passcode is needed once, then the fingerprint works again.</p>' : '') : '')
       + '<p class="lknote"><button type="button" class="lklink" id="lkForgot">Forgot the passcode? Use the recovery key</button></p>';
     L.innerHTML = '<div class="lkin">' + h + '</div>';
     $('lkForm').onsubmit = async e => {
@@ -148,18 +149,18 @@
   function afterUnlock() {
     const li = info();
     if (!li.bioAvail || li.bioOn || li.bioNo || !L) return SR.unlocked();
-    L.innerHTML = '<div class="lkin"><div class="lkhead"><span class="lkemb" aria-hidden="true">' + (window.SR_EMBLEM || '') + '</span><h2>Use fingerprint from now on?</h2></div>'
-      + '<p>Open SR Shooting with your fingerprint; your passcode stays the fallback (and is needed once after a phone restart). You can switch it off any time under Settings › App lock.</p>'
+    L.innerHTML = '<div class="lkin"><div class="lkhead"><span class="lkemb" aria-hidden="true">' + (window.SR_EMBLEM || '') + '</span><h2>Use ' + esc(bn()) + ' from now on?</h2></div>'
+      + '<p>Open SR Shooting with ' + (bn() === 'fingerprint' ? 'your fingerprint' : esc(bn())) + '; your passcode stays the fallback' + (device === 'phone' ? ' (and is needed once after a phone restart)' : '') + '. You can switch it off any time under Settings › App lock.</p>'
       + '<p class="lknote lkbad" id="lkMsg" aria-live="polite"></p>'
-      + '<div class="lkbtns"><button type="button" class="lkb pri" id="lkBioYes">Use fingerprint</button><button type="button" class="lkb" id="lkBioNo">No, passcode only</button></div></div>';
+      + '<div class="lkbtns"><button type="button" class="lkb pri" id="lkBioYes">Use ' + esc(bn()) + '</button><button type="button" class="lkb" id="lkBioNo">No, passcode only</button></div></div>';
     $('lkBioYes').onclick = async () => {
       $('lkBioYes').disabled = true;
       const r = await call(id => N.lockBioOn(id));
-      if (r.ok) { SR.unlocked(); toast('Fingerprint unlock on.'); return; }
+      if (r.ok) { SR.unlocked(); toast(bn() + ' unlock on.'); return; }
       $('lkBioYes').disabled = false;
       if (r.msg !== 'cancelled') say(r.msg);
     };
-    $('lkBioNo').onclick = () => { N.lockBioOff(); SR.unlocked(); toast('Only the passcode opens the app. Fingerprint: Settings › App lock.'); };
+    $('lkBioNo').onclick = () => { N.lockBioOff(); SR.unlocked(); toast('Only the passcode opens the app. ' + bn() + ': Settings › App lock.'); };
   }
   function say(t, plain) { const e = $('lkMsg'); if (e) { e.textContent = t; e.classList.toggle('lkbad', !plain); } }
   async function bioUnlock() {
@@ -212,7 +213,7 @@
     const web = !!(window.SR_WEB);
     if (!li.set) {
       B.innerHTML = '<p class="note">Off. When on, your own passcode opens SR Shooting on every start and after the time you choose away from the app.'
-        + (li.bioAvail ? ' Fingerprint can be used for everyday unlocking.' : '') + ' It only applies to this app on this ' + device + '. It keeps the app closed; it does not encrypt your data.'
+        + (li.bioAvail ? ' ' + bn() + ' is used for everyday unlocking (can be switched off).' : '') + ' It only applies to this app on this ' + device + '. It keeps the app closed; it does not encrypt your data.'
         + (web ? ' The web app\'s one-time password stays as it is: it is asked once per device, the app lock on every start.' : '') + '</p>'
         + '<div class="lkbtns"><button type="button" class="lkb" id="lkOn">Turn on app lock</button></div><div id="lkSheet"></div>';
       $('lkOn').onclick = setupSheet;
@@ -221,7 +222,7 @@
     const sel = AFTER.map(a => '<option value="' + a[0] + '"' + (a[0] === li.after ? ' selected' : '') + '>' + a[1] + '</option>').join('');
     B.innerHTML = '<p class="note">On. 3 wrong passcodes in a row: only the recovery key opens the app.</p>'
       + '<label class="fld"><span>Lock after leaving the app</span><select id="lkAfter">' + sel + '</select></label>'
-      + (li.bioAvail ? '<label class="lkchk"><input type="checkbox" id="lkBioSw"' + (li.bioOn ? ' checked' : '') + '> Unlock with fingerprint (passcode as fallback)</label>'
+      + (li.bioAvail ? '<label class="lkchk"><input type="checkbox" id="lkBioSw"' + (li.bioOn ? ' checked' : '') + '> Unlock with ' + esc(bn()) + ' (passcode as fallback)</label>'
         : device === 'phone' ? '<p class="note">Fingerprint unlock needs a fingerprint and a screen lock set up on this phone.</p>' : '')
       + '<label class="lkchk"><input type="checkbox" id="lkWipeSw"' + (li.wipe ? ' checked' : '') + '> Emergency wipe with "00"</label>'
       + '<p class="note">' + (li.wipe ? '"00" typed in front of your passcode on the lock screen wipes SR Shooting on this ' + device + '.' : 'Off.') + '</p>'
@@ -229,11 +230,11 @@
       + '<div id="lkSheet"></div><p class="note" id="lkSetMsg" aria-live="polite"></p>';
     $('lkAfter').onchange = () => { N.lockAfter(+$('lkAfter').value); toast('Saved'); };
     if ($('lkBioSw')) $('lkBioSw').onchange = async () => {
-      if (!$('lkBioSw').checked) { N.lockBioOff(); toast('Fingerprint off: only the passcode opens the app.'); return renderBox(); }
+      if (!$('lkBioSw').checked) { N.lockBioOff(); toast(bn() + ' off: only the passcode opens the app.'); return renderBox(); }
       const r = await call(id => N.lockBioOn(id));
       renderBox();
       if (!r.ok && r.msg !== 'cancelled') setMsg(r.msg);
-      if (r.ok) toast('Fingerprint unlock on.');
+      if (r.ok) toast(bn() + ' unlock on.');
     };
     $('lkWipeSw').onchange = () => { if (!$('lkWipeSw').checked) { N.lockWipeArm(false); toast('Emergency wipe off.'); return renderBox(); } $('lkWipeSw').checked = false; wipeSheet(); };
     $('lkNowB').onclick = () => N.lockNow();
@@ -261,7 +262,7 @@
   function setupSheet() {
     const bio = info().bioAvail;
     sheet('<p><b>Choose a passcode</b> (at least 6 characters, digits or letters, not starting with 00).</p>' + pcFields('Passcode', 'Passcode again')
-      + (bio ? '<label class="lkchk"><input type="checkbox" id="lkBioSet" checked> Unlock with fingerprint (passcode as fallback)</label>' : '') + msgEl
+      + (bio ? '<label class="lkchk"><input type="checkbox" id="lkBioSet" checked> Unlock with ' + esc(bn()) + ' (passcode as fallback)</label>' : '') + msgEl
       + '<div class="lkbtns"><button type="button" class="lkb pri" id="lkNext">Next</button><button type="button" class="lkb" id="lkCancel">Cancel</button></div>');
     $('lkCancel').onclick = renderBox;
     $('lkNext').onclick = () => {
@@ -279,9 +280,9 @@
         if (useBio) {                                                 // one fingerprint touch turns it on (default, #31)
           const b = await call(id => N.lockBioOn(id));
           renderBox();
-          if (b.ok) return toast('App lock on, with fingerprint.');
+          if (b.ok) return toast('App lock on, with ' + bn() + '.');
           if (b.msg === 'cancelled') N.lockBioOff();
-          renderBox(); setMsg((b.msg === 'cancelled' ? 'Fingerprint not set up: only the passcode opens the app. ' : (b.msg || '') + ' ') + 'You can turn fingerprint unlock on above.');
+          renderBox(); setMsg((b.msg === 'cancelled' ? bn() + ' not set up: only the passcode opens the app. ' : (b.msg || '') + ' ') + 'You can turn ' + bn() + ' unlock on above.');
           return toast('App lock on.');
         }
         renderBox(); toast('App lock on.');
@@ -335,7 +336,9 @@
     };
   }
 
-  window.SRLock = { renderBox, showLock, genRec, toast };
+  /** The PC found Windows Hello / the fingerprint reader a moment after the start: ask for it now (#31). */
+  const bioReady = () => { renderBox(); if (SR.isLocked() && mode === '') { const li = info(); if (li.bioNow && !bioAsked && document.visibilityState === 'visible') { bioAsked = true; showLock(); setTimeout(bioUnlock, 250); } else showLock(); } };
+  window.SRLock = { renderBox, showLock, genRec, toast, bioReady };
   const start = () => { if (N && info().locked) showLock(); renderBox(); };
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
