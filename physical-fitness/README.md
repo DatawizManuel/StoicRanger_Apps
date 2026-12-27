@@ -1,4 +1,4 @@
-# Stoic Ranger - Physical Fitness (Android) 0.7.0
+# Stoic Ranger - Physical Fitness (Android) 0.7.1
 
 Shown as **SR_Physical Fitness** under the launcher icon (Stoic Ranger emblem on steel blue #3E5765). Package id
 `at.stoicranger.fitness`, signed with the same key as the other Stoic Ranger apps. Works offline; all data stays on the
@@ -6,6 +6,10 @@ phone unless you switch on the optional Nextcloud sync (the only use of the inte
 
 Functional fitness on a time budget: whole body, stronger, more flexible, healthy.
 
+- **0.7.1** (versionCode 9, 2026-12-27): app lock fix (same as Daily Thoughts 0.4.0). The APK is now built against
+  an API 34 android.jar, so the manifest keeps `dataExtractionRules`: moving to a new phone (Android 12+) copies only
+  db.json, never the lock settings. Lock settings that arrive without their Keystore key are dropped at start, so the
+  app can't stay locked for good. Build: put an API 34 android.jar in `$TOOLS` (default /home/user/tools).
 - **0.7.0** (versionCode 8, 2026-12-27):
   - **App lock** (remark #7), the same as SR Field Kit 0.10.0 and SR_Comms 0.3.0. Optional, off by default:
     Settings › *App lock*. Your own passcode (at least 6 characters, not starting with 00) opens the app on every start
@@ -123,7 +127,7 @@ phone is deleted unless it was deleted in an app (PF_Deleted / _Deleted). A copy
 
 ## Install the test build
 
-1. Copy `sr-physical-fitness-0.7.0-debug.apk` to the phone and open it in the Files app; allow installs from that app.
+1. Copy `sr-physical-fitness-0.7.1-debug.apk` to the phone and open it in the Files app; allow installs from that app.
 2. Play Protect may warn about an unknown app: *Install anyway* (debug build, Stoic Ranger test key).
 3. Open **SR_Physical Fitness**: Settings → Assessment → Create plan. Drinks and weight are on the Dashboard; start weight and goals under Settings › User profile.
 

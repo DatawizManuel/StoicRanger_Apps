@@ -70,3 +70,7 @@ No format change (still 2). The interval timer keeps its last free values in `ui
 ## App 0.7.0
 
 No format change (still 2). The app lock (remark #7) keeps its state outside db.json, in the Android SharedPreferences `pf-lock` (passcode and recovery-key copies of a random key, both encrypted with the Android Keystore key `pf-lock-ks`) and `pf-lock-bio` (fingerprint copy). Turning the lock off removes them; db.json is never touched. The "00" emergency wipe is the one deliberate exception to rule 1: it is opt-in with a warning and the passcode, and removes db.json, db.bak.json, backups/, the Nextcloud login (`storage` prefs and its Keystore key) and the lock on this phone only; data on Nextcloud stays.
+
+## App 0.7.1
+
+No format change (still 2). The manifest keeps `dataExtractionRules` again (API 34 build), so a device transfer copies only db.json. Lock prefs found without their Keystore key are cleared at start (the lock is then off); db.json is never touched.
