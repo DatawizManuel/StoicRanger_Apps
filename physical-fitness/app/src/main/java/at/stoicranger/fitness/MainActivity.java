@@ -49,6 +49,9 @@ public class MainActivity extends Activity {
     private byte[] pendingBytes;
     private WebView printView;   // kept alive until the print job has been laid out
     private static MainActivity current;   // for a storage setting pushed by a linked app while the app is open
+    private boolean locked = false, authRunning = false;   // app lock (0.7.0, remark #7)
+    private long stoppedAt = 0;
+    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
 
     /** A linked Stoic Ranger app pushed a newer storage setting (LinkProvider): tell the page. */
     static void storageChangedElsewhere() {
@@ -84,10 +87,42 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+        locked = Lock.isSet(this) && !Lock.open();     // a new process always starts locked
         if (state != null) web.restoreState(state);
         else web.loadUrl(ORIGIN + "/www/index.html" + ("dashboard".equals(getIntent().getStringExtra("open")) ? "#dashboard" : ""));
         new Thread(new Runnable() { @Override public void run() { DrinkReminder.schedule(MainActivity.this); } }).start();
     }
+
+    // ---------- app lock (0.7.0, remark #7; same as SR Field Kit 0.10.0) ----------
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (!authRunning && Lock.isSet(this) && (locked || !Lock.open()
+                || (stoppedAt > 0 && System.currentTimeMillis() - stoppedAt >= Lock.afterSec(this) * 1000L))) setLocked(true);
+        stoppedAt = 0;
+    }
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (!authRunning) stoppedAt = System.currentTimeMillis();
+    }
+    private void setLocked(boolean on) {
+        if (!on && Lock.isSet(this) && !Lock.open()) on = true;      // only the passcode, recovery key or fingerprint open
+        if (on) { Lock.close(); stopVoice(); }
+        locked = on;
+        if (web != null) web.evaluateJavascript(on ? "window.PF && PF.locked && PF.locked()" : "window.PF && PF.unlocked && PF.unlocked()", null);
+    }
+    /** "00" + passcode: wipe, then start again like a fresh install. */
+    private void wipeNow() {
+        locked = false;
+        stopVoice();
+        web.loadUrl("about:blank");
+        Lock.wipe(this);
+        web.clearCache(true);
+        web.clearHistory();
+        ui.postDelayed(new Runnable() { @Override public void run() { web.loadUrl(ORIGIN + "/www/index.html"); } }, 400);
+    }
+    private void lockCb(String cb, boolean ok, String msg) { callback(cb, ok, msg, null); }
 
     /** A drinking reminder was tapped while the app was open: show the Dashboard (drinks). */
     @Override
@@ -406,6 +441,80 @@ public class MainActivity extends Activity {
         }
 
         /** Interval timer (0.6.0): keep the screen on while it runs */
+        // ---------- app lock (0.7.0, remark #7): the page shows the lock screen, Java checks the passcode ----------
+        /** {set, open, locked, fails, blocked, max, wipe, newpc, after, bioAvail, bioOn, bioNow} – nothing secret. */
+        @JavascriptInterface
+        public String lockInfo() { try { return new JSONObject(Lock.info(MainActivity.this)).put("locked", locked).toString(); } catch (Exception e) { return "{}"; } }
+        @JavascriptInterface
+        public void lockNow() { ui.post(new Runnable() { @Override public void run() { if (Lock.isSet(MainActivity.this)) setLocked(true); } }); }
+        /** Turn the lock on. → PFNativeCallback(cb, {ok, msg}) */
+        @JavascriptInterface
+        public void lockSetup(final String cb, final String pc, final String rk) {
+            new Thread(new Runnable() { @Override public void run() {
+                final String r = Lock.setup(MainActivity.this, pc, rk);
+                ui.post(new Runnable() { @Override public void run() { if (r.contains("\"ok\":true")) locked = false; lockCb(cb, r.contains("\"ok\":true"), r); } });
+            }}, "lock").start();
+        }
+        /** One passcode attempt (wipe = 1 on the lock screen: "00" + passcode wipes when switched on).
+         *  → PFNativeCallback(cb, {ok, msg = {ok, wipe, fails, blocked, max}}); a wipe answers nothing: the app restarts. */
+        @JavascriptInterface
+        public void lockTry(final String cb, final String input, final int wipe) {
+            new Thread(new Runnable() { @Override public void run() {
+                final String r = Lock.attempt(MainActivity.this, input, wipe == 1);
+                ui.post(new Runnable() { @Override public void run() {
+                    if (r.contains("\"wipe\":true")) { wipeNow(); return; }
+                    if (r.contains("\"ok\":true")) { if (wipe == 1) setLocked(false); }
+                    else if (r.contains("\"blocked\":true")) setLocked(true);
+                    lockCb(cb, true, r);
+                }});
+            }}, "lock").start();
+        }
+        @JavascriptInterface
+        public void lockRecover(final String cb, final String rk) {
+            new Thread(new Runnable() { @Override public void run() {
+                final String r = Lock.recover(MainActivity.this, rk);
+                ui.post(new Runnable() { @Override public void run() { lockCb(cb, r.contains("\"ok\":true"), r); } });
+            }}, "lock").start();
+        }
+        /** New passcode (open only, also after the recovery key). Unlocks the screen when it was waiting for it. */
+        @JavascriptInterface
+        public void lockChange(final String cb, final String pc) {
+            new Thread(new Runnable() { @Override public void run() {
+                final String r = Lock.change(MainActivity.this, pc);
+                ui.post(new Runnable() { @Override public void run() { boolean ok = r.contains("\"ok\":true"); if (ok && locked) setLocked(false); lockCb(cb, ok, r); } });
+            }}, "lock").start();
+        }
+        @JavascriptInterface
+        public String lockSetRecovery(String rk) { return Lock.setRecovery(MainActivity.this, rk); }
+        @JavascriptInterface
+        public void lockWipeArm(boolean on) { Lock.setWipe(MainActivity.this, on); }
+        @JavascriptInterface
+        public void lockAfter(int sec) { Lock.setAfter(MainActivity.this, sec); }
+        /** Turn the lock off (the page asked for the passcode first). */
+        @JavascriptInterface
+        public void lockOff() { Lock.off(MainActivity.this); ui.post(new Runnable() { @Override public void run() { locked = false; } }); }
+        @JavascriptInterface
+        public void lockBioOn(final String cb) {
+            ui.post(new Runnable() { @Override public void run() {
+                authRunning = true;
+                Lock.bioOn(MainActivity.this, new Bio.Done() { @Override public void done(boolean ok, String msg) { authRunning = false; lockCb(cb, ok, msg); } });
+            }});
+        }
+        @JavascriptInterface
+        public void lockBioOff() { Lock.bioOff(MainActivity.this); }
+        /** Fingerprint on the lock screen → PFNativeCallback(cb, {ok, msg = "" | "cancelled" | "off" | "changed" | "blocked" | error}) */
+        @JavascriptInterface
+        public void lockBioUnlock(final String cb) {
+            ui.post(new Runnable() { @Override public void run() {
+                authRunning = true;
+                Lock.bioUnlock(MainActivity.this, new Bio.Done() { @Override public void done(boolean ok, String msg) {
+                    authRunning = false;
+                    if (ok) setLocked(false);
+                    lockCb(cb, ok, msg);
+                }});
+            }});
+        }
+
         @JavascriptInterface
         public void keepScreenOn(final boolean on) {
             runOnUiThread(new Runnable() { @Override public void run() {

@@ -34,6 +34,11 @@ public class Storage {
     static final String[] PEERS = { "at.rangebook.app", "at.stoicranger.gunsafe", "at.stoicranger.dailythoughts", "at.stoicranger.fieldkit" };
     private static final String PREFS = "storage", KEY_ALIAS = "pf-nextcloud-password";
 
+    /** Emergency wipe of the app lock (0.7.0): the Keystore key of the Nextcloud password goes too. */
+    static void forgetKey() {
+        try { KeyStore ks = KeyStore.getInstance("AndroidKeyStore"); ks.load(null); ks.deleteEntry(KEY_ALIAS); } catch (Exception ignored) { }
+    }
+
     private final SharedPreferences p;
     Storage(Context c) { p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
 

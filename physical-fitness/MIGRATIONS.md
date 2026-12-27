@@ -62,3 +62,11 @@ Everything of format 1, plus:
 ## App 0.5.0
 
 No format change (still 2). Plan › *Change start date* only rewrites `plans[].start` of the current block (with a new `at`, so sync and Excel merge pick it up). Sets are keyed by plan, week and session, so they keep belonging to the same sessions.
+
+## App 0.6.0
+
+No format change (still 2). The interval timer keeps its last free values in `ui.timer` (view state, not exported or synced); finished sets from the in-session timer are normal `sets` rows.
+
+## App 0.7.0
+
+No format change (still 2). The app lock (remark #7) keeps its state outside db.json, in the Android SharedPreferences `pf-lock` (passcode and recovery-key copies of a random key, both encrypted with the Android Keystore key `pf-lock-ks`) and `pf-lock-bio` (fingerprint copy). Turning the lock off removes them; db.json is never touched. The "00" emergency wipe is the one deliberate exception to rule 1: it is opt-in with a warning and the passcode, and removes db.json, db.bak.json, backups/, the Nextcloud login (`storage` prefs and its Keystore key) and the lock on this phone only; data on Nextcloud stays.

@@ -74,6 +74,10 @@
   let stack = [];
   PF.go = h => { location.hash = h; };
   PF.back = () => {
+    if (PF.isLocked && PF.isLocked()) {               // 0.7.0 app lock: nothing behind it can be reached; double Back closes
+      if (Date.now() - (PF._backAt || 0) < 2000) { PF._backAt = 0; return false; }
+      PF._backAt = Date.now(); PF.toast('Press back again to close'); return true;
+    }
     if (PF._sheet) { PF._sheet(); return true; }
     if (stack.length > 1) { history.back(); return true; }
     const h = (location.hash || '#today').slice(1).split('/')[0];

@@ -1,4 +1,4 @@
-# Stoic Ranger - Physical Fitness (Android) 0.6.0
+# Stoic Ranger - Physical Fitness (Android) 0.7.0
 
 Shown as **SR_Physical Fitness** under the launcher icon (Stoic Ranger emblem on steel blue #3E5765). Package id
 `at.stoicranger.fitness`, signed with the same key as the other Stoic Ranger apps. Works offline; all data stays on the
@@ -6,6 +6,19 @@ phone unless you switch on the optional Nextcloud sync (the only use of the inte
 
 Functional fitness on a time budget: whole body, stronger, more flexible, healthy.
 
+- **0.7.0** (versionCode 8, 2026-12-27):
+  - **App lock** (remark #7), the same as SR Field Kit 0.10.0 and SR_Comms 0.3.0. Optional, off by default:
+    Settings › *App lock*. Your own passcode (at least 6 characters, not starting with 00) opens the app on every start
+    and after the chosen time in the background (at once, 30 s (default), 1 min, 5 min); *Lock now* button.
+    Fingerprint for everyday unlocking (switchable; the passcode is needed once after a phone restart). 3 wrong
+    passcodes in a row: only the recovery key (24 characters, shown once when the lock is turned on) opens the app,
+    then a new passcode. Opt-in emergency wipe: "00" typed in front of the correct passcode on the lock screen wipes
+    the app on this phone (data and backups, Nextcloud login, settings, fingerprint key, the lock itself; drinking
+    reminders stop). Data already on your Nextcloud stays. Locking pauses a running timer. Back on the lock screen:
+    press twice to close.
+  - The lock only blocks the app: db.json on the phone is not encrypted (same decision as Field Kit, open to change)
+    and fitness.xlsx on Nextcloud stays plain Excel. The iPhone web app keeps its own password page instead.
+  - No data change. The lock lives in the app's private settings (pf-lock), not in db.json.
 - **0.6.0** (versionCode 7, 2026-12-25):
   - **Interval timer** (remark #6): Today › *Interval timer*, or *⏱ Timer* on every timed exercise of a session
     (holds, carries for time …), there already set as the plan says (sets, seconds, rest; per-side exercises run
@@ -110,7 +123,7 @@ phone is deleted unless it was deleted in an app (PF_Deleted / _Deleted). A copy
 
 ## Install the test build
 
-1. Copy `sr-physical-fitness-0.6.0-debug.apk` to the phone and open it in the Files app; allow installs from that app.
+1. Copy `sr-physical-fitness-0.7.0-debug.apk` to the phone and open it in the Files app; allow installs from that app.
 2. Play Protect may warn about an unknown app: *Install anyway* (debug build, Stoic Ranger test key).
 3. Open **SR_Physical Fitness**: Settings → Assessment → Create plan. Drinks and weight are on the Dashboard; start weight and goals under Settings › User profile.
 
@@ -122,6 +135,8 @@ phone is deleted unless it was deleted in an app (PF_Deleted / _Deleted). A copy
   The keystore is never committed.
 
 ## Tests
+
+- App lock: `bash tools/test-lock.sh` (JVM: PBKDF2, recovery key, 3 attempts, "00" wipe) and `node tools/test-lock-ui.mjs` (lock screen, Settings › App lock, Back, timer).
 
 - `node tools/test-app.mjs [screenshot dir]`: whole flow in light and dark (setup, assessment, plan, session log,
   swap, mobility, activity, settings change on a running plan, every view and every exercise page, Excel round trip
