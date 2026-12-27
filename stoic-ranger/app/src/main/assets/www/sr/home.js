@@ -166,6 +166,7 @@ function data(el) {
     ${SR.hasThoughtFavs() ? `<div class="card"><h3>Daily Thoughts</h3>
       <p class="note">Daily Thoughts is its own app again. Your ${arr(SR.thoughts.favs).length} favourite quotes are still kept on this device: save them as a file and bring it into the Daily Thoughts app (More › Bring in favourites).</p>
       <div class="stack"><button class="btn" id="dThoughts">Save favourite quotes for the Daily Thoughts app</button></div></div>` : ''}
+    <div class="card" id="lockCard"><h3>App lock</h3><div id="lockBox"></div></div>
     <div class="card"><h3>Appearance</h3>
       <div class="seg">${[['auto', 'Follow phone'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => `<a href="javascript:void 0" data-theme="${k}" class="${(d.settings.common.theme || 'auto') === k ? 'on' : ''}">${l}</a>`).join('')}</div></div>
     <div class="card"><h3>About</h3>
@@ -174,6 +175,7 @@ function data(el) {
       <p class="note">No account, no tracking: all entries stay on this device unless you export or share them.</p>
       <div class="row"><button class="btn warn" id="dWipe">Delete all data on this device</button></div></div>`;
   SR.wireData(el, toast);
+  if (window.SRLock) SRLock.renderBox();
   wireStorage(el);
   wireXlsx(el);
   wireDeleted(el);

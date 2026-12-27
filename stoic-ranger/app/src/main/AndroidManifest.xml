@@ -7,6 +7,9 @@
     <!-- Only when the user taps "Use my location" on a datasheet. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Optional fingerprint unlock of the app lock (1.7.0, remark #30). -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" />
 
     <!-- Link between the Stoic Ranger apps (SR Field Kit reads guns and loads, read-only, after its user allowed it).
          Signature level: only apps signed with the same key get it. Every Stoic Ranger app declares it. -->

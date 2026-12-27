@@ -3,7 +3,7 @@
 One app with three parts: **Gun Database**, **Training Log** and **Shooting Drills** share one database on the
 phone, kept in step with the shared **database.xlsx** (from 1.1.0). Daily Thoughts is its own app again (1.1.0). Name "Stoic Ranger Shooting" (from 1.2.0), launcher
 label "SR_Shooting", package id `at.rangebook.app` (the SR_Database id, so 1.0.0 is an update of SR_Database 0.6.0
-and keeps its data). Version 1.6.0, versionCode 17.
+and keeps its data). Version 1.7.0, versionCode 18.
 
 ## How it fits together
 
@@ -55,6 +55,24 @@ the Android WebDAV code (`DavHttp.java`, on the desktop JVM) and the app's sync 
 
 ## Versions
 
+- **1.7.0** (versionCode 18; Android, web, Windows and Linux 1.7.0; 2026-12-27): optional app lock (#30), the same
+  as SR Field Kit 0.10.0 and SR_Comms, so all Stoic Ranger apps behave alike. Off by default; Settings › App lock.
+  - Own passcode (at least 6 characters, not starting with 00) on every start and after the chosen time away from the
+    app (at once, 30 s, 1 min, 5 min); "Lock now". On Android also fingerprint for everyday unlocking (passcode once
+    after a phone restart). 3 wrong passcodes in a row: only the 24-character recovery key, then a new passcode.
+  - Opt-in emergency wipe: "00" + the passcode wipes SR Shooting on this device only (data, backups, sync state, the
+    database.xlsx link, the Nextcloud login, the Claude key, settings, the lock). Never Nextcloud, never the
+    database.xlsx file itself, never the other apps. The data is not encrypted: the lock keeps the app closed.
+  - Where it lives: Android `Lock.java` / `LockCore.java` / `Bio.java` (Keystore), Windows/Linux `windows/main.js`
+    (key copies also under DPAPI / the keyring), web app `web/native-web.js` (WebCrypto). Screens: `www/sr/lock.js`,
+    `www/sr/lockgate.js` (hides the page until the lock screen is up). Same key format everywhere (PBKDF2-SHA256
+    600,000 rounds, AES-256-GCM).
+  - iPhone web app: its one-time site password stays (asked once per device, before anything else); the app lock is
+    a second, own gate on every start. A wipe also forgets the site password, so it is asked again.
+  - Lock prefs without their Keystore key (a phone-to-phone transfer) are dropped instead of locking out for good
+    (same fix as SR Daily Thoughts 0.4.0); the backup rules copy no settings at all.
+  - Tests: `stoic-ranger/tools/test-lock.sh` (JVM), `node tools/test-lock-web.mjs` (web build), the lock part of
+    `windows/tools/test-desktop.mjs`.
 - **1.6.0** (versionCode 17; Android, web, Windows and Linux 1.6.0; 2026-12-22): Score a target, marking hits by hand (#29).
   - A tap next to an existing marker now **adds** a hole (overlapping holes in a tight group); before, any tap within
     1.8 × the bullet radius removed the marker. A marker is only picked by a tap on its own hole (at least 9 screen

@@ -73,6 +73,11 @@ final class Nextcloud {
 
     static String password(Context c) { String v = prefs(c).getString("pw", ""); return v.isEmpty() ? "" : decrypt(v); }
 
+    /** Emergency wipe of the app lock (1.7.0): the Keystore key goes too, so an old copy of the prefs can't be read. */
+    static void forgetKey() {
+        try { KeyStore ks = KeyStore.getInstance("AndroidKeyStore"); ks.load(null); ks.deleteEntry(KEY); } catch (Exception ignored) { }
+    }
+
     /* ---------- the password, encrypted with a Keystore key (AES-GCM) ---------- */
     private static SecretKey key() throws Exception {
         KeyStore ks = KeyStore.getInstance("AndroidKeyStore");

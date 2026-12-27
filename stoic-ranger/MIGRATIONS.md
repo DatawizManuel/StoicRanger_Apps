@@ -160,6 +160,12 @@ No schema change (`RB.SCHEMA` stays 5, `format` and database.xlsx as in 1.4.0; 1
 `targets` if it is not there, once (`settings.gundb.targetsAdded160 = true`, so a target the user deletes is not put
 back). Two shots through one hole are stored as two hits with the same X/Y, as any older version reads them.
 
+## Stoic Ranger Shooting 1.7.0
+
+No data change. The app lock (#30) keeps its own settings outside the database (Android prefs "sr-lock", the PC's
+config.json "lock", the web app's localStorage "sr.lock"); db.json and database.xlsx are as in 1.6.0, and 1.6.0 opens
+what 1.7.0 writes. Going back to 1.6.0 simply has no lock.
+
 ## Rules for a new schema version
 
 1. Bump `RB.SCHEMA` and add `RB.MIGRATIONS[<new>] = db => { … }`.

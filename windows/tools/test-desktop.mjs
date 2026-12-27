@@ -164,6 +164,53 @@ if (process.platform === 'linux') {
   await close(a);
 }
 
+// App lock (1.7.0, remark #30): same lock as Android, off by default; locked at every start; "At once" locks when the
+// window loses focus; "00" + passcode wipes this PC's copy only (never the database.xlsx file).
+{
+  const lcall = (pg, m, ...args) => pg.evaluate(([m, args]) => new Promise(res => {
+    const prev = window.SRNativeCallback;
+    window.SRNativeCallback = (id, r) => { if (id === 'tlk') { window.SRNativeCallback = prev; res(r); } else if (prev) prev(id, r); };
+    SRNative[m]('tlk', ...args);
+  }), [m, args]);
+  const info = pg => pg.evaluate(() => JSON.parse(SRNative.lockInfo()));
+  a = await launch({ SR_TEST: '1' });
+  let li = await info(a.page);
+  ok(!li.set && !li.locked, 'app lock: off by default');
+  const REC = 'ABCD-EFGH-JKLM-NPQR-STUV-WXYZ';
+  let r = await lcall(a.page, 'lockSetup', '246810', REC);
+  ok(r.ok && (await info(a.page)).set, 'app lock: turned on');
+  const raw = fs.readFileSync(path.join(USERDATA, 'config.json'), 'utf8');
+  ok(/"pc": "ss:/.test(raw) && !raw.includes('246810'), 'app lock: config.json holds only the key copy, encrypted with safeStorage, never the passcode');
+  await close(a);
+  a = await launch({ SR_TEST: '1' });
+  li = await info(a.page);
+  ok(li.locked && await a.page.evaluate(() => { const l = document.getElementById('srAppLock'); return !!(l && !l.hidden) && getComputedStyle(document.querySelector('#view')).visibility === 'hidden'; }), 'app lock: a new start is locked, the app is hidden');
+  r = await lcall(a.page, 'lockTry', '111111', 1);
+  ok(r.ok && JSON.parse(r.msg).fails === 1 && (await info(a.page)).locked, 'app lock: a wrong passcode is counted');
+  r = await lcall(a.page, 'lockTry', '246810', 1);
+  ok(JSON.parse(r.msg).ok && !(await info(a.page)).locked, 'app lock: the passcode opens');
+  await a.page.evaluate(() => SR.unlocked());
+  await a.page.evaluate(() => SRNative.lockAfter(0));
+  await a.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].emit('blur'));
+  await a.page.waitForTimeout(500);
+  ok((await info(a.page)).locked && await a.page.evaluate(() => SR.isLocked()), 'app lock: "At once" locks when another program comes to the front');
+  r = await lcall(a.page, 'lockRecover', REC.toLowerCase());
+  ok(r.ok && (await info(a.page)).newpc, 'app lock: the recovery key opens and asks for a new passcode');
+  r = await lcall(a.page, 'lockChange', '135790');
+  ok(r.ok && !(await info(a.page)).newpc, 'app lock: new passcode saved');
+  await a.page.evaluate(() => SRNative.lockWipeArm(true));
+  const xlsxBefore = fs.existsSync(XLSX_FILE) ? fs.readFileSync(XLSX_FILE) : null;
+  ok(fs.existsSync(path.join(USERDATA, 'data', 'db.json')), 'app lock: before the wipe the data is on this PC');
+  await a.page.evaluate(() => SRNative.lockNow());
+  await a.page.evaluate(() => SRNative.lockTry('tlk', '00135790', 1));
+  await a.page.waitForTimeout(3000);
+  const c = cfg();
+  const dbNow = fs.existsSync(path.join(USERDATA, 'data', 'db.json')) ? db() : null;
+  ok((!dbNow || !(dbNow.weapons || []).length) && !c.lock && !c.xlsx && !c.nc, '"00" + passcode wiped this PC\'s copy: data, lock, database.xlsx link, Nextcloud setting ' + JSON.stringify({ guns: dbNow && (dbNow.weapons || []).length, lock: !!c.lock, xlsx: c.xlsx, nc: !!c.nc }));
+  ok(!xlsxBefore || fs.readFileSync(XLSX_FILE).equals(xlsxBefore), 'the database.xlsx file itself is untouched');
+  await close(a);
+}
+
 fs.rmSync(T, { recursive: true, force: true });
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);
