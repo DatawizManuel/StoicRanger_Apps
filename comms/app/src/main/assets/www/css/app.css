@@ -139,3 +139,21 @@ label.f input, label.f select, textarea.f { min-height: 46px; border-radius: 10p
 #map { flex: 1; }
 .chk { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; border-radius: 12px; background: var(--s1); }
 .chk input { width: 22px; height: 22px; accent-color: var(--bronze); }
+
+/* 0.4.0: radio (Meshtastic), SOS, quick tiles, live sharing */
+.sosb { width: auto; min-width: 52px; padding: 0 12px; background: transparent; border: 1.5px solid var(--red); color: var(--red); font-weight: 700; letter-spacing: 1px; font-size: 14px; }
+.banner.sosbar { background: #3A1612; border-bottom: 1px solid var(--red); color: #FFD9D2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.banner.sosbar b { color: #fff; } .banner.sosbar .btn { min-height: 34px; font-size: 13px; padding: 0 12px; } .banner.sosbar .btns { margin-left: auto; gap: 6px; }
+.banner.sosbar .btn.line { border-color: #FFD9D2; color: #FFD9D2; } .banner.sosbar .btn.red { margin-left: auto; color: #fff; border-color: #fff; }
+.banner.livebar { display: flex; align-items: center; gap: 10px; border-left: 3px solid var(--bronze); }
+.banner.livebar .btn { margin-left: auto; min-height: 34px; font-size: 13px; padding: 0 14px; }
+.banner.mbar { border-left: 3px solid #6F9BB5; }
+.mtag { font-family: "Barlow Condensed", sans-serif; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; border-radius: 5px; padding: 0 5px; background: #6F9BB5; color: #111; }
+.timer.mesh { border-color: #6F9BB5; color: #9CC3DA; }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tile { min-height: 58px; border-radius: 12px; border: 1px solid var(--line2); background: var(--s2); font-weight: 600; font-size: 15px; padding: 6px 10px; }
+.bub.tilemsg { border: 1px solid var(--bronze); font-weight: 600; }
+.bub.sosmsg { background: #3A1612 !important; color: #FFD9D2 !important; border: 1px solid var(--red); font-weight: 600; }
+.grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .grid4 .btn { padding: 0; font-size: 14px; }
+.tlist { max-height: 38%; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--s1); border-top: 1px solid var(--line); }
+.chk.sosrow { border: 1px solid var(--red); }

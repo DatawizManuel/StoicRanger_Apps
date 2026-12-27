@@ -1,4 +1,4 @@
-# SR_Comms (Android) — 0.3.0
+# SR_Comms (Android) — 0.4.0
 
 "StoicRanger_Comms", launcher name **SR_Comms**, package `at.stoicranger.comms`. Secure messenger for a closed
 Stoic Ranger group (up to 100 people), like Signal or Threema, but on the group's own server: a Matrix homeserver
@@ -11,6 +11,35 @@ Guides (kept current and versioned with every change, Manuel 2026-12-15):
 
 ## Versions
 
+- **0.4.0** (versionCode 4, 2026-12-27): REMARKS #37 (Meshtastic) and the Comms part of #36 (team live positions).
+  The radio-audio route (#38, text as audio through Kenwood / POClink via FalconClaw) is not in it: Manuel's
+  FalconClaw test on 2026-12-27 failed, parked.
+  - Meshtastic radio as second channel, completely without internet: `Mesh.java` (BLE GATT client: scan with the
+    Meshtastic service filter, MTU 512, FromNum notify, ToRadio/FromRadio queue, auto-reconnect) only moves bytes;
+    the page does protobuf (`js/mesh.js`, field numbers checked against github.com/meshtastic/protobufs by
+    `tools/test-mesh-proto.sh`) and everything else (`js/radio.js`).
+  - Own encryption on top of Meshtastic (tweetnacl 1.0.3, public domain): every packet sealed with XSalsa20-Poly1305,
+    team key per group, X25519 key per pair for direct messages; Ed25519 signatures on SOS, SOS end, direct messages,
+    key renewals, roster and tiles. 10-byte readable header (version/type, key id, random message id, part), nonce =
+    SHA-512(header). Optional padding to 64/128/207 bytes. Port 256 (private app): the Meshtastic app sees nothing.
+  - Team key: made by a room admin of a "Nur Grün" group, sent as encrypted room event `at.stoicranger.comms.mesh_key`
+    (accepted only from green room admins); members publish `at.stoicranger.comms.mesh_id` (accepted only from green).
+    Renewed every 30 days and on "Funkgerät verloren"; members without server get it over the radio (sealed per
+    person, signed by the admin). Old key read for 7 more days. QR join in person (`SRMESH1:` / `SRMESH2:`) for people
+    without a Matrix account in that room ("nur Funk" chat).
+  - Radio setup through admin messages to the own node: owner `SR-xxxx`, EU_868 Long Fast hop limit 3, no own GPS
+    broadcasts, channel 0 "SR" with a 32-byte team channel key, position precision 0. Firmware check (2.5+).
+  - Channel choice: first way Server or Funk, automatic fall-back to the radio, per-chat override (Auto / Funk /
+    Server). Messages sent over the radio are copied into the Matrix room by their sender when the server is back
+    (marker `at.stoicranger.comms.mesh`, shown once).
+  - 8 quick tiles per team (admin-editable), SOS over server and radio (repeated every 30 s until 2 receipts, alarm
+    without content on the lock screen), radio silence (nothing is sent on any way), receipts, reachability, range
+    test (PING/PONG with SNR), radio battery and link-lost warnings.
+  - Live location 15 min / 1 h / 8 h / **permanent** (until "Stopp", survives a restart), valid only in the chat where
+    it was switched on, banner with Stopp; over the radio at most every 2/5/10/15 min and only after > 50 m movement.
+    Team map (server live locations + radio positions + SOS) on the offline map, list with distance and direction.
+  - Limits: no background service (the Bluetooth link lives only while SR_Comms runs; the platform-23 build tools
+    can't declare a foreground service type); not tested with a real radio; no iPhone yet (Bluefy test planned).
 - **0.3.0** (versionCode 3, 2026-12-22): REMARKS #28–#32.
   - Own passcode for the whole app (#31), asked at start and after 30 s in the background; replaces the phone-lock
     prompt. At least 6 characters, never starting with "00". The secret part of the stored state (session, crypto
@@ -63,6 +92,13 @@ Guides (kept current and versioned with every change, Manuel 2026-12-15):
   new passcode, change passcode, "00" wipe (device logged out on the server, nothing left locally), login again with
   the recovery key (cross-signing, trust levels and old messages back), vault folder following `moved.json`.
   `tools/test-lock.sh`: JVM test of the passcode core (`LockCore`, 21 checks).
+  0.4.0 adds (126 checks in all) the radio with simulated Meshtastic nodes (one per phone, only hearing their own
+  channel key): team key over the encrypted room (fake key from a non-admin ignored), mesh ids, pairing and radio
+  setup, text / long text in parts / tiles / direct message over the radio without server, receipts, SOS with
+  receipt and end, permanent live position over the radio + team map, range test, radio silence, copy into the room
+  when the server is back (no duplicates). `tools/test-mesh.mjs` / `tools/test-mesh-proto.sh`: protobuf codec checked
+  against Meshtastic's own .proto files with protobufjs, sealing/opening, signatures, padding, parts (50 checks).
+- **Not tested with a real Meshtastic radio yet** (Bluetooth pairing, GATT reads, admin messages on real firmware).
 - **Not tested on a real phone yet:** the Android shell (passcode lock screen and its Java side, fingerprint prompt, wipe on the phone, camera, notifications with the ntfy
   app, file picker, Nextcloud / Vault packages, map downloads, invite link), and the server on the Pi with Tailscale.
 - Taking over SR Field Kit's Nextcloud login needs the same signing key as Field Kit (this debug APK has another).
@@ -84,5 +120,6 @@ repository; `debug.keystore` is made locally and ignored by git.
 
 - `server/` – Pi package: `docker-compose.yml`, `homeserver.sr-comms.yaml`, `setup.sh`, `make-config.py`,
   `invite.sh`, `set-retention.sh`, `remove-user.sh`.
-- `app/` – Android shell (Java, no lambdas) and the app in `app/src/main/assets/www` (`js/app.js`, `js/native.js`).
+- `app/` – Android shell (Java, no lambdas; `Mesh.java` = Bluetooth link to the radio) and the app in
+  `app/src/main/assets/www` (`js/app.js`, `js/native.js`, `js/mesh.js` + `js/radio.js` for the radio, `lib/nacl-fast.min.js`).
 - `web-src/` – bundles the npm libraries into `www/lib`. `tools/` – build, icons, docs and tests. `docs/` – guides.

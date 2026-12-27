@@ -35,3 +35,13 @@ Future versions: new keys only; `prefs` gains new fields with defaults (`Object.
 `~/sr-comms/.env` (Postgres password, ntfy base URL, ports) and `~/sr-comms/data/` (Synapse config and signing key,
 Postgres database, ntfy cache). Back up both together (see the admin guide). Synapse migrates its own database when
 its image is updated; back up before every update.
+
+0.4.0 (radio, #37/#36): new secret state key `mesh` in `src-state` (sealed with the passcode master key like
+`session`): own radio identity (X25519 + Ed25519 key pairs), team keys per room (current + previous for 7 days),
+radio keys of green contacts, people joined by QR, messages that came or went over the radio (last 14 days, at most
+200 per chat), positions over the radio, SOS state, live shares to resume. New settings in `prefs`: `meshPrim`,
+`meshAuto`, `meshPad`, `silence`, `radioTeam`, `radioAddr`, `posIv`. Nothing is converted; an update from 0.3.0
+keeps everything. Live shares running in 0.3.0 are not resumed (they only lived in memory).
+On the server: new encrypted room events `at.stoicranger.comms.mesh_key` / `.mesh_id` and the content keys
+`at.stoicranger.comms.mesh` / `.sos` / `.tile` in messages; older apps ignore them (radio messages copied into the
+room show as normal text).

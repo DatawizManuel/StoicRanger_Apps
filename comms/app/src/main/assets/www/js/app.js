@@ -1,14 +1,18 @@
-/* SR_Comms 0.3.0 — secure group messenger for a closed Stoic Ranger group.
+/* SR_Comms 0.4.0 — secure group messenger for a closed Stoic Ranger group.
    Matrix (matrix-js-sdk + Rust crypto, always end-to-end encrypted) against the group's own Synapse on the Pi,
    reached through Tailscale. Trust levels: green = verified in person by QR, orange = verified in a live call by
    comparing 7 symbols, grey = not verified (gets no keys). Everything the page keeps is in memory or in the encrypted
    crypto store (IndexedDB, key from the Android Keystore); small state goes through N.stateGet/N.stateSet.
    0.3.0: own passcode for the whole app (#31) with the recovery key (Matrix secret storage + key backup on the Pi,
    encrypted with that key), 3 wrong passcodes → recovery key (#29), optional "00" emergency wipe (#30), fingerprint
-   switchable (#32), vault folder selectable and moved vaults followed (#28). */
+   switchable (#32), vault folder selectable and moved vaults followed (#28).
+   0.4.0: Meshtastic radio as second channel (#37, js/radio.js + js/mesh.js): fallback or first choice, quick tiles,
+   SOS over server and radio, radio silence, team key over the encrypted room or by QR, range test; live location
+   15 min / 1 h / 8 h / permanent, only in the chat where it was switched on, team map (#36, Comms part). */
 import { sdk, cryptoApi, jsQR, qrcode } from '../lib/mx.js';
+import { makeRadio, PERM } from './radio.js';
 
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 const T = sdk.EventType || {};
 const NS = 'at.stoicranger.comms';
 const EV_GREEN_ONLY = NS + '.green_only';          // room state {enabled: bool}
@@ -30,6 +34,8 @@ const ICON = {
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
   shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>', plus: '<path d="M12 5v14M5 12h14"/>',
   clip: '<path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/>', send: '<path d="M4 12l16-8-6 16-3-7z"/>',
+  tiles: '<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
+  radio: '<rect x="7" y="7" width="10" height="15" rx="2"/><path d="M10 7V2M10 12h4M10 16h4"/>', map: '<path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
   group: '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M21 20a6 6 0 0 0-4-5.7"/>',
 };
 const icon = (n, cls) => `<svg viewBox="0 0 24 24" aria-hidden="true"${cls ? ` class="${cls}"` : ''}>${ICON[n]}</svg>`;
@@ -61,7 +67,8 @@ const S = {
   get(k, d) { try { const v = N.stateGet(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { N.stateSet(k, v == null ? null : JSON.stringify(v)); },
 };
-let prefs = Object.assign({ keyboard: true, receipts: false, retention: 1, mapsWifi: true }, S.get('prefs', {}));
+let prefs = Object.assign({ keyboard: true, receipts: false, retention: 1, mapsWifi: true,
+  meshPrim: 'lte', meshAuto: true, meshPad: false, silence: false, radioTeam: '', radioAddr: '', posIv: 5 }, S.get('prefs', {}));
 let levels = {};                                  // userId → 'green' | 'orange' | 'grey' (manual downgrade); loaded after unlock
 const savePrefs = () => S.set('prefs', prefs);
 const saveLevels = () => { S.set('levels', levels); backupLevels(); };
@@ -70,6 +77,7 @@ function loadSecrets() {
   session = S.get('session', null); levels = S.get('levels', {}) || {};
   seenTx.clear(); for (const t of S.get('seenTx', []) || []) seenTx.add(t);
   const k = S.get('ssss', null); ssss = k && k.id && k.key ? { id: k.id, key: unb64any(k.key) } : null;
+  radio.load();
 }
 
 /* ---------------------------------------------------------------- navigation and the Back button */
@@ -132,6 +140,7 @@ async function startClient(pw) {
   cr.globalBlacklistUnverifiedDevices = true;            // keys only for devices of verified people (#8)
   client.on(sdk.ClientEvent.Sync, (st) => { syncState = st; if (st === 'PREPARED' || st === 'SYNCING' || st === 'ERROR') scheduleRender(); });
   client.on(sdk.RoomEvent.Timeline, onTimeline);
+  client.on(sdk.MatrixEventEvent.Decrypted, (ev) => { const r = client.getRoom(ev.getRoomId()); if (r) radio.onMatrixEvent(ev, r); });
   client.on(sdk.RoomEvent.MyMembership, (room, m) => { scheduleRender(); });
   client.on(sdk.RoomStateEvent.Events, () => scheduleRender());
   client.on(sdk.MatrixEventEvent.Decrypted, () => scheduleRender());
@@ -142,6 +151,7 @@ async function startClient(pw) {
   syncedAt = 0;
   await new Promise(res => { if (client.isInitialSyncComplete()) return res(); const f = st => { if (st === 'PREPARED' || st === 'ERROR') { client.off(sdk.ClientEvent.Sync, f); res(); } }; client.on(sdk.ClientEvent.Sync, f); });
   syncedAt = Date.now();
+  for (const r of client.getRooms()) for (const ev of r.getLiveTimeline().getEvents()) if (!ev.isEncrypted() || ev.getClearContent()) radio.onMatrixEvent(ev, r);
   // Cross-signing (without it nobody can verify us) and, since 0.3.0, the recovery key and the own passcode.
   if (N.lockInfo().set) {
     if (!(await cr.isCrossSigningReady())) { try { await cr.bootstrapCrossSigning({ authUploadDeviceSigningKeys: authWith(pw) }); } catch (e) { console.warn('cross-signing', e); } }
@@ -151,6 +161,7 @@ async function startClient(pw) {
   setupPush();
   expiryLoop();
   home();
+  radio.start(); resumeLives();
 }
 function askPassword(text) {
   return new Promise(res => {
@@ -371,6 +382,7 @@ function richRule(room) {
 const hidden = new Set();   // event ids hidden after their time ran out
 function onTimeline(ev, room, toStart) {
   if (toStart || !room) return;
+  if (!ev.isEncrypted()) radio.onMatrixEvent(ev, room);
   const me = client.getUserId();
   if (ev.getSender() !== me && ev.getType() === 'm.room.encrypted' || ev.getType() === 'm.room.message') {
     const t = top();
@@ -420,6 +432,7 @@ function latestContent(room, ev) {
 }
 async function sendContent(room, c, timerMs) {
   const r = sendRule(room); if (!r.ok) { toast(r.why); return null; }
+  if (prefs.silence && !c[radio.KEY_SOS]) { toast('Funkstille ist an: nichts wird gesendet.'); return null; }
   if (timerMs) c[KEY_EXPIRES] = Date.now() + timerMs;
   try { return await client.sendEvent(room.roomId, 'm.room.message', c); }
   catch (e) { toast('Nicht gesendet: ' + errText(e)); return null; }
@@ -453,7 +466,8 @@ function render() {
   const draft = $('draft') ? $('draft').value : null;
   const fn = SCREENS[t.name] || SCREENS.list;
   if (t.name === 'chat' && app.dataset.screen === 'chat' + t.roomId && $('msgs')) { updateChat(t, atBottom); return; }
-  if (t.name === 'map' && app.dataset.screen === 'map' + t.key) return;
+  if (t.name === 'mchat' && app.dataset.screen === 'mchat' + t.roomId && $('msgs')) { radio.mchatUpdate(t); return; }
+  if ((t.name === 'map' || t.name === 'tmap') && app.dataset.screen === t.name + (t.roomId || t.key || '')) { if (t.name === 'tmap') drawTeamPoints(t); return; }
   if (GATES.includes(t.name) && app.dataset.screen === t.name) return;   // setup screens: keep what was typed
   app.dataset.screen = t.name + (t.roomId || t.key || '');
   app.innerHTML = fn(t);
@@ -556,11 +570,13 @@ SRC.invite = function (server, code) { if (session) { toast('Du bist schon angem
 SCREENS.list = () => {
   const list = rooms().map(r => ({ r, l: lastText(r) })).sort((a, b) => (b.r.getMyMembership() === 'invite') - (a.r.getMyMembership() === 'invite') || b.l.ts - a.l.ts);
   const st = syncState === 'SYNCING' || syncState === 'PREPARED' ? ['on', 'Verbunden · geschlossener Server'] : syncState === 'RECONNECTING' || syncState === 'ERROR' ? ['off', 'Keine Verbindung zum Server (Tailscale an?)'] : ['', 'Verbinde…'];
+  if (radio.isReady()) st[1] += radio.channelOk() ? ' · Funk bereit' : ' · Funkgerät verbunden';
   return `<div class="screen">
   <div class="bar"><div class="brand"><img src="img/emblem.svg" alt=""><div style="min-width:0"><div class="name">SR_Comms</div><div class="sub"><span class="dot ${st[0]}"></span>${esc(st[1])}</div></div></div>
     <button class="ib" id="bLock" aria-label="App sperren">${icon('lock')}</button><button class="ib" id="bSet" aria-label="Einstellungen">${icon('gear')}</button></div>
   <div class="legend"><span><i class="lg" style="background:var(--green)"></i>Grün: persönlich</span><span><i class="lg" style="background:var(--orange)"></i>Orange: per Anruf</span><span><i class="lg" style="background:var(--grey)"></i>Grau: offen</span></div>
-  <div class="scroll" style="padding-bottom:90px">${list.length ? list.map(({ r, l }) => {
+  ${radio.listTop()}
+  <div class="scroll" style="padding-bottom:90px">${radio.listRows()}${list.length ? list.map(({ r, l }) => {
     const dm = isDM(r), inv = r.getMyMembership() === 'invite', p = dm ? dmPartner(r) : null, lv = dm && p ? level(p) : null;
     const unread = r.getUnreadNotificationCount ? r.getUnreadNotificationCount('total') : 0;
     return `<button class="row" data-room="${esc(r.roomId)}"><div class="av ${dm ? 'lv-' + lv : 'lv-group'}">${esc(initials(roomName(r)))}</div>
@@ -574,6 +590,8 @@ MOUNT.list = () => {
   $('bSet').onclick = () => go('settings');
   $('bAdd').onclick = () => addSheet();
   app.querySelectorAll('[data-room]').forEach(b => b.onclick = () => openRoom(b.dataset.room));
+  app.querySelectorAll('[data-mroom]').forEach(b => b.onclick = () => go('mchat', { roomId: b.dataset.mroom }));
+  radio.mountSos(app);
 };
 async function openRoom(roomId) {
   const r = client.getRoom(roomId); if (!r) return;
@@ -843,11 +861,14 @@ SCREENS.chat = (t) => {
     <button class="grow" id="cInfo" style="border:0;background:transparent;display:flex;align-items:center;gap:10px;text-align:left;padding:0;min-height:44px">
       <span class="av sm ${dm ? 'lv-' + lv : 'lv-group'}">${esc(initials(roomName(room)))}</span>
       <span style="min-width:0"><span class="ttl" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(roomName(room))}</span><span class="sub2 ${dm ? 't-' + lv : ''}" style="display:block">${esc(sub)}</span></span></button>
+    <button class="ib sosb" id="cSos" aria-label="SOS">SOS</button>
     <button class="ib flat bronze" id="cShield" aria-label="Sicherheit und Mitglieder">${icon(dm ? 'shield' : 'group')}</button></div>
   <div id="cBanner"></div>
   <div id="msgs"></div>
   <div class="composer">
     <button class="ib flat" id="cAttach" aria-label="Anhängen">${icon('clip')}</button>
+    <button class="ib flat" id="cTiles" aria-label="Schnellnachricht">${icon('tiles')}</button>
+    <button class="timer" id="cCh" aria-label="Weg"></button>
     <button class="timer" id="cTimer" aria-label="Sichtbarkeit"></button>
     <textarea id="draft" rows="1" placeholder="Nachricht"></textarea>
     <button class="ib send" id="cSend" aria-label="Senden">${icon('send')}</button>
@@ -859,29 +880,48 @@ MOUNT.chat = (t) => {
   $('cInfo').onclick = $('cShield').onclick = () => go('info', { roomId: t.roomId });
   $('cAttach').onclick = () => attachSheet(room);
   $('cTimer').onclick = () => { msgTimer = (msgTimer + 1) % TIMERS.length; drawTimer(); };
+  msgCh = 'auto';
+  $('cCh').onclick = () => { msgCh = { auto: 'mesh', mesh: 'lte', lte: 'auto' }[msgCh]; drawTimer(); };
+  $('cTiles').onclick = () => radio.tilesSheet(room, msgCh);
+  $('cSos').onclick = () => radio.sos(room);
   const d = $('draft');
   d.oninput = () => { d.style.height = 'auto'; d.style.height = Math.min(140, d.scrollHeight) + 'px'; };
   $('cSend').onclick = async () => {
     const text = d.value.trim(); if (!text) return;
     const ms = TIMERS[msgTimer][1];
     d.value = ''; d.style.height = 'auto';
-    const r = await sendContent(room, { msgtype: 'm.text', body: text }, ms);
+    const r = await radio.sendText(room, text, msgCh, { timerMs: ms });
     if (!r) d.value = text;
     msgTimer = 0; drawTimer();
   };
   drawTimer();
   updateChat(t, true);
 };
-function drawTimer() { const b = $('cTimer'); if (!b) return; b.innerHTML = `<small>sichtbar</small>${TIMERS[msgTimer][0]}`; b.classList.toggle('set', msgTimer > 0); }
+function drawTimer() {
+  const b = $('cTimer'); if (!b) return; b.innerHTML = `<small>sichtbar</small>${TIMERS[msgTimer][0]}`; b.classList.toggle('set', msgTimer > 0);
+  const c = $('cCh'); if (!c) return; const room = client.getRoom(top().roomId);
+  const now = room ? radio.pick(room, msgCh) : 'lte';
+  c.innerHTML = `<small>${msgCh === 'auto' ? 'Weg: Auto' : 'Weg'}</small>${{ lte: 'Server', mesh: 'Funk', none: 'keiner', silence: 'Stille' }[now]}`;
+  c.classList.toggle('set', msgCh !== 'auto'); c.classList.toggle('mesh', now === 'mesh');
+}
+let msgCh = 'auto';                     // 'auto' | 'mesh' | 'lte' for the next messages in this chat
 function updateChat(t, toBottom) {
   const room = client.getRoom(t.roomId); if (!room) return;
   const rule = sendRule(room);
-  $('cBanner').innerHTML = rule.ok ? (isDM(room) && level(dmPartner(room)) === 'orange' ? `<div class="banner t-orange">Vorläufig (Orange). Für Grün bei nächster Gelegenheit persönlich per QR bestätigen.</div>` : '') : `<div class="banner t-red">${esc(rule.why)}</div>`;
-  ['draft', 'cSend', 'cAttach', 'cTimer'].forEach(id => { const e = $(id); if (e) e.disabled = !rule.ok; });
+  const L = lives.get(room.roomId);
+  $('cBanner').innerHTML = radio.chatBanner(room) + (L ? `<div class="banner livebar">Du teilst deinen Standort in diesem Chat · ${L.until >= PERM ? 'dauerhaft, bis du stoppst' : 'noch ' + fmtLeft(L.until - Date.now())}<button class="btn red" id="cLiveStop">Stopp</button></div>` : '') +
+    (rule.ok ? (isDM(room) && level(dmPartner(room)) === 'orange' ? `<div class="banner t-orange">Vorläufig (Orange). Für Grün bei nächster Gelegenheit persönlich per QR bestätigen.</div>` : '') : `<div class="banner t-red">${esc(rule.why)}</div>`);
+  radio.mountSos($('cBanner'));
+  if ($('cLiveStop')) $('cLiveStop').onclick = () => stopLiveRoom(room.roomId);
+  ['draft', 'cSend', 'cAttach', 'cTimer', 'cTiles', 'cCh'].forEach(id => { const e = $(id); if (e) e.disabled = !rule.ok; });
+  drawTimer();
   if ($('draft')) $('draft').placeholder = rule.ok ? 'Nachricht' : 'Erst bestätigen';
   const evs = visibleEvents(room); const me = client.getUserId(); const dm = isDM(room);
   const box = $('msgs');
-  box.innerHTML = `<div class="pill">Ende-zu-Ende-verschlüsselt · Gruppenschlüssel wechselt täglich</div>` + evs.map(ev => msgHtml(room, ev, me, dm)).join('');
+  const meshIds = new Set(); for (const ev of evs) { const c = ev.getContent(); if (c && c[radio.KEY_MESH] && c[radio.KEY_MESH].id) meshIds.add(c[radio.KEY_MESH].id); }
+  const items = evs.map(ev => ({ ts: ev.getTs(), html: msgHtml(room, ev, me, dm) })).concat(radio.chatItems(room.roomId, meshIds).map(m => ({ ts: m.ts, html: radio.msgHtml(m, room) })));
+  items.sort((a, b) => a.ts - b.ts);
+  box.innerHTML = `<div class="pill">Ende-zu-Ende-verschlüsselt · Gruppenschlüssel wechselt täglich</div>` + items.map(i => i.html).join('');
   box.querySelectorAll('[data-act]').forEach(b => b.onclick = () => msgAction(room, b.dataset.act, b.dataset.ev));
   if (toBottom) box.scrollTop = box.scrollHeight;
   const last = evs[evs.length - 1];
@@ -908,10 +948,10 @@ function msgHtml(room, ev, me, dm) {
       <button class="btn" data-act="vault" data-ev="${id}">Entschlüsseln und öffnen</button>${tm}</div></div>`;
   }
   if (c.msgtype === 'm.location') {
-    const g = parseGeo(c.geo_uri); const live = c[KEY_LIVE]; const left = live ? live - Date.now() : 0;
+    const g = parseGeo(c.geo_uri); const live = c[KEY_LIVE]; const left = live ? live - Date.now() : 0; const perm = live >= PERM;
     return `<div class="m ${mine ? 'me' : ''}"><div class="card">
       <div class="minimap" data-act="map" data-ev="${id}"><div class="grid"></div><div class="pin" style="background:${live && left > 0 ? 'var(--bronze)' : 'var(--green)'}"></div><div class="info">Karte öffnen</div></div>
-      <div class="body">${who}<div class="kind" style="color:${live && left > 0 ? 'var(--bronze)' : 'var(--green)'}">${live ? (left > 0 ? 'Live-Standort · noch ' + fmtLeft(left) : 'Live-Standort beendet') : 'Standort'}</div>
+      <div class="body">${who}<div class="kind" style="color:${live && left > 0 ? 'var(--bronze)' : 'var(--green)'}">${live ? (left > 0 ? (perm ? 'Live-Standort · dauerhaft' : 'Live-Standort · noch ' + fmtLeft(left)) : 'Live-Standort beendet') : 'Standort'}</div>
       <div class="coords">${g ? g.lat.toFixed(5) + ', ' + g.lon.toFixed(5) + (g.acc ? ' · ±' + Math.round(g.acc) + ' m' : '') : '?'}</div>
       <div class="btns" style="margin-top:6px"><button class="btn line" data-act="copy" data-ev="${id}" style="min-height:36px;font-size:13px">Position kopieren</button><button class="btn line" data-act="geo" data-ev="${id}" style="min-height:36px;font-size:13px">In Karten-App</button></div>
       ${mine && live && left > 0 ? `<button class="btn red" data-act="stoplive" data-ev="${id}" style="min-height:36px;margin-top:6px">Teilen beenden</button>` : ''}${tm}</div></div></div>`;
@@ -920,7 +960,9 @@ function msgHtml(room, ev, me, dm) {
     return `<div class="m ${mine ? 'me' : ''}"><div class="card vault" style="border-color:var(--line2)">${who}<div class="kind" style="color:var(--muted)">Datei</div><div class="fn">${esc(c.body)}</div><div class="sub2">${fmtSize((c.info && c.info.size) || 0)}</div>
       <div class="btns"><button class="btn line" data-act="fopen" data-ev="${id}">Öffnen</button><button class="btn line" data-act="fsave" data-ev="${id}">Speichern</button></div>${tm}</div></div>`;
   }
-  return `<div class="m ${mine ? 'me' : ''}"><div class="bub">${who}${esc(c.body || '')}${tm}</div></div>`;
+  if (c[radio.KEY_SOS]) return `<div class="m ${mine ? 'me' : ''}"><div class="bub sosmsg">${who}${esc(c.body || '')}${tm}</div></div>`;
+  const via = c[radio.KEY_MESH] ? `<div class="tm"><span class="mtag mesh">Funk</span> gesendet ${fmtTime(c[radio.KEY_MESH].ts || ev.getTs())}</div>` : '';
+  return `<div class="m ${mine ? 'me' : ''}"><div class="bub ${c[radio.KEY_TILE] != null ? 'tilemsg' : ''}">${who}${esc(c.body || '')}${via}${tm}</div></div>`;
 }
 async function msgAction(room, act, evId) {
   const ev = room.findEventById(evId); if (!ev) return;
@@ -931,7 +973,7 @@ async function msgAction(room, act, evId) {
     if (act === 'geo') return N.openGeo(g.lat, g.lon, displayName(ev.getSender(), room));
     return go('map', { key: evId, roomId: room.roomId, lat: g.lat, lon: g.lon, label: displayName(ev.getSender(), room) });
   }
-  if (act === 'stoplive') return stopLive(room, ev);
+  if (act === 'stoplive') { const L = lives.get(room.roomId); if (L && L.eventId === evId) return stopLiveRoom(room.roomId); return stopLive(room, ev); }
   if (act === 'vault') return openVault(c[EV_VAULT]);
   if (act === 'fopen' || act === 'fsave') {
     busy(true, 'Datei wird geladen…');
@@ -1085,45 +1127,84 @@ function locationSheet(room) {
   sheet(`<h2>Standort teilen</h2><div class="note">Ende-zu-Ende-verschlüsselt. Die Karte kommt offline vom Handy, kein fremder Kartendienst sieht deinen Ort.</div>
     <button class="choice" data-a="now"><b>Aktuellen Standort senden</b><small>Einmalig</small></button>
     <div class="sec" style="padding:8px 4px 0">Live teilen für</div>
-    <div class="grid3"><button class="btn line" data-m="15">15 Min</button><button class="btn line" data-m="60">1 Std</button><button class="btn line" data-m="480">8 Std</button></div>
-    <div class="note">Live: Die Position wird jede Minute aktualisiert, solange SR_Comms offen ist.</div>
+    <div class="grid4"><button class="btn line" data-m="15">15 Min</button><button class="btn line" data-m="60">1 Std</button><button class="btn line" data-m="480">8 Std</button><button class="btn line" data-m="-1">Dauerhaft</button></div>
+    <div class="note">Live gilt nur in diesem Chat. „Dauerhaft“ läuft, bis du „Stopp“ tippst, auch nach einem Neustart von SR_Comms. Über den Server jede Minute, über Funk höchstens alle ${prefs.posIv || 5} Min und nur nach mehr als 50 m Bewegung. Nur solange SR_Comms läuft.</div>
     <button class="btn line" data-a="x">Abbrechen</button>`, (el, close) => {
     el.querySelector('[data-a=x]').onclick = close;
     el.querySelector('[data-a=now]').onclick = () => { close(); shareLocation(room, 0); };
-    el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { close(); shareLocation(room, +b.dataset.m * 60e3); });
+    el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { close(); shareLocation(room, +b.dataset.m < 0 ? -1 : +b.dataset.m * 60e3); });
   });
 }
 async function getPos() {
   const p = await N.askLocation(); if (!p.ok) throw new Error('Ohne Standort-Erlaubnis geht das nicht.');
-  return new Promise((res, rej) => navigator.geolocation.getCurrentPosition(x => res({ lat: x.coords.latitude, lon: x.coords.longitude, acc: x.coords.accuracy }), e => rej(new Error(e.message || 'kein GPS')), { enableHighAccuracy: true, timeout: 20000, maximumAge: 10000 }));
+  return new Promise((res, rej) => navigator.geolocation.getCurrentPosition(x => res({ lat: x.coords.latitude, lon: x.coords.longitude, acc: x.coords.accuracy, alt: x.coords.altitude || 0 }), e => rej(new Error(e.message || 'kein GPS')), { enableHighAccuracy: true, timeout: 20000, maximumAge: 10000 }));
 }
 const geoUri = g => `geo:${g.lat.toFixed(6)},${g.lon.toFixed(6)};u=${Math.round(g.acc || 0)}`;
+const locContent = (g, until) => { const c = { msgtype: 'm.location', body: (until ? 'Live-Standort' : 'Standort') + ' ' + g.lat.toFixed(5) + ', ' + g.lon.toFixed(5), geo_uri: geoUri(g), 'org.matrix.msc3488.location': { uri: geoUri(g) }, 'org.matrix.msc3488.ts': Date.now() }; if (until) c[KEY_LIVE] = until; return c; };
+/** Live shares, one per chat: roomId → {eventId (Matrix event, null while only on the radio), until, t, g}. Kept in the
+    encrypted 'mesh' state, so "permanent" survives a restart. */
 const lives = new Map();
+function saveLives() { const M = radio.M; if (!M) return; M.lives = {}; for (const [k, v] of lives) M.lives[k] = { eventId: v.eventId, until: v.until }; radio.save(); }
+/** ms: 0 once, > 0 live for ms, -1 live until switched off */
 async function shareLocation(room, ms) {
+  if (prefs.silence) { toast('Funkstille ist an: kein Standort wird gesendet.'); return; }
   busy(true, 'Standort wird bestimmt…');
   try {
     const g = await getPos(); busy(false);
-    const c = { msgtype: 'm.location', body: (ms ? 'Live-Standort' : 'Standort') + ' ' + g.lat.toFixed(5) + ', ' + g.lon.toFixed(5), geo_uri: geoUri(g), 'org.matrix.msc3488.location': { uri: geoUri(g) }, 'org.matrix.msc3488.ts': Date.now() };
-    if (ms) c[KEY_LIVE] = Date.now() + ms;
-    const r = await sendContent(room, c, TIMERS[msgTimer][1]);
-    if (r && ms) startLive(room, r.event_id, Date.now() + ms);
+    const until = ms < 0 ? PERM : ms ? Date.now() + ms : 0;
+    if (until && lives.has(room.roomId)) await stopLiveRoom(room.roomId);
+    let eventId = null;
+    if (radio.pick(room, 'auto') === 'mesh') {
+      if (!radio.sendPos(room, g)) { toast('Über Funk nicht möglich.'); return; }
+      toast(until ? 'Live-Standort läuft über Funk.' : 'Standort über Funk gesendet.');
+    } else {
+      const r = await sendContent(room, locContent(g, until), until >= PERM ? 0 : TIMERS[msgTimer][1]);
+      if (!r) return;
+      eventId = r.event_id;
+      if (until && radio.meshOk(room) && prefs.meshPrim === 'mesh') radio.livePos(room, g);
+    }
+    if (until) startLive(room.roomId, eventId, until, g);
   } catch (e) { busy(false); toast(e.message || String(e)); }
 }
-function startLive(room, eventId, until) {
+function startLive(roomId, eventId, until, g) {
+  const L = { eventId, until, t: 0, g: g || null }; lives.set(roomId, L); saveLives(); scheduleRender();
   const tick = async () => {
-    if (!lives.has(eventId)) return;
-    if (Date.now() > until) { lives.delete(eventId); return; }
-    try { const g = await getPos(); await editLocation(room, eventId, g, until); } catch (e) { }
-    lives.set(eventId, setTimeout(tick, 60e3));
+    if (lives.get(roomId) !== L) return;
+    if (Date.now() > L.until) { lives.delete(roomId); saveLives(); scheduleRender(); return; }
+    const room = client && client.getRoom(roomId);
+    if (!prefs.silence && room) {
+      try {
+        const g2 = await getPos(); L.g = g2;
+        if (radio.lteUp()) {
+          if (L.eventId) await editLocation(room, L.eventId, g2, L.until);
+          else { const r = await sendContent(room, locContent(g2, L.until), 0); if (r) { L.eventId = r.event_id; saveLives(); } }
+        }
+        if (radio.meshOk(room) && (prefs.meshPrim === 'mesh' || !radio.lteUp())) radio.livePos(room, g2);
+      } catch (e) { }
+    }
+    if (lives.get(roomId) === L) L.t = setTimeout(tick, 60e3);
   };
-  lives.set(eventId, setTimeout(tick, 60e3));
+  L.t = setTimeout(tick, 60e3);
+}
+function resumeLives() {
+  const M = radio.M; if (!M || !M.lives) return;
+  for (const [roomId, l] of Object.entries(M.lives)) if (l.until > Date.now() && !lives.has(roomId) && client.getRoom(roomId)) startLive(roomId, l.eventId, l.until);
 }
 async function editLocation(room, eventId, g, until) {
   const nc = { msgtype: 'm.location', body: 'Live-Standort ' + g.lat.toFixed(5) + ', ' + g.lon.toFixed(5), geo_uri: geoUri(g), [KEY_LIVE]: until, 'org.matrix.msc3488.location': { uri: geoUri(g) } };
   await client.sendEvent(room.roomId, 'm.room.message', { msgtype: 'm.location', body: '* ' + nc.body, geo_uri: nc.geo_uri, 'm.new_content': nc, 'm.relates_to': { rel_type: 'm.replace', event_id: eventId } });
 }
+async function stopLiveRoom(roomId) {
+  const L = lives.get(roomId); if (!L) return;
+  clearTimeout(L.t); lives.delete(roomId); saveLives(); scheduleRender();
+  const room = client.getRoom(roomId);
+  if (L.eventId && room) {
+    const ev = room.findEventById(L.eventId); const g = L.g || (ev && parseGeo(latestContent(room, ev).geo_uri)) || { lat: 0, lon: 0 };
+    try { await editLocation(room, L.eventId, g, Date.now() - 1); } catch (e) { toast(errText(e)); }
+  }
+  toast('Standort teilen beendet.');
+}
 async function stopLive(room, ev) {
-  const t = lives.get(ev.getId()); if (t) clearTimeout(t); lives.delete(ev.getId());
   const c = latestContent(room, ev); const g = parseGeo(c.geo_uri) || { lat: 0, lon: 0 };
   try { await editLocation(room, ev.getId(), g, Date.now() - 1); } catch (e) { toast(errText(e)); }
 }
@@ -1151,6 +1232,36 @@ MOUNT.map = async (t) => {
     if (me) FKMap.setMe(map, me);
   } catch (e) { $('map').innerHTML = `<div class="empty">Karte nicht ladbar: ${esc(e.message || e)}</div>`; }
 };
+/* team map (#36): live locations from the server + positions over the radio + SOS, on the offline map */
+SCREENS.tmap = (t) => `<div class="screen"><div class="bar"><button class="ib flat" id="mBack" aria-label="Zurück">${icon('back')}</button><h1>Team-Karte</h1></div>
+  <div id="mapInfo" class="banner">Positionen der letzten 24 Std</div><div id="map"></div><div id="tList" class="tlist"></div></div>`;
+let tmapState = null;
+MOUNT.tmap = async (t) => {
+  $('mBack').onclick = () => SRC.back();
+  tmapState = { t, map: null, me: null };
+  drawTeamPoints(t);
+  try { tmapState.me = await getPos(); } catch (e) { }
+  drawTeamPoints(t);
+  const maps = N.mapList(); if (!$('map') || tmapState.t !== t) return;
+  if (!maps.length) { $('map').innerHTML = `<div class="empty">Keine Offline-Karte auf diesem Handy (Einstellungen › Karten). Die Liste unten zeigt Entfernung und Richtung.</div>`; return; }
+  try {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'map/lib/maplibre-gl.css'; document.head.appendChild(css);
+    for (const sc of ['map/lib/maplibre-gl.js', 'map/lib/pmtiles.js', 'map/lib/protomaps-basemaps.js', 'map/lib/maplibre-contour.js', 'map/fkmap.js']) await loadScript(sc);
+    const reader = file => (o, l) => { const b = N.mapRead(file, o, l); if (b == null) return Promise.reject(new Error('read')); return Promise.resolve(B64.dec(b).buffer); };
+    await FKMap.setRegions(maps.map(m => ({ key: m.id, name: m.name, base: m.base ? reader(m.base) : null, dem: m.terrain ? reader(m.terrain) : null })));
+    const pts = radio.teamPoints(t.roomId), c0 = pts[0] || tmapState.me || { lat: 47.26, lon: 11.39 };
+    if (!$('map') || tmapState.t !== t) return;
+    tmapState.map = FKMap.create($('map'), { dark: true, center: [c0.lon, c0.lat], zoom: 13 });
+    drawTeamPoints(t);
+  } catch (e) { if ($('map')) $('map').innerHTML = `<div class="empty">Karte nicht ladbar: ${esc(e.message || e)}</div>`; }
+};
+function drawTeamPoints(t) {
+  if (!tmapState || tmapState.t.roomId !== t.roomId) return;
+  const pts = radio.teamPoints(t.roomId), me = tmapState.me, G = window.FKMap && FKMap.geo;
+  if (tmapState.map) { try { FKMap.setPoints(tmapState.map, pts.map(p => ({ lat: p.lat, lon: p.lon, name: (p.sos ? 'SOS ' : '') + p.name }))); if (me) FKMap.setMe(tmapState.map, me); } catch (e) { } }
+  const el = $('tList'); if (!el) return;
+  el.innerHTML = pts.length ? pts.map(p => `<div class="chk ${p.sos ? 'sosrow' : ''}"><span class="grow"><b>${esc(p.name)}</b><br><small class="coords">${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</small></span><small class="t-muted">${esc(p.via)} · ${fmtTime(p.ts)}${p.batt != null ? ' · Akku ' + p.batt + ' %' : ''}${me && G ? '<br>' + G.fmtDist(G.dist(me, p)) + ' ' + dirName(G.bearing(me, p)) : ''}</small></div>`).join('') : '<div class="note pad">Noch keine Positionen. Live teilen: im Chat › Anhängen › Standort.</div>';
+}
 const dirName = b => ['Nord', 'Nordost', 'Ost', 'Südost', 'Süd', 'Südwest', 'West', 'Nordwest'][Math.round(b / 45) % 8];
 
 /* ---------------- room info: contact trust or group */
@@ -1166,6 +1277,7 @@ SCREENS.info = (t) => {
       <button class="choice edge-orange" id="iSas"><b>Per Anruf bestätigen</b><small>Live-Anruf, Symbole vergleichen · ergibt Orange</small></button>
       <button class="btn red" id="iGrey" ${lv === 'grey' ? 'disabled' : ''}>Auf Grau zurückstufen</button>
       <div class="note">Zurückstufen geht nur von Hand. Danach bekommt dieses Gerät keine neuen Nachrichten von dir, bis ihr euch neu bestätigt.</div>
+      ${radio.infoHtml(room)}
       <button class="btn line" id="iLeave">Chat löschen</button></div></div></div>`;
   }
   const g = greenOnly(room), mine = room.currentState.maySendStateEvent(EV_GREEN_ONLY, client.getUserId());
@@ -1176,11 +1288,13 @@ SCREENS.info = (t) => {
     ${ms.map(m => { const lv = level(m.userId), me = m.userId === client.getUserId(); const blocked = g && lv !== 'green' && !me; return `<div class="chk"><span class="av sm lv-${lv}">${esc(initials(m.name))}</span><span class="grow">${esc(m.name)}${me ? ' (du)' : ''}<br><small class="t-muted mono">${esc(m.userId)}</small></span><small class="t-${blocked ? 'red' : lv}">${m.membership === 'invite' ? 'eingeladen' : blocked ? 'kein Zugang' : lv === 'green' ? 'Grün' : lv === 'orange' ? 'Orange' : 'Grau'}</small></div>`; }).join('')}
     <button class="btn line" id="iInvite">Person einladen</button>
     <div class="note">Der Gruppenschlüssel wird täglich, alle 100 Nachrichten und bei jedem Austritt neu erzeugt.</div>
+    ${radio.infoHtml(room)}
     <button class="btn red" id="iLeave">Gruppe verlassen</button></div></div></div>`;
 };
 MOUNT.info = (t) => {
   const room = client.getRoom(t.roomId); if (!room) return;
   $('iBack').onclick = () => SRC.back();
+  radio.infoMount(room);
   $('iLeave').onclick = async () => { if (await confirmSheet(isDM(room) ? 'Chat löschen?' : 'Gruppe verlassen?', 'Du verlässt den Raum. Nachrichten darin sind dann weg.', 'Verlassen', true)) { try { await client.leave(room.roomId); await client.forget(room.roomId).catch(() => { }); } catch (e) { toast(errText(e)); } home(); } };
   if (isDM(room)) {
     const p = dmPartner(room);
@@ -1217,11 +1331,14 @@ SCREENS.settings = () => {
   ${fixed('Eigener Code', 'Beim Öffnen und nach 30 s im Hintergrund; nach 3 falschen Codes nur mit dem Wiederherstellungsschlüssel')}
   ${fixed('Lokale Daten verschlüsselt', 'Mit deinem Code und dem Android Keystore, kein Android-Backup, Verlauf nur im Speicher')}
   ${fixed('Bildschirmschutz', 'Keine Screenshots, Inhalt in der App-Übersicht verborgen')}
+  ${fixed('Funk Ende-zu-Ende-verschlüsselt', 'Eigene Verschlüsselung über dem Meshtastic-Kanal, SOS und Direktnachrichten unterschrieben')}
   ${fixed('Push ohne Inhalt', 'Über ntfy auf dem Pi, nur „Neue Nachricht“, kein Google')}
   <div class="sec">Einstellbar</div>
   ${sw('pKey', prefs.keyboard, 'Inkognito-Tastatur', 'Tastatur lernt keine Wörter')}
   ${sw('pRec', prefs.receipts, 'Lesebestätigungen', 'Andere sehen, wann du gelesen hast')}
   ${isAdmin ? `<button class="set" id="pRet"><div class="grow"><div class="l">Server löscht Nachrichten nach</div><div class="h">Admin: gilt für Räume, die du verwaltest</div></div><div class="v">${RETENTION[prefs.retention][0]}</div></button>` : ''}
+  <div class="sec">Kanäle</div>
+  <button class="set" id="pCh"><div class="grow"><div class="l">Server und Funk (Meshtastic)</div><div class="h">${esc(radio.stateText()[1])}${prefs.silence ? ' · Funkstille an' : ''}</div></div><div class="v">öffnen</div></button>
   <div class="sec">Sperre und Notfall</div>
   <button class="set" id="pPc"><div class="grow"><div class="l">Code ändern</div><div class="h">Neuer Code für SR_Comms auf diesem Handy</div></div><div class="v">ändern</div></button>
   ${li.bioAvail || li.bioOn ? sw('pBio', li.bioOn, 'Mit Fingerabdruck entsperren', li.bioOn ? 'Aus: nur der Code öffnet SR_Comms, niemand kann mit deinem Finger entsperren' : 'Aus: nur der Code öffnet SR_Comms') : `<div class="set"><div class="grow"><div class="l">Mit Fingerabdruck entsperren</div><div class="h">Nicht verfügbar (Android 9+ mit Fingerabdruck und Displaysperre nötig). Nur der Code öffnet SR_Comms.</div></div></div>`}
@@ -1241,6 +1358,7 @@ SCREENS.settings = () => {
 MOUNT.settings = () => {
   $('sBack').onclick = () => SRC.back();
   $('pPc').onclick = () => changePasscodeSheet();
+  $('pCh').onclick = () => go('channels');
   if ($('pBio')) $('pBio').onclick = async () => {
     if (N.lockInfo().bioOn) { N.bioOff(); toast('Fingerabdruck aus: nur der Code öffnet SR_Comms.'); render(); return; }
     const r = await N.bioOn(); if (r.ok) toast('Fingerabdruck an.'); else if (r.msg !== 'cancelled') toast(r.msg); render();
@@ -1370,7 +1488,7 @@ let unlockWait = null, bioAsked = false;
 function lockNow() { if (!N.lockInfo().set) { toast('Noch kein Code festgelegt.'); return; } N.lockNow(); }
 function renderLock(msg) {
   const li = N.lockInfo(), L = $('lock');
-  const head = `<img src="img/emblem.svg" alt="Stoic Ranger"><div class="name">SR_Comms gesperrt</div>`;
+  const head = `<img src="img/emblem.svg" alt="Stoic Ranger"><div class="name">SR_Comms gesperrt</div>${radio.lockHint()}`;
   if (li.newpc && li.open) {
     L.innerHTML = head + `<div class="note">Wiederherstellungsschlüssel angenommen. Leg jetzt einen neuen Code fest (mindestens 6 Zeichen, nicht mit 00 am Anfang).</div>
       <input id="lkN1" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Neuer Code"><input id="lkN2" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Neuer Code wiederholen">
@@ -1434,12 +1552,21 @@ SRC.unlocked = function () {
 SRC.resume = function () { if (client) { expiryLoop(); scheduleRender(); } };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleRender(); });
 
+/* ---------------- radio (0.4.0) */
+const radio = makeRadio({ NS, S, prefs: () => prefs, savePrefs, client: () => client, syncState: () => syncState, sleep, esc, icon, toast, sheet, confirmSheet, busy, go, top,
+  render, scheduleRender, renderLock: () => renderLock(), level, displayName, isDM, dmPartner, members, rooms, dmWith, richRule, fmtTime, getPos, sendContent,
+  qrSvg, scanQr, errText, latestContent, parseGeo, KEY_LIVE });
+SCREENS.channels = () => radio.channelsScreen();
+MOUNT.channels = () => radio.channelsMount();
+SCREENS.mchat = (t) => radio.mchatScreen(t) || SCREENS.list();
+MOUNT.mchat = (t) => { if (radio.M && radio.M.teams[t.roomId]) radio.mchatMount(t); else MOUNT.list(); };
+
 /* ---------------- start */
 SRC.version = VERSION;
 SRC.toast = (m) => toast(m);
 SRC.takeInvite = function () { const i = N.takeInvite(); if (i && i.server && i.code) SRC.invite(i.server, i.code); };
 SRC._debug = () => ({ client, levels, prefs, session, rooms: rooms().map(r => r.roomId) });
-SRC._test = { followMoved, setLevel, sendRule, richRule, level, trackVerification, startContact, parseGeo, encryptAttachment, decryptAttachment, openRoom, sdk };
+SRC._test = { followMoved, setLevel, sendRule, richRule, level, trackVerification, startContact, parseGeo, encryptAttachment, decryptAttachment, openRoom, sdk, radio, lives, stopLiveRoom };
 (async function boot() {
   const li = N.lockInfo();
   if (li.set && (li.locked || !li.open || li.newpc)) await new Promise(res => { unlockWait = res; SRC.locked(); });

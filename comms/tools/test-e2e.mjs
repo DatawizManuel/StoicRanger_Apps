@@ -9,12 +9,14 @@
 // 0.3.0: recovery key + own passcode at setup, lock screen, 3 wrong passcodes → recovery key → new passcode, change
 // passcode, "00" emergency wipe (device logged out on the server), login again with the recovery key (cross-signing,
 // trust levels and old messages come back), vault folder following moved.json.
+// 0.4.0: Meshtastic radio as second channel (simulated radios, tools/e2e-mesh.mjs).
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, extname, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { createHmac, randomBytes } from 'node:crypto';
+import { meshTests } from './e2e-mesh.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(join(HERE, '..', 'web-src', 'package.json'));
 const { chromium } = require('playwright');
@@ -281,6 +283,9 @@ try {
   await M.evaluate(() => SRC.back());
   await backTo(C, 'list'); await C.waitForSelector('.row:has-text("Offen")', { timeout: 30000 }); await C.click('.row:has-text("Offen")'); await lastSheet(C).locator('[data-a=yes]').click(); await C.waitForSelector('#msgs', { timeout: 30000 });
   await send(M, 'Alle zusammen'); await seeText(C, 'Alle zusammen'); ok(true, 'normal group: orange member reads');
+
+  /* ---------------- 0.4.0: Meshtastic radio (simulated), see e2e-mesh.mjs */
+  await meshTests({ M, B, C, ok, sleep, lastSheet, backTo, openChatWith, seeText, group: 'Team Grün ' + RUN, adminId, adminName, bId });
 
   /* ---------------- B and C never verified each other: grey for each other */
   ok(await level(C, bId) === 'grey', 'C sees B as grey (each green/orange member verifies for themselves, #14)');

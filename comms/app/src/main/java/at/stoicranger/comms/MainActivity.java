@@ -71,7 +71,7 @@ public class MainActivity extends Activity {
     static final String FIELD_KIT = "at.stoicranger.fieldkit";
     static final String LINK = "at.stoicranger.permission.LINK";
     static final String FIELD_KIT_LINK = "content://at.stoicranger.fieldkit.link";
-    private static final int REQ_CAMERA = 21, REQ_LOCATION = 22, REQ_NOTIFY = 23, REQ_PICK = 31, REQ_SAVE = 32;
+    private static final int REQ_CAMERA = 21, REQ_LOCATION = 22, REQ_NOTIFY = 23, REQ_BT = 24, REQ_PICK = 31, REQ_SAVE = 32;
     private static final long LOCK_AFTER_MS = 30000, CLIP_CLEAR_MS = 60000;
     private static final long PICK_MAX = 100L * 1024 * 1024;
 
@@ -84,6 +84,7 @@ public class MainActivity extends Activity {
     private boolean locked = false, authRunning = false;
     private long stoppedAt = 0;
     private String camCb, locCb, pickCb, saveCb;
+    private String btCb;
     private long pickMax = PICK_MAX;
     private volatile byte[] picked;
     private final ByteArrayOutputStream tx = new ByteArrayOutputStream();
@@ -213,11 +214,19 @@ public class MainActivity extends Activity {
             boolean ok = hasLocation();
             if (geoCallback != null) { geoCallback.invoke(geoOrigin, ok, false); geoCallback = null; geoOrigin = null; }
             if (locCb != null) { answer(locCb, okJson(ok, ok ? "" : "denied")); locCb = null; }
+        } else if (req == REQ_BT) {
+            if (btCb != null) { boolean ok = hasBt(); answer(btCb, okJson(ok, ok ? "" : "denied")); btCb = null; }
         } else if (req == REQ_NOTIFY) {
             Push.register(this);
         }
     }
     private boolean has(String p) { return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
+    /** Bluetooth for the Meshtastic radio (0.4.0): Android 12+ asks for "nearby devices", older Android for location. */
+    private String[] btPerms() {
+        if (Build.VERSION.SDK_INT >= 31) return new String[]{"android.permission.BLUETOOTH_SCAN", "android.permission.BLUETOOTH_CONNECT", Manifest.permission.ACCESS_FINE_LOCATION};
+        return new String[]{Manifest.permission.ACCESS_FINE_LOCATION};
+    }
+    private boolean hasBt() { for (String p : btPerms()) if (!has(p)) return false; return true; }
     private boolean hasLocation() { return has(Manifest.permission.ACCESS_FINE_LOCATION) || has(Manifest.permission.ACCESS_COARSE_LOCATION); }
 
     @Override
@@ -402,6 +411,23 @@ public class MainActivity extends Activity {
                 camCb = cb; requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
             }});
         }
+        // ---- Meshtastic radio (0.4.0, Mesh.java): bytes only, the page does protobuf and encryption ----
+        @JavascriptInterface public String meshInfo() { return Mesh.info(); }
+        @JavascriptInterface public void meshPerms(final String cb) {
+            ui.post(new Runnable() { @Override public void run() {
+                if (hasBt()) { answer(cb, okJson(true, "")); return; }
+                btCb = cb; requestPermissions(btPerms(), REQ_BT);
+            }});
+        }
+        @JavascriptInterface public void meshScan(final String cb) {
+            ui.post(new Runnable() { @Override public void run() {
+                if (!hasBt()) { answer(cb, okJson(false, "permission")); return; }
+                Mesh.scan(MainActivity.this, new Mesh.Result() { @Override public void result(String json) { answer(cb, json); } });
+            }});
+        }
+        @JavascriptInterface public void meshConnect(String addr) { if (hasBt() && addr != null && addr.matches("[0-9A-Fa-f:]{17}")) Mesh.connect(MainActivity.this, addr); }
+        @JavascriptInterface public void meshDisconnect() { Mesh.disconnect(); }
+        @JavascriptInterface public void meshSend(String b64) { if (b64 != null && b64.length() < 2048) Mesh.send(b64); }
         @JavascriptInterface public void askLocation(final String cb) {
             ui.post(new Runnable() { @Override public void run() {
                 if (hasLocation()) { answer(cb, okJson(true, "")); return; }

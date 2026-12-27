@@ -31,7 +31,7 @@ final class Store {
 
     // ---------- page state ----------
     /** 0.3.0: the secret part of the state is also encrypted with the master key K from the passcode (Lock, #31). */
-    static final String[] SECRET = {"session", "storeKey", "levels", "seenTx", "ssss"};
+    static final String[] SECRET = {"session", "storeKey", "levels", "seenTx", "ssss", "mesh"};
     static boolean secret(String name) { for (String n : SECRET) if (n.equals(name)) return true; return false; }
 
     static String get(Context c, String name) {

@@ -1,6 +1,6 @@
 # SR_Comms – Anleitung für den Admin
 
-**Version 0.3.0 · Stand 22.12.2026** · gilt für App 0.3.0 und das Server-Paket 0.1.0 (für 0.2.0 und 0.3.0 unverändert)
+**Version 0.4.0 · Stand 27.12.2026** · gilt für App 0.4.0 und das Server-Paket 0.1.0 (für 0.2.0 bis 0.4.0 unverändert)
 Diese Anleitung wird mit jeder Änderung an App oder Server mit aktualisiert (siehe Änderungen am Ende).
 
 SR_Comms ist ein verschlüsselter Messenger für eine geschlossene Gruppe (bis 100 Personen). Der Server läuft
@@ -117,6 +117,56 @@ Belegter Port? Dann z. B. `MX_PORT=9543 NTFY_PORT=9544 ./setup.sh`.
   der Wiederherstellungsschlüssel, dann ein neuer Code. Bestätigungen und Nachrichten der Löschfrist kommen zurück.
   Ohne Schlüssel: *Schlüssel verloren* = neue Konto-Schlüssel, alle anderen müssen dich neu bestätigen.
 
+## 5b. Funk als zweiter Weg (Meshtastic, ab App 0.4.0)
+
+Ohne Handynetz (oder wenn der Pi nicht erreichbar ist) kann SR_Comms über ein **Meshtastic-Funkgerät** senden
+(LoRa, EU 868 MHz, lizenzfrei). Das Funkgerät hängt per Bluetooth am Handy. Es braucht **kein Internet und keinen
+Pi**: die Geräte im Team reden direkt miteinander, jedes Gerät gibt Pakete weiter (bis 3 Sprünge).
+
+**Was über Funk geht:** Textnachrichten (bis ca. 700 Zeichen, in bis zu 4 Paketen), die 8 **Kacheln**
+(Schnellnachrichten), Direktnachrichten zwischen zwei Grünen, Live-Positionen, **SOS**. Nicht über Funk:
+Dateien, Vault-Pakete, Bestätigungen (Grün/Orange), Gruppen anlegen.
+
+**Sicherheit:** SR_Comms verschlüsselt jedes Funkpaket selbst (XSalsa20-Poly1305, Team-Schlüssel bzw. ein eigener
+Schlüssel pro Paar für Direktnachrichten). SOS, Direktnachrichten und Admin-Pakete sind zusätzlich unterschrieben
+(Ed25519): niemand im Team kann sich als jemand anderer ausgeben. Mit der normalen Meshtastic-App ist nichts lesbar.
+Der Team-Schlüssel kommt verschlüsselt über den Gruppenchat (nur an bestätigte Geräte) oder per QR unter 4 Augen.
+**Aber:** Funk kann angepeilt werden. Wer nicht geortet werden will: *Funkstille*.
+
+**Einrichten (einmal):**
+1. Gruppe mit *Nur Grün* (nur dort gibt es ein Mesh-Team). Als Admin der Gruppe: Schild › *Mesh-Team einrichten*.
+   Alle Mitglieder bekommen den Team-Schlüssel automatisch.
+2. Jede Person: Einstellungen › *Kanäle* › *Funkgerät suchen und koppeln* (beim ersten Mal fragt Android nach dem
+   PIN des Funkgeräts, oft `123456`). Dann *Team auf dem Funkgerät* wählen: SR_Comms stellt das Gerät selbst ein
+   (Name `SR-xxxx`, Region EU 868, Long Fast, eigener Kanal „SR“ mit Team-Schlüssel, Gerät sendet keine eigene
+   Position). Firmware 2.5 oder neuer (wird geprüft).
+3. *Reichweitentest* (Kanäle): zeigt, wer dich hört und wie gut.
+
+**Im Einsatz:**
+- *Erster Weg* (Kanäle): Server (Standard) oder Funk. *Automatisch auf Funk ausweichen* ist an: ohne Server geht
+  alles über Funk. Im Chat schaltet der Knopf *Weg* für die nächsten Nachrichten zwischen Auto / Funk / Server.
+- Über Funk gesendete Nachrichten kopiert SR_Comms in den Gruppenchat, sobald der Server wieder da ist (Hinweis
+  „Funk · gesendet hh:mm“), damit der Verlauf an einem Ort bleibt.
+- **SOS** (roter Knopf im Chat): Alarm mit Position an alle, über Server und Funk, wiederholt alle 30 s, bis zwei
+  bestätigt haben. Empfänger: Alarm mit Vibration; auf dem gesperrten Handy nur „SOS im Team“ ohne Name und Ort.
+- **Funkstille** (Kanäle): SR_Comms sendet gar nichts mehr, auf keinem Weg, auch keine Positionen. SOS fragt nach.
+- **Live-Standort** (Büroklammer): 15 Min / 1 Std / 8 Std / *Dauerhaft* (bis *Stopp*, auch nach Neustart), gilt nur
+  im Chat, in dem er eingeschaltet wurde. Über Funk höchstens alle 2/5/10/15 Min (einstellbar) und nur nach mehr als
+  50 m Bewegung. Schild › *Team-Karte* zeigt alle Positionen (Server und Funk) auf der Offline-Karte.
+- **Gleich große Funkpakete** (Kanäle, aus): füllt Pakete auf, damit Mithörer kurz und lang nicht unterscheiden.
+
+**Admin-Aufgaben (Schild in der Gruppe):**
+| Aufgabe | So geht es |
+|---|---|
+| Kacheln ändern | *Schnellnachrichten bearbeiten*: 8 Texte, höchstens 24 Zeichen, gehen an alle im Team |
+| Person ohne Server aufnehmen | *Person ohne Server aufnehmen (QR)*: dein Code (enthält den Team-Schlüssel, nur unter 4 Augen!), dann ihren Code scannen. Die Person tippt *Team per QR beitreten*. Sie sieht das Team als Chat „nur Funk“. |
+| Schlüssel erneuern | geschieht alle 30 Tage von selbst; sofort: *Schlüssel jetzt erneuern*. Wer nur Funk hat, bekommt ihn über Funk (für jede Person einzeln verschlüsselt, von dir unterschrieben). |
+| Funkgerät verloren | *Funkgerät verloren: neuer Schlüssel*: neuer Team- und Kanal-Schlüssel sofort, das verlorene Gerät hört nichts mehr. Per QR aufgenommene Personen neu aufnehmen. Danach richten alle ihr Funkgerät neu ein (Kanäle). |
+
+**Grenzen dieser Version:** Die Bluetooth-Verbindung hält nur, solange SR_Comms läuft (kein Hintergrunddienst).
+Mit einem echten Funkgerät noch **nicht getestet** (nur mit simulierten Funkgeräten). iPhone: noch nicht (Test mit
+dem Bluefy-Browser geplant). Die Weiterleitung von Text als Audio über Kenwood/POClink (FalconClaw) ist nicht drin.
+
 ## 5. Laufender Betrieb
 
 | Aufgabe | So geht es |
@@ -153,7 +203,7 @@ Handy sind weg.
 
 ## 8. Was bewusst (noch) nicht drin ist
 
-Telefonie (geparkt), Post-Quanten-Schutz (kommt, sobald Matrix ihn anbietet), Verschlüsselung der Pi-SSD (geparkt),
+Telefonie (geparkt), Text als Audio über Funkgeräte wie Kenwood/POClink (FalconClaw-Test erfolglos, geparkt), Post-Quanten-Schutz (kommt, sobald Matrix ihn anbietet), Verschlüsselung der Pi-SSD (geparkt),
 iPhone und Laptop (später). Siehe Backlog `REMARKS.md`.
 
 ---
@@ -165,3 +215,4 @@ iPhone und Laptop (später). Siehe Backlog `REMARKS.md`.
 | 0.1.0 | 15.12.2026 | Erste Fassung zu App und Server 0.1.0 |
 | 0.2.0 | 16.12.2026 | App 0.2.0: Signatur mit Stoic-Ranger-Schlüssel, Hinweis zu Test-Versionen (Abschnitt 3), Vault einrichten (Abschnitt 3, Punkt 5) mit klaren Meldungen, Logo olivgrün; Server unverändert |
 | 0.3.0 | 22.12.2026 | App 0.3.0: eigener Code, Wiederherstellungsschlüssel mit verschlüsselter Sicherung am Pi, 3 Versuche, Notlöschung „00“, Fingerabdruck abschaltbar (neu: Abschnitt 5a, Abschnitt 3 Punkt 3); Vault-Ordner wählbar und Umzug folgen (Abschnitt 3 Punkt 5); Handy verloren und Sicherung angepasst; Server unverändert |
+| 0.4.0 | 27.12.2026 | App 0.4.0: Funk als zweiter Weg (Meshtastic) mit Kacheln, SOS, Funkstille, Reichweitentest, Team-Schlüssel und QR-Aufnahme (neu: Abschnitt 5b); Live-Standort auch dauerhaft, nur im eingeschalteten Chat, Team-Karte; Server unverändert |

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SR_Comms. Package id, versions and SDK levels are set in app/build.gradle (and by tools/build-debug.sh).
      Internet: only to the group's own Matrix server (through Tailscale) and the user's own Nextcloud.
-     Camera: only for scanning QR codes (asked when the user scans). Location: only when the user shares a position.
+     Camera: only for scanning QR codes (asked when the user scans). Location: only when the user shares a position (and, Android 11 and older, for the radio scan).
+     Bluetooth (0.4.0): only to the user's own Meshtastic radio; Java carries bytes, the page encrypts.
      Notifications: "Neue Nachricht" without content, woken by the ntfy app (UnifiedPush), no Google services.
      allowBackup="false": keys, tokens and chats never go into a phone or cloud backup.
      No enableOnBackInvokedCallback attribute (Stoic Ranger standard: the Back button goes through onBackPressed).
@@ -20,6 +21,13 @@
     <!-- fingerprint unlock (0.3.0, #31/#32; switchable in the settings) -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.USE_FINGERPRINT" />
+    <!-- Meshtastic radio over Bluetooth LE (0.4.0, #37): only when the user pairs a radio in Kanäle.
+         Android 12+: "nearby devices" (scan + connect); older Android: Bluetooth + location for the scan. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-permission android:name="at.stoicranger.permission.LINK" />

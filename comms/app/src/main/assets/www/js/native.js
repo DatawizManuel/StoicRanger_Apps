@@ -12,7 +12,7 @@
   window.SRCallback = function (id, res) { const w = waiting[id]; if (!w) return; delete waiting[id]; w(typeof res === 'string' ? JSON.parse(res) : res); };
   function call(fn) { return new Promise(res => { const id = 'c' + (++seq); waiting[id] = res; fn(id); }); }
   const ls = window.localStorage;
-  const SECRET = ['session', 'storeKey', 'levels', 'seenTx', 'ssss'];
+  const SECRET = ['session', 'storeKey', 'levels', 'seenTx', 'ssss', 'mesh'];
   const B64 = {
     enc(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); },
     dec(b) { const s = atob(b); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; },
@@ -113,6 +113,65 @@
     })();
     return w;
   })();
+
+  /* ---- browser stand-in for the Meshtastic radio (0.4.0): a simulated node per page. Pages of the same browser hear
+     each other through a BroadcastChannel, but only when their radios are set to the same channel key (like LoRa).
+     window.SRMeshSim: {off: radio switched off, loss: share of lost packets, snr: reported SNR, sent: packets sent} ---- */
+  const SIM = (function () {
+    if (A) return null;
+    const ctl = window.SRMeshSim = { off: false, loss: 0, snr: 6.25, sent: 0, batt: 87, fw: '2.6.11.sim' };
+    const node = (crypto.getRandomValues(new Uint32Array(1))[0] | 0x1000) >>> 0;
+    const hex = ('00000000' + node.toString(16)).slice(-8);
+    let st = 'off', ch = { psk: new Uint8Array([1]), name: '' }, owner = { long: 'Meshtastic ' + hex.slice(-4), short: hex.slice(-4) };
+    const bc = 'BroadcastChannel' in window ? new BroadcastChannel('sr-mesh-sim') : null;
+    const P = () => window.SRMesh.PB;
+    const eq = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+    const emit = (u8) => setTimeout(() => { if (st === 'ready' && window.SRMeshIn) window.SRMeshIn(B64.enc(u8)); }, 5);
+    const state = (s) => { st = s; setTimeout(() => window.SRMeshState && window.SRMeshState(JSON.stringify({ state: s, addr: 'SIM:' + hex, name: owner.long, error: '' })), 0); };
+    const hear = (m) => {
+      if (st !== 'ready' || ctl.off || m.from === node || !eq(new Uint8Array(m.psk), ch.psk) || Math.random() < (ctl.loss || 0)) return;
+      const w = P().w;
+      const data = w().uint(1, m.port).bytes(2, new Uint8Array(m.payload));
+      const f32 = new DataView(new ArrayBuffer(4)); f32.setFloat32(0, ctl.snr, true);
+      const mp = w().fixed32(1, m.from).fixed32(2, 0xffffffff).msg(4, data).fixed32(6, m.id).fixed32(8, f32.getUint32(0, true)).uint(9, 3).uint(15, 3);
+      emit(w().uint(1, 1).msg(2, mp).done());
+    };
+    if (bc) bc.onmessage = (e) => hear(e.data);
+    const out = (m) => { if (window.SRMeshSimOut) window.SRMeshSimOut(m); else if (bc) bc.postMessage(m); };   // tests relay between browser profiles
+    function config(id) {
+      const w = P().w;
+      emit(w().msg(3, w().uint(1, node)).done());
+      emit(w().msg(4, w().uint(1, node).msg(2, w().str(2, owner.long).str(3, owner.short)).msg(6, w().uint(1, ctl.batt))).done());
+      emit(w().msg(13, w().str(1, ctl.fw)).done());
+      emit(w().msg(10, w().uint(1, 0).msg(2, w().bytes(2, ch.psk).str(3, ch.name)).uint(3, 1)).done());
+      emit(w().uint(7, id).done());
+    }
+    return {
+      scan() { return new Promise(res => setTimeout(() => res(ctl.off ? { ok: true, list: [] } : { ok: true, list: [{ addr: 'SIM:' + hex, name: owner.long, rssi: -48 }] }), 300)); },
+      connect() { if (ctl.off) return; state('connecting'); setTimeout(() => state('ready'), 150); },
+      disconnect() { state('off'); },
+      info() { return { state: st, addr: 'SIM:' + hex, name: owner.long, error: '' }; },
+      send(b64) {
+        if (st !== 'ready' || ctl.off) return;
+        const R = P().r, f = R(B64.dec(b64));
+        if (f[3]) return config(f[3][0]);
+        if (!f[1]) return;
+        const mp = window.SRMesh.meshPacket(f[1][0]);
+        if (mp.port === 6) {                                   // admin to the own node
+          const a = R(mp.payload);
+          if (a[32]) { const u = R(a[32][0]); owner = { long: new TextDecoder().decode(u[2][0]), short: new TextDecoder().decode(u[3][0]) }; }
+          if (a[33]) { const c = R(a[33][0]); const s = R(c[2][0]); ch = { psk: Uint8Array.from(s[2][0]), name: s[3] ? new TextDecoder().decode(s[3][0]) : '' }; }
+          if (a[65]) emit(P().w().uint(8, 1).done());           // the radio reboots after commit
+          return;
+        }
+        if (mp.port !== 256) return;
+        ctl.sent++;
+        out({ from: node, psk: Array.from(ch.psk), id: mp.id, port: mp.port, payload: Array.from(mp.payload) });
+      },
+      inject: hear, _ch: () => ch, _node: () => node,
+    };
+  })();
+  const BT_MSG = { bluetooth: 'Bluetooth ist aus.', permission: 'Ohne Bluetooth-Erlaubnis geht das nicht.' };
 
   const N = {
     android: !!A,
@@ -216,6 +275,14 @@
     mapJob() { return A ? JSON.parse(A.mapJob()) : null; },
     mapJobCancel() { if (A) A.mapJobCancel(); },
     fieldKitMaps() { return A ? JSON.parse(A.fieldKitMaps()) : { ok: false }; },
+    /** Meshtastic radio over Bluetooth LE (0.4.0). State and frames come back by SRMeshState(json) / SRMeshIn(b64). */
+    meshInfo() { return A ? JSON.parse(A.meshInfo()) : SIM.info(); },
+    meshPerms() { return A ? call(id => A.meshPerms(id)).then(r => r.ok ? r : Object.assign(r, { msg: BT_MSG.permission })) : Promise.resolve({ ok: true }); },
+    meshScan() { return A ? call(id => A.meshScan(id)).then(r => r.ok ? r : Object.assign(r, { msg: BT_MSG[r.msg] || r.msg })) : SIM.scan(); },
+    meshConnect(addr) { if (A) A.meshConnect(addr); else SIM.connect(addr); },
+    meshDisconnect() { if (A) A.meshDisconnect(); else SIM.disconnect(); },
+    meshSend(u8) { const b = B64.enc(u8); if (A) A.meshSend(b); else SIM.send(b); },
+    _sim: SIM,
     exitApp() { if (A) A.exitApp(); },
   };
   window.N = N;
