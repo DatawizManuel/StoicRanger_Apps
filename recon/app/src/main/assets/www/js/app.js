@@ -231,7 +231,7 @@
     if (!store.get("sr-map-view", null) && fkData.mapView) store.set("sr-map-view", fkData.mapView);
     // 0.1.4 (#16): one map file at a time: copy it, record it, let Field Kit check it and remove its own copy, then the
     // next one. So only the largest file needs spare room (its size + 200 MB), not all maps together.
-    let copied = 0, failed = "", del = 0, keptFk = [], fkChecks = true;
+    let copied = 0, failed = "", fkChecks = true; const delSet = new Set(), keptSet = new Set();
     const addEntry = f => {
       const m = maps.find(x => (x.base && x.base.file === f.file) || (x.terrain && x.terrain.file === f.file)); if (!m) return;
       const list = store.get("sr-maps", []); let x = list.find(y => y.id === m.id); if (!x){ x = { id: m.id }; list.push(x); }
@@ -243,7 +243,7 @@
       if (!fkChecks) return;
       const nt = fk("navTaken", { fp: fkData.fp || "", at: new Date().toISOString(), points: nav.points.length, routes: window.__nav3.routes().length, maps: [f.file] });
       if (nt.error || !nt.ok){ fkChecks = false; return; }
-      del += (nt.deleted || []).length; keptFk = keptFk.concat(nt.kept || []);
+      (nt.deleted || []).forEach(n => { delSet.add(n); keptSet.delete(n); }); (nt.kept || []).forEach(n => { if (!delSet.has(n)) keptSet.add(n); });   // Field Kit 0.12.1 answers cumulatively
     };
     const mine0 = phoneMapFiles(), same = mapFiles.filter(f => mine0.get(f.file) === f.bytes || (!f.bytes && mine0.has(f.file)));
     if (mapFiles.length) mapShareSet("fieldkit", true);
@@ -265,7 +265,7 @@
       if (nt.error) fkChecks = false;
     }
     let lg = ""; if (login) lg = await adoptFk();
-    const fkMaps = !handled ? "" : fkChecks ? ` Field Kit checked them: ${del} removed there (now only in Recon)${keptFk.length ? ", " + keptFk.length + " kept there (" + keptFk.join(", ") + ")" : ""}.` : " Field Kit keeps its own map copies for now (it can't check them yet).";
+    const fkMaps = !handled ? "" : fkChecks ? ` Field Kit checked them: ${delSet.size} removed there (now only in Recon)${keptSet.size ? ", " + keptSet.size + " kept there (" + [...keptSet].join(", ") + ")" : ""}.` : " Field Kit keeps its own map copies for now (it can't check them yet).";
     const prev = store.get("rc-took", null) || { points: 0, routes: 0, maps: 0 };
     store.set("rc-took", { at: new Date().toISOString(), fk: (fkApps().fieldkit || {}).version, points: prev.points + newPts.length, routes: prev.routes + nr, maps: prev.maps + copied });
     store.flush(); taking = false;
@@ -322,7 +322,7 @@
   FK.resume = () => { if (prevRes) prevRes(); if (view() === "take") renderTake(); mapAsks(); };
   FK.setSysDark = d => { sysDark = !!d; theme(); };
   route();
-  if (window.__nav3){ try { __nav3.loadRegions(); } catch (e){ } }
+  if (window.__nav3){ try { __nav3.loadRegions(); __nav3.renderMaps(); } catch (e){ } }   // now with the Field Kit hint
   setTimeout(() => { if (!movedNotice()) welcome(); }, 400);
   setTimeout(() => { if (store.get("rc-welcome", false)) mapAsks(); }, 900);
 })();
