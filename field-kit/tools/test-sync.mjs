@@ -129,7 +129,7 @@ const all = Object.keys(await p.evaluate(() => __nc.files()));
 ok(all.filter(k => k.startsWith('/Stoic Ranger/backups/database-')).length === 30 && all.includes('/Stoic Ranger/backups/gunsafe-20260101-000000.xlsx'), 'backups: newest 30 of database.xlsx kept, other apps\' backups untouched');
 
 // --- 4b (0.5.0, #17): nothing new → no reload; new data → reload once, same topic and sub-tab open again ---
-await p.evaluate(() => { location.hash = '#nav'; window.__marker = 1; document.querySelector('[data-ntab="map"]').click(); });
+await p.evaluate(() => { location.hash = '#shoot'; window.__marker = 1; document.querySelector('[data-tab="range"]').click(); });
 await p.waitForTimeout(15000); const r0 = await p.evaluate(() => FKSync.sync('test')); await p.waitForTimeout(800);
 ok(r0 && r0.ok && r0.changed === false && await p.evaluate(() => window.__marker === 1), 'sync with nothing new: no change reported, page not reloaded (' + JSON.stringify(r0) + ')');
 ok(await p.evaluate(() => FKSync.same({ a: 1, b: { c: 2, d: 3 } }, { b: { d: 3, c: 2 }, a: 1 })), 'same(): key order does not matter');
@@ -138,7 +138,7 @@ await p.evaluate(() => { const F = __nc.files(), f = F['/Stoic Ranger/database.x
   const u8 = new Uint8Array(XLSX.write(wb, { bookType: 'xlsx', type: 'array' })); let s = ''; u8.forEach(c => s += String.fromCharCode(c)); F['/Stoic Ranger/database.xlsx'] = { b64: btoa(s), etag: '"excel2"' }; __nc.saveFiles(F); });
 await p.evaluate(() => FKSync.sync('test')); await p.waitForTimeout(2500);
 ok(await p.evaluate(() => window.__marker === undefined && FKStore.get('sr-points', []).some(x => x.name === 'Hut')), 'new data from Nextcloud: page reloaded once with the new point');
-ok(await p.evaluate(() => location.hash === '#nav' && document.querySelector('[data-ntab="map"]').getAttribute('aria-pressed') === 'true'), 'after the reload the same topic and sub-tab (Navigate › Map & routes) are open');
+ok(await p.evaluate(() => location.hash === '#shoot' && document.querySelector('[data-tab="range"]').getAttribute('aria-pressed') === 'true'), 'after the reload the same topic and sub-tab (Shooting helpers › Range) are open');
 await p.waitForTimeout(2500);
 const r1 = await p.evaluate(() => { window.__marker = 2; return FKSync.sync('test'); }); await p.waitForTimeout(800);
 ok(r1 && r1.changed === false && await p.evaluate(() => window.__marker === 2), 'the sync after the reload finds nothing new: no reload loop');

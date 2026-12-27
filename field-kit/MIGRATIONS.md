@@ -24,6 +24,11 @@ app version opens read-only and is never written.
 Unknown keys are kept unchanged.
 
 ## Changes
+- 0.12.0 (format 1, nothing converted or removed): Navigate is gone from the screen, but its keys stay in db.json
+  (`sr-points`, `sr-routes`, `sr-route-cur`, `sr-decl`, `sr-pos`, `sr-maps-cfg`, `sr-map-view`, `sr-maps`,
+  `sr-nav-moved`) and its map files stay until SR Recon's take-over and the size + SHA-256 check (unchanged since
+  0.11.0). `sr-points` still syncs with Nextcloud. New in WebView storage only: `fk-lock-bioask` (fingerprint question
+  answered).
 - 0.11.1 (format 1, nothing converted): at start, prefs `fk-lock` without the Keystore key `fk-lock-ks` are cleared
   (they can never be opened; only possible after a phone move or a restored backup), and so is a Nextcloud password
   in `fk-sync` without its Keystore key. db.json is not touched.

@@ -75,8 +75,10 @@ const vis = (p, sel) => p.$eval(sel, e => !e.hidden && getComputedStyle(e).displ
   const rec = await p.textContent('#lkRec');
   ok(/^([A-HJ-NP-Z2-9]{4}-){5}[A-HJ-NP-Z2-9]{4}$/.test(rec), 'recovery key shown: 24 characters in 6 groups (' + rec + ')');
   ok(await p.$eval('#lkDo', e => e.disabled), '"Turn on" waits for "I wrote the key down"');
+  ok(await p.$eval('#lkSetBio', e => e.checked), '#35: "Unlock with fingerprint" is ticked by default at setup');
   await p.check('#lkRecOk'); await p.click('#lkDo'); await p.waitForTimeout(50);
   ok(await p.evaluate(() => __L.set && __L.pc === '246810' && __L.rk.length === 24), 'lock set up with passcode and recovery key');
+  ok(await p.evaluate(() => __L.bioOn), '#35: fingerprint unlock turned on with the lock (one confirmation)');
   ok(await vis(p, '#hLock') && await p.$eval('#lockBox', e => /On\./.test(e.textContent)), 'settings show On, lock button in the header');
   await p.selectOption('#lkAfter', '300');
   ok(await p.evaluate(() => __L.after === 300), 'lock time "After 5 minutes" saved');
@@ -144,6 +146,37 @@ const vis = (p, sel) => p.$eval(sel, e => !e.hidden && getComputedStyle(e).displ
   await p.click('#aboutBtn');
   ok(/Android app/.test(await p.textContent('#lockBox')) && !(await vis(p, '#lockScr')), 'browser: "works in the Android app", no lock screen');
   ok(await p.evaluate(() => typeof window.__vaultLock === 'function'), 'vault exposes its lock for the app lock');
+  await p.context().close();
+}
+// 5. #35: a lock from before 0.12.0 without fingerprint asks once after a passcode unlock; "No" is remembered
+{
+  const p = await page({ set: true, pc: '246810', rk: 'X', locked: true });
+  await p.fill('#lkPc', '246810'); await p.click('#lkGo'); await p.waitForTimeout(50);
+  ok(await vis(p, '#lockScr') && /Use fingerprint from now on/.test(await p.textContent('#lockScr')), 'old lock without fingerprint: asked once after the passcode');
+  await p.click('#lkBioNo'); await p.waitForTimeout(40);
+  ok(!(await vis(p, '#lockScr')) && await p.evaluate(() => !__L.bioOn), '"No, passcode only": app opens, fingerprint stays off');
+  await p.evaluate(() => { __L.open = false; __L.locked = true; FK.locked(); }); await p.waitForTimeout(40);
+  await p.fill('#lkPc', '246810'); await p.click('#lkGo'); await p.waitForTimeout(50);
+  ok(!(await vis(p, '#lockScr')), 'not asked again');
+  ok(p.errors.length === 0, 'no script errors ' + p.errors.join(' | '));
+  await p.context().close();
+}
+{
+  const p = await page({ set: true, pc: '246810', rk: 'X', locked: true });
+  await p.fill('#lkPc', '246810'); await p.click('#lkGo'); await p.waitForTimeout(50);
+  await p.click('#lkBioYes'); await p.waitForTimeout(50);
+  ok(!(await vis(p, '#lockScr')) && await p.evaluate(() => __L.bioOn), '"Use fingerprint": turned on, app opens');
+  await p.click('#aboutBtn'); await p.waitForTimeout(40);
+  await p.click('#lkBioSw'); await p.waitForTimeout(40);
+  ok(await p.evaluate(() => !__L.bioOn) && await p.evaluate(() => localStorage.getItem('fk-lock-bioask') === '1'), 'switched off in the settings: stays off (never asked again)');
+  await p.context().close();
+}
+{
+  const p = await page({});
+  await p.click('#aboutBtn'); await p.click('#lkOn');
+  await p.fill('#lkA', '246810'); await p.fill('#lkB', '246810'); await p.click('#lkNext');
+  await p.uncheck('#lkSetBio'); await p.check('#lkRecOk'); await p.click('#lkDo'); await p.waitForTimeout(50);
+  ok(await p.evaluate(() => __L.set && !__L.bioOn), 'setup with the fingerprint box unticked: passcode only');
   await p.context().close();
 }
 await browser.close(); srv.close();

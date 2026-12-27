@@ -1,4 +1,4 @@
-# SR Field Kit (Android) — 0.11.1
+# SR Field Kit (Android) — 0.12.0
 
 "Stoic Ranger - Field Kit", launcher name **SR_Field Kit**, package `at.stoicranger.fieldkit`.
 Android port of the web Field Kit (stoic-ranger.com, Release 1.5) plus the Shooting helpers spec, in the
@@ -8,6 +8,20 @@ WebView itself stays offline (other web requests are blocked, only the Java side
 
 ## Versions
 
+- **0.12.0** (versionCode 17, 2026-12-27; Manuel: "build the new versions"): remarks #35 and #36.
+  - #36 Navigate is removed from Field Kit: no Navigate page or home row, no "Show Navigate again", no own map
+    downloads (js/nav3.js, js/navmove.js, css/map.css gone; position, bearings, converter, sun & moon, map and routes
+    are in SR Recon). Rule 1: points, routes, settings and maps that Navigate left on a phone stay in Field Kit, and
+    SR Recon still takes them over through the unchanged link (navData, openFile, navTaken, contract v2; works with
+    Recon 0.1.0 to 0.1.3). New js/handover.js: a "Hand over to SR Recon" card on home while there is Navigate data
+    that Recon has not taken over yet (Install SR Recon / Allow / Open SR Recon); ⋯ › Linked apps shows the take-over.
+    `www/map/` stays in the source because the Map Manager build uses it.
+  - #35 Fingerprint is the default unlock: setting up the app lock has "Unlock with fingerprint" ticked (one
+    fingerprint confirmation); a lock set up before 0.12.0 without fingerprint asks once after the next passcode
+    unlock ("Use fingerprint from now on?"). "No" or switching it off in ⋯ › App lock is remembered
+    (localStorage `fk-lock-bioask`). The vault fingerprint stays its own switch.
+  - Tests: test-app.mjs (Navigate tests removed), new tools/test-handover.mjs (replaces test-navmove.mjs),
+    test-lock-ui.mjs (+#35).
 - **0.11.1** (versionCode 16, 2026-12-27): fix for a lock-out after moving to a new phone. 0.10.0 and 0.11.0 were
   built against an API 23 android.jar, which dropped the manifest's `dataExtractionRules`; Android 12+ then copies all
   app data at a phone move, including the app lock's settings but never their Android Keystore key, so the app stayed
@@ -31,7 +45,7 @@ WebView itself stays offline (other web requests are blocked, only the Java side
     only when Recon took over exactly the data now in Field Kit (fingerprint unchanged), and asks once more. Then the
     Navigate row and page show "Navigate moved to SR Recon" with Open SR Recon. Nothing is deleted (points and routes
     stay in db.json, `sr-nav-moved`); "Show Navigate again" (page or ⋯ › Linked apps) brings it back. Drop & wind,
-    Breathe, Field cards, Night & signal, Vault don't use Navigate and keep working (test-navmove.mjs).
+    Breathe, Field cards, Night & signal, Vault don't use Navigate and keep working (test-navmove.mjs, since 0.12.0 test-handover.mjs).
 - **0.10.0** (versionCode 14, 2026-12-27): remarks #29 and #30 (Manuel: "build it", 2026-12-27).
   - **App lock** (#30), optional, off by default: ⋯ › App lock › Turn on. Same design as SR_Comms 0.3.0 (Lock.java,
     LockCore.java, Bio.java; page js/lock.js, js/lockgate.js). Own passcode (at least 6 characters, not starting with
@@ -249,7 +263,7 @@ version opens read-only; a damaged file is backed up and the previous copy is us
 
 ```
 node field-kit/tools/test-app.mjs          # web layer (routes, solver, MGRS, units, link, data, maps)
-node field-kit/tools/test-navmove.mjs      # 0.11.0 Navigate → SR Recon (consent, confirm, moved page, maps in Recon)
+node field-kit/tools/test-handover.mjs     # 0.12.0 hand-over card to SR Recon, Navigate gone, data kept
 node field-kit/tools/test-lock-ui.mjs      # 0.10.0 app lock screens with a fake lock bridge
 bash field-kit/tools/test-lock.sh          # 0.10.0 app lock logic on the JVM (LockCore: PBKDF2, 3 attempts, 00 wipe)
 node field-kit/tools/test-sync.mjs         # 20 checks against a fake Nextcloud (contract v1) in Chromium: routes, solver, MGRS, units, link, data safety

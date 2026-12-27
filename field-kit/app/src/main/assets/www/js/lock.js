@@ -84,7 +84,7 @@
       const v = $('lkPc').value; if (!v) return;
       $('lkGo').disabled = true; say('Checking …', true);
       const r = resOf(await call(id => N.lockTry(id, v, 1)));
-      if (r.ok) return FK.unlocked();
+      if (r.ok) return askBio();
       if (r.blocked) return showLock();
       $('lkGo').disabled = false; $('lkPc').value = ''; $('lkPc').focus();
       const left = (r.max || 3) - (r.fails || 0);
@@ -93,6 +93,27 @@
     if ($('lkBio')) $('lkBio').onclick = bioUnlock;
     $('lkForgot').onclick = () => { mode = 'rk'; showLock(); };
     if (li.bioNow && !bioAsked) { bioAsked = true; if (document.visibilityState === 'visible') setTimeout(bioUnlock, 250); }
+  }
+  /** #35 (0.12.0): fingerprint is the default unlock. A lock set up before 0.12.0 without fingerprint is not switched
+   *  over silently: after the next passcode unlock the lock screen asks once. A "No" or switching it off in the
+   *  settings is remembered (never asked again). */
+  const bioAsk = {
+    K: 'fk-lock-bioask',
+    due() { try { const li = info(); return li.bioAvail && !li.bioOn && !localStorage.getItem(this.K); } catch (e) { return false; } },
+    done() { try { localStorage.setItem(this.K, '1'); } catch (e) { } }
+  };
+  function askBio() {
+    if (!bioAsk.due()) return FK.unlocked();
+    L.innerHTML = '<div class="lkhead"><span class="lkemb" aria-hidden="true">' + (window.SR_EMBLEM || '') + '</span><h2>Use fingerprint from now on?</h2></div><p class="lede">Open SR Field Kit with your fingerprint. The passcode stays the fallback, and is needed once after a phone restart. You can switch it off under ⋯ › App lock.</p>'
+      + '<p class="note bad" id="lkMsg" aria-live="polite"></p><div class="actions start"><button type="button" class="button" id="lkBioYes">Use fingerprint</button><button type="button" class="button ghost" id="lkBioNo">No, passcode only</button></div>';
+    $('lkBioNo').onclick = () => { bioAsk.done(); FK.unlocked(); };
+    $('lkBioYes').onclick = async () => {
+      $('lkBioYes').disabled = true;
+      const b = await call(id => N.lockBioOn(id));
+      if (b.ok) { bioAsk.done(); FK.toast('Fingerprint unlock on.'); return FK.unlocked(); }
+      $('lkBioYes').disabled = false;
+      if (b.msg !== 'cancelled') say(b.msg || 'Fingerprint unlock could not be turned on.');
+    };
   }
   function say(t, plain) { const e = $('lkMsg'); if (e) { e.textContent = t; e.classList.toggle('bad', !plain); } }
   async function bioUnlock() {
@@ -147,6 +168,7 @@
       + '<div id="lkSheet"></div><p class="note" id="lkSetMsg" aria-live="polite"></p>';
     $('lkAfter').onchange = () => { N.lockAfter(+$('lkAfter').value); FK.toast('Saved'); };
     if ($('lkBioSw')) $('lkBioSw').onchange = async () => {
+      bioAsk.done();
       if (!$('lkBioSw').checked) { N.lockBioOff(); FK.toast('Fingerprint off: only the passcode opens the app.'); return renderBox(); }
       const r = await call(id => N.lockBioOn(id));
       if (!r.ok && r.msg !== 'cancelled') setMsg(r.msg);
@@ -180,15 +202,23 @@
     $('lkNext').onclick = () => {
       const a = $('lkA').value, bad = pcProblem(a, $('lkB').value); if (bad) return shMsg(bad);
       const rec = genRec();
-      sheet(recBlock(rec) + msgEl + '<div class="actions start"><button type="button" class="button" id="lkDo" disabled>Turn on app lock</button><button type="button" class="button ghost" id="lkCancel">Cancel</button></div>');
+      const bioBox = info().bioAvail ? '<label class="check setrow"><input type="checkbox" id="lkSetBio" checked> Unlock with fingerprint (passcode stays the fallback)</label>' : '';
+      sheet(recBlock(rec) + bioBox + msgEl + '<div class="actions start"><button type="button" class="button" id="lkDo" disabled>Turn on app lock</button><button type="button" class="button ghost" id="lkCancel">Cancel</button></div>');
       $('lkRecOk').onchange = () => { $('lkDo').disabled = !$('lkRecOk').checked; };
       $('lkCancel').onclick = renderBox;
       $('lkDo').onclick = async () => {
         $('lkDo').disabled = true; shMsg('Turning on …', true);
         const r = resOf(await call(id => N.lockSetup(id, a, rec)));
         if (!r.ok) { $('lkDo').disabled = false; return shMsg(r.msg || 'Could not turn on the app lock.'); }
+        const wantBio = $('lkSetBio') && $('lkSetBio').checked;
+        bioAsk.done();     // the choice was made here: never ask again on the lock screen
+        if (wantBio) {     // #35: fingerprint is the default unlock; one fingerprint confirmation turns it on
+          const b = await call(id => N.lockBioOn(id));
+          renderBox(); FK.toast(b.ok ? 'App lock on, with fingerprint.' : 'App lock on.');
+          if (!b.ok) setMsg(b.msg === 'cancelled' ? 'Fingerprint unlock is off. You can turn it on above.' : b.msg);
+          return;
+        }
         renderBox(); FK.toast('App lock on.');
-        if (info().bioAvail) setMsg('Tip: turn on fingerprint unlock above for everyday unlocking.');
       };
     };
   }

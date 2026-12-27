@@ -10,8 +10,8 @@ android {
         applicationId 'at.stoicranger.fieldkit'
         minSdk 26
         targetSdk 35                  // Google Play's current minimum for new apps and updates
-        versionCode 16
-        versionName '0.11.1'
+        versionCode 17
+        versionName '0.12.0'
     }
 
     signingConfigs {

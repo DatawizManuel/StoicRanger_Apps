@@ -6,7 +6,7 @@
   const store = window.FKStore, N = window.FKNative || null;
   const root = document.documentElement;
   const parse = t => { try { return JSON.parse(t); } catch(e){ return null; } };
-  const TITLES = { home: "SR Field Kit", breathe: "Breathe", nav: "Navigate", cards: "Field cards", shoot: "Shooting helpers", print: "Printables", night: "Night & signal", vault: "Vault" };
+  const TITLES = { home: "SR Field Kit", breathe: "Breathe", cards: "Field cards", shoot: "Shooting helpers", print: "Printables", night: "Night & signal", vault: "Vault" };
   const settings = Object.assign({ units: "metric", theme: "" }, store.get("settings", {}));
   const saveSettings = () => store.set("settings", settings);
 
@@ -28,10 +28,8 @@
     const today = Math.floor((L[key(now)] || 0) / 60);
     let streak = 0; const d = new Date(now); if ((L[key(d)] || 0) < 60) d.setDate(d.getDate() - 1);
     while ((L[key(d)] || 0) >= 60){ streak++; d.setDate(d.getDate() - 1); }
-    const pts = store.get("sr-points", []).length, pos = store.get("sr-pos", null);
     const cards = document.querySelectorAll("#cardGrid .fcard").length;
     $("hBr").textContent = "Today " + today + " min · streak " + streak + " day" + (streak === 1 ? "" : "s");
-    $("hNv").textContent = store.get("sr-nav-moved", null) ? "Open SR Recon" : pts + " saved point" + (pts === 1 ? "" : "s") + (pos ? " · last position kept" : " · no position yet");
     $("hSh").textContent = "6 tools · DOPE card";
     $("hFc").textContent = cards + " cards · 5 categories";
   }
