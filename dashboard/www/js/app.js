@@ -392,6 +392,7 @@ function pageSettings() {
     <div class="set-row"><span class="lab"><b>Start page</b></span><select id="startpage">${[['overview', 'Overview'], ['analysis', 'Analysis']].concat(APPS.map(a => [a.page, a.short])).map(([k, v]) => `<option value="${k}" ${P.start === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div></section>
   <section class="panel"><header><h3>Data file</h3></header>
     <div class="set-row"><span class="lab"><b>database.xlsx</b><span class="small muted">The shared file of the Stoic Ranger apps, e.g. in your Nextcloud folder. Only read, never changed.</span></span><span class="mono small" style="word-break:break-all;max-width:420px">${esc((ST.file && (ST.file.path || ST.file.name)) || 'none chosen')}</span><button class="btn" data-act="choose">Choose…</button></div></section>
+  <section id="lockBox"></section>
   <section class="panel"><header><h3>About</h3></header><div class="small muted">Stoic Ranger Dashboard ${esc(version())}. Reads SR Shooting 1.4, SR GunSafe 0.1, SR Field Kit 0.4, SR Physical Fitness 0.4 and SR Daily Thoughts 0.3 sheets.</div></section>`;
 }
 
@@ -675,6 +676,7 @@ function render() {
   const main = $('#main'), top = main.scrollTop;
   if (!ST.D && !['datafile', 'preferences'].includes(ST.page)) main.innerHTML = pageWelcome();
   else main.innerHTML = PAGES[ST.page]();
+  if (window.SRLock) SRLock.mount($('#lockBox'));
   main.scrollTop = top;
   const f = ST.file || {};
   $('#status').innerHTML = ST.D ? `<span><span class="dot"${ST.err ? ' style="background:var(--bad)"' : ''}></span><b>${esc(f.name || 'database.xlsx')}</b> ${ST.err ? 'could not be read again: showing the last good read' : 'read ' + (ST.readAt ? ST.readAt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '')}</span><span>${ST.D.sr.trainings.length} trainings · ${ST.F.guns.length} guns · ${ST.F.ammo.length} ammo kinds</span><span>Units: ${P.units}</span><span>Read only</span>`
@@ -747,5 +749,11 @@ $('#reload').addEventListener('click', () => load());
 $('#emb').innerHTML = window.SR_EMBLEM || '';
 $('#ver').textContent = version();
 if (N) N.onChanged(() => load(true));
-applyTheme(); render(); load(true);
+/* start: with the app lock on (js/lock.js), only after unlocking; the settings come from the native side then */
+const boot = () => {
+  if (N) try { const c = N.getCfg(); if (c && 'apps' in c) { Object.assign(P, c); P.apps = Object.assign({}, DEF.apps, P.apps); ST.page = P.start || 'overview'; } } catch (e) { }
+  applyTheme(); render(); load(true);
+};
+applyTheme();
+if (window.SRLock) SRLock.whenOpen(boot); else boot();
 })();

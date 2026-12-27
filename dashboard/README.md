@@ -1,4 +1,4 @@
-# Stoic Ranger Dashboard 0.2.0 (Windows)
+# Stoic Ranger Dashboard 0.3.1 (Windows)
 
 One overview of all your Stoic Ranger apps on the PC, from the shared **database.xlsx**:
 SR Shooting, SR GunSafe, SR Field Kit, SR Physical Fitness and SR Daily Thoughts.
@@ -48,6 +48,30 @@ install folder). Your database.xlsx and the settings stay.
 
 The period buttons (Week, Month, Year, 12 months, All) set the figures of the tiles and pages.
 
+## App lock (0.3.0)
+
+Optional, **off by default**: Settings › App lock › Turn on app lock. Same design as SR_Comms and SR Field Kit.
+
+- Your own passcode (at least 6 characters, not starting with 00) opens the dashboard: at every start, after the time
+  without use you choose (1, 5 (default), 15 or 30 minutes of no keyboard or mouse on the PC), when the PC's screen
+  locks or the PC goes to sleep, and with **Lock** in the title bar / File › Lock now (Ctrl+L).
+- When you turn it on, a **recovery key** (24 characters) is shown once. Write it on paper. After **3 wrong passcodes
+  in a row** only the recovery key opens the dashboard, then you choose a new passcode. The count survives a restart.
+- **Windows Hello** (face, fingerprint or PIN of Windows) is the **default unlock** (0.3.1) when Windows Hello is set up
+  on the PC: the lock screen asks for it straight away, the passcode stays the fallback.
+  Can be switched off in Settings › App lock (then only the passcode opens the dashboard).
+- **Emergency wipe** (opt-in, with a warning): "00" typed in front of the correct passcode on the lock screen wipes
+  the dashboard's own settings on this PC (which database.xlsx it reads, display choices, the lock itself, the
+  window's saved browser data). The dashboard then starts like a fresh install. **database.xlsx is never touched**,
+  nor Nextcloud or the other apps. "00" with a wrong passcode is just a wrong passcode.
+- While locked the window shows only the lock screen; the file is not read and cannot be opened from the dashboard.
+- What the lock does **not** do: it does not encrypt anything. The dashboard keeps no data of its own, and
+  database.xlsx stays plain Excel for the phones and Excel (rule 10). Whoever can use your Windows account can still
+  open database.xlsx in Excel; the lock only stops the dashboard from showing it.
+- The passcode and recovery key are not stored; `lock.json` holds the lock's key wrapped with them (PBKDF2 600,000
+  rounds, AES-256-GCM), additionally sealed with Windows' key store for your account (DPAPI). If that store is lost
+  (e.g. a new Windows account), delete `lock.json`: the lock is then off and nothing else is lost.
+
 ## When it reads the file
 
 At start, by itself when the file changes (checked every 10 seconds, e.g. after the Nextcloud desktop client
@@ -59,13 +83,17 @@ Entries deleted on a device (the hidden `_Deleted` sheet) are left out. An app w
 
 ## Files
 
-- Settings: `%APPDATA%\Stoic Ranger Dashboard\config.json` (the only file the dashboard writes).
+- Settings: `%APPDATA%\Stoic Ranger Dashboard\config.json`; app lock: `lock.json` beside it (only when the lock is on).
+  These are the only files the dashboard writes.
 - Install folder: holds `SRDashboard.exe` and `uninstall.ps1`.
 
 ## For the developer
 
 - Page code: `www/` (`js/data.js` reads the sheets and works out the figures, `js/analysis.js` the Analysis figures, `js/app.js` draws the pages).
   `js/quotes.js` is made from SR Daily Thoughts' content by `tools/make-quotes.mjs`; `js/ballistics.js` is SR Field Kit's solver.
-- Tests: `node dashboard/tools/test-data.mjs` and `xvfb-run -a node dashboard/tools/test-desktop.mjs`.
+- App lock: `lockcore.js` (passcode / recovery key / attempts, plain Node), `applock.js` (Electron side: lock.json,
+  idle and screen-lock timer, Windows Hello via PowerShell `UserConsentVerifier`, fprintd on Linux, wipe), `www/js/lock.js` (screens).
+- Tests: `node dashboard/tools/test-data.mjs`, `xvfb-run -a node dashboard/tools/test-desktop.mjs`,
+  `node dashboard/tools/test-lock.mjs`, `xvfb-run -a node dashboard/tools/test-lock-ui.mjs`.
 - Example file with all five apps: `node dashboard/tools/make-example.mjs out.xlsx [real database.xlsx]`.
 - Build: `dashboard/tools/build-win.sh` (runs the tests first).

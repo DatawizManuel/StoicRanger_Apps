@@ -13,7 +13,7 @@ const ELECTRON = require(path.join(TOOLS, 'node_modules/electron'));
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const T = fs.mkdtempSync(path.join(os.tmpdir(), 'srdash-')), STAGE = path.join(T, 'app'), CONF = path.join(T, 'config'), DATA = path.join(T, 'data');
 fs.mkdirSync(STAGE); fs.mkdirSync(DATA);
-for (const f of ['main.js', 'preload.js', 'package.json']) fs.copyFileSync(path.join(HERE, f), path.join(STAGE, f));
+for (const f of ['main.js', 'preload.js', 'applock.js', 'lockcore.js', 'package.json']) fs.copyFileSync(path.join(HERE, f), path.join(STAGE, f));
 for (const d of ['res', 'www']) fs.cpSync(path.join(HERE, d), path.join(STAGE, d), { recursive: true });
 const USERDATA = path.join(CONF, 'Stoic Ranger Dashboard'), XF = path.join(DATA, 'database.xlsx');
 const REAL = '/mnt/project-files/stoic-ranger-apps/02_shared/pc-dashboard/03_registry/database.xlsx';

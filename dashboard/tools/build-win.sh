@@ -10,9 +10,11 @@ VER=$(node -p "require('$HERE/package.json').version")
 OUT="${OUT:-$HERE/dist/v$VER}"
 node "$HERE/tools/test-data.mjs"
 TOOLS="$TOOLS" xvfb-run -a node "$HERE/tools/test-desktop.mjs"
+node "$HERE/tools/test-lock.mjs"
+TOOLS="$TOOLS" xvfb-run -a node "$HERE/tools/test-lock-ui.mjs"
 STAGE="$HERE/dist/stage"; PACK="$HERE/dist/pack"
 rm -rf "$STAGE" "$PACK" "$OUT"; mkdir -p "$STAGE" "$PACK" "$OUT"
-cp "$HERE/main.js" "$HERE/preload.js" "$HERE/package.json" "$STAGE/"
+cp "$HERE/main.js" "$HERE/preload.js" "$HERE/applock.js" "$HERE/lockcore.js" "$HERE/package.json" "$STAGE/"
 cp -r "$HERE/res" "$HERE/www" "$STAGE/"
 echo "c325a6d905c67107e166267813ea2151ae7fd316c0a88de0081db0b9851a9946  $ZIPDIR/electron-v33.2.1-win32-x64.zip" | sha256sum -c -
 NODE_PATH="$TOOLS/node_modules" node "$HERE/tools/pack.js" "$STAGE" "$PACK" "$ZIPDIR"
