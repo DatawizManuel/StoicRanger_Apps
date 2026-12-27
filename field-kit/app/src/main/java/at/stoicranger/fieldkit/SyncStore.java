@@ -59,6 +59,8 @@ final class SyncStore {
             o.put("file", s.getString("file", OWN_FILE));
             o.put("changed", s.getString("changed", ""));
             String enc = s.getString("pw", "");
+            // 0.11.1: a password whose Keystore key did not come along (phone move, backup) counts as missing
+            if (!enc.isEmpty() && !hasKey()) { s.edit().remove("pw").apply(); enc = ""; }
             o.put("hasPassword", !enc.isEmpty());
             if (withPassword) o.put("password", decrypt(enc));
         } catch (Exception ignored) { }
@@ -96,6 +98,11 @@ final class SyncStore {
             String f = db.optJSONObject("data").optJSONObject("sr-vault").optString("folder", "").trim();
             return f.isEmpty() || f.contains("..") ? "" : folder(f);
         } catch (Exception e) { return ""; }
+    }
+
+    private static boolean hasKey() {
+        try { KeyStore ks = KeyStore.getInstance("AndroidKeyStore"); ks.load(null); return ks.containsAlias(KEY); }
+        catch (Exception e) { return true; }
     }
 
     // ---------- Android Keystore (AES-256-GCM) ----------

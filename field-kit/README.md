@@ -1,4 +1,4 @@
-# SR Field Kit (Android) — 0.11.0
+# SR Field Kit (Android) — 0.11.1
 
 "Stoic Ranger - Field Kit", launcher name **SR_Field Kit**, package `at.stoicranger.fieldkit`.
 Android port of the web Field Kit (stoic-ranger.com, Release 1.5) plus the Shooting helpers spec, in the
@@ -8,6 +8,12 @@ WebView itself stays offline (other web requests are blocked, only the Java side
 
 ## Versions
 
+- **0.11.1** (versionCode 16, 2026-12-27): fix for a lock-out after moving to a new phone. 0.10.0 and 0.11.0 were
+  built against an API 23 android.jar, which dropped the manifest's `dataExtractionRules`; Android 12+ then copies all
+  app data at a phone move, including the app lock's settings but never their Android Keystore key, so the app stayed
+  locked even with the recovery key. Now built against an API 34 android.jar (rules kept: only db.json moves), and a
+  lock or Nextcloud password left without its Keystore key is dropped at start (app opens unlocked like a fresh
+  install, set a new passcode; type the Nextcloud password again). Vault fingerprint already checked its key.
 - **0.11.0** (versionCode 15, 2026-12-27): Navigate moves to SR Recon, remarks #33 and #31 (Manuel: "Yes, build
   0.11.0", 2026-12-27), and one map store for all apps (Manuel 2026-12-27). Contract: 13_recon/releases/v0.1.1/LINK-CONTRACT.md.
   - **Link for SR Recon** (#33, NavLink.java, LinkProvider): `navData` (the Navigate keys of db.json unchanged, plus

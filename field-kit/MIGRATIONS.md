@@ -24,6 +24,9 @@ app version opens read-only and is never written.
 Unknown keys are kept unchanged.
 
 ## Changes
+- 0.11.1 (format 1, nothing converted): at start, prefs `fk-lock` without the Keystore key `fk-lock-ks` are cleared
+  (they can never be opened; only possible after a phone move or a restored backup), and so is a Nextcloud password
+  in `fk-sync` without its Keystore key. db.json is not touched.
 - 0.11.0 (format 1, add-only): new key `sr-nav-moved` (`{at, points, routes}`, set only when the user confirms that
   Navigate moved to SR Recon; removed by "Show Navigate again"). New prefs `fk-links` (Recon consent, last hand-out,
   Recon's take-over report). Nothing in db.json is converted or removed. Map files: Field Kit deletes its own copy of a
