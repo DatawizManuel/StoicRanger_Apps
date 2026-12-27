@@ -98,10 +98,12 @@ moves out of Field Kit (#31).
 match does it delete its own copy and read that map from Recon from then on. **Nothing is deleted before that check.**
 Hiding Navigate in Field Kit stays Manuel's own confirm step in Field Kit.
 
-**While Field Kit is locked** (app lock #30 closed): `navData` and `openFile` answer `locked` / throw
-`FileNotFoundException("locked")`. `status` still answers, with `"unlocked": false`. `storage` keeps its 0.10.0
-behaviour (it already answers SR_Comms while locked; changing it would break Comms 0.4.0); Recon calls `storage` only
-after the user tapped "Take the login over".
+**While Field Kit is locked** (app lock #30 closed): `navData` answers `locked`. `status` still answers, with
+`"link": 2` and `"unlocked": false`. `openFile maps/<name>` and `navTaken` **also answer while locked** (Field Kit
+0.11.0): map files are public map data, `navTaken` only removes duplicates Field Kit has checked itself, and Field
+Kit locks 30 s after going to the background, so a long map copy started from Recon would otherwise break off halfway.
+`storage` keeps its 0.10.0 behaviour (it already answers SR_Comms while locked; changing it would break Comms 0.4.0);
+Recon calls `storage` only after the user tapped "Take the login over".
 
 ## 4. One map store: SR Recon holds the maps (v2, Recon 0.1.1)
 
