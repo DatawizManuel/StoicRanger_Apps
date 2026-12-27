@@ -3,7 +3,7 @@
 One app with three parts: **Gun Database**, **Training Log** and **Shooting Drills** share one database on the
 phone, kept in step with the shared **database.xlsx** (from 1.1.0). Daily Thoughts is its own app again (1.1.0). Name "Stoic Ranger Shooting" (from 1.2.0), launcher
 label "SR_Shooting", package id `at.rangebook.app` (the SR_Database id, so 1.0.0 is an update of SR_Database 0.6.0
-and keeps its data). Version 1.5.0, versionCode 16.
+and keeps its data). Version 1.8.0, versionCode 19.
 
 ## How it fits together
 
@@ -55,6 +55,51 @@ the Android WebDAV code (`DavHttp.java`, on the desktop JVM) and the app's sync 
 
 ## Versions
 
+- **1.8.0** (versionCode 19; Android, web, Windows and Linux 1.8.0; 2026-12-27): fingerprint is the default unlock (#31).
+  - Android: turning the app lock on has "Unlock with fingerprint" ticked (one touch); the lock screen asks for the
+    fingerprint straight away, the passcode is the fallback (and needed once after a phone restart). A lock set up
+    without fingerprint (1.7.0) asks once after the next passcode unlock: "Use fingerprint from now on?". A "no", an
+    unticked box or switching it off in Settings is kept (prefs "sr-lock" bioNo) and never turned back on by itself.
+  - Windows/Linux: Windows Hello (fingerprint, face or Hello PIN) or the Linux fingerprint reader (fprintd), the same
+    default and the same way as SR Dashboard 0.3.0 (Hello through PowerShell's UserConsentVerifier, `fprintd-verify`).
+    A yes opens the app with a copy of the lock key kept under DPAPI / the desktop keyring (`cfg.lock.bk`); without
+    a keyring there is no fingerprint unlock. iPhone web app: passcode only (would need WebAuthn PRF passkeys).
+  - Tests: `node tools/test-lock-bio.mjs` (web build with a fake Android lock bridge), the "PC:" part of
+    `windows/tools/test-desktop.mjs` (faked reader). Not tried with real Windows Hello or a real reader.
+- **1.7.0** (versionCode 18; Android, web, Windows and Linux 1.7.0; 2026-12-27): optional app lock (#30), the same
+  as SR Field Kit 0.10.0 and SR_Comms, so all Stoic Ranger apps behave alike. Off by default; Settings › App lock.
+  - Own passcode (at least 6 characters, not starting with 00) on every start and after the chosen time away from the
+    app (at once, 30 s, 1 min, 5 min); "Lock now". On Android also fingerprint for everyday unlocking (passcode once
+    after a phone restart). 3 wrong passcodes in a row: only the 24-character recovery key, then a new passcode.
+  - Opt-in emergency wipe: "00" + the passcode wipes SR Shooting on this device only (data, backups, sync state, the
+    database.xlsx link, the Nextcloud login, the Claude key, settings, the lock). Never Nextcloud, never the
+    database.xlsx file itself, never the other apps. The data is not encrypted: the lock keeps the app closed.
+  - Where it lives: Android `Lock.java` / `LockCore.java` / `Bio.java` (Keystore), Windows/Linux `windows/main.js`
+    (key copies also under DPAPI / the keyring), web app `web/native-web.js` (WebCrypto). Screens: `www/sr/lock.js`,
+    `www/sr/lockgate.js` (hides the page until the lock screen is up). Same key format everywhere (PBKDF2-SHA256
+    600,000 rounds, AES-256-GCM).
+  - iPhone web app: its one-time site password stays (asked once per device, before anything else); the app lock is
+    a second, own gate on every start. A wipe also forgets the site password, so it is asked again.
+  - Lock prefs without their Keystore key (a phone-to-phone transfer) are dropped instead of locking out for good
+    (same fix as SR Daily Thoughts 0.4.0); the backup rules copy no settings at all.
+  - Tests: `stoic-ranger/tools/test-lock.sh` (JVM), `node tools/test-lock-web.mjs` (web build), the lock part of
+    `windows/tools/test-desktop.mjs`.
+- **1.6.0** (versionCode 17; Android, web, Windows and Linux 1.6.0; 2026-12-22): Score a target, marking hits by hand (#29).
+  - A tap next to an existing marker now **adds** a hole (overlapping holes in a tight group); before, any tap within
+    1.8 × the bullet radius removed the marker. A marker is only picked by a tap on its own hole (at least 9 screen
+    px); zoom in, or tick **Every tap adds a hole**, for touching holes.
+  - A tap on a marker **selects** it: a bar offers **+ Another shot here** (a second shot through the same hole, the
+    marker shows ×2 and the shot numbers), **One shot less** and **Remove hole**. A **long press** on a marker also
+    adds another shot there; **dragging** a marker moves it.
+  - **Shots fired** box: warns while the marked shots differ from it ("9 of 10 shots marked: 1 missing …") and sets
+    Rounds fired on the sheet when the hits are sent. A hole with ×2 gives two hits at the same spot (the data keeps
+    one hit per shot, as before).
+  - New built-in target **BDS / Krüger Nr. 9 pistol precision** (10-ring Ø 50 mm, 25 mm per ring, 10 rings: the
+    rings measured on Manuel's photos, same spacing as ISSF precision pistol). Existing databases get it once at the
+    next start (flag `settings.targetsAdded160`); a deleted one does not come back.
+  - Test `node tools/test-target-editor.mjs`. No data format change.
+  - PC dashboard (rule 7, #26, not part of the app packages): the shooter is out there too (filter, columns,
+    forms, Shooters tab, datasets); other shooters' old entries show "Shot by <name>".
 - **1.5.0** (versionCode 16; Android, web, Windows 1.5.0; 2026-12-05): new on-phone hole finder (#28).
   Gun Database › Analyse › Score a target › *Find holes on phone* is a new finder, `gun/js/holes.js`: it compares
   each spot with the paper or black print around it in colour and brightness (white-, wood- and dark-backed holes,

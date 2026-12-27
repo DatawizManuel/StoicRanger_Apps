@@ -129,6 +129,7 @@ async function boot() {
   if (!(await unlocked())) await lockScreen();
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
   await load();
+  await lockBoot();
   // The localStorage mirror wins only if it is newer (a save whose IndexedDB write did not finish) or IndexedDB holds a damaged copy.
   ['db', ...DATA].forEach(n => {
     let ls = ''; try { ls = localStorage.getItem(lsKey(n)) || ''; } catch (e) { }
@@ -202,6 +203,160 @@ function print(html, job, size) {
 }
 
 /* ---------- the bridge ---------- */
+/* ---------- app lock (1.7.0, remark #30): the same lock as on Android (Lock.java / LockCore.java) ----------
+   Optional, off by default, set in Settings › App lock (sr/lock.js shows the screens). A master key K (32 random
+   bytes) is kept twice, each copy AES-256-GCM encrypted: under PBKDF2-HMAC-SHA256 (600,000 rounds) of the passcode
+   and under HMAC-SHA256 of the recovery key; same blob format as Android. 3 wrong passcodes in a row: only the
+   recovery key opens. Opt-in "00" + passcode emergency wipe: this app's data in this browser only.
+   It keeps the app closed; it does not encrypt the data (decided 2026-12-27). There is no fingerprint here.
+   The one-time site password above is a separate, first gate (asked once per device); the app lock comes after it,
+   on every start and after the chosen time away from the app.
+   State: localStorage "sr.lock" (mirrored in IndexedDB). While open, K is kept in sessionStorage, so moving between
+   the app's pages does not ask again; a new start of the app (new session) always starts locked. */
+const LK = 'sr.lock', LK_IDB = 'sr/lock.json', LK_K = 'sr.lock.k', LK_AWAY = 'sr.lock.away', LK_SEEN = 'sr.lock.seen';
+const LK_ITER = 600000, LK_MAX = 3, LK_RKINFO = 'SR Shooting app lock recovery v1';
+const ss = { get: n => { try { return sessionStorage.getItem(n); } catch (e) { return null; } }, set: (n, v) => { try { sessionStorage.setItem(n, v); } catch (e) { } }, del: n => { try { sessionStorage.removeItem(n); } catch (e) { } } };
+const lkState = () => { try { return JSON.parse(localStorage.getItem(LK) || 'null'); } catch (e) { return null; } };
+const lkSave = st => { const j = st ? JSON.stringify(st) : ''; try { if (j) localStorage.setItem(LK, j); else localStorage.removeItem(LK); } catch (e) { } if (j) idbPut({ [LK_IDB]: j }); else idbPut({}, [LK_IDB]); };
+const u8 = b => b instanceof Uint8Array ? b : new Uint8Array(b);
+const tob64 = b => { let s = ''; u8(b).forEach(x => { s += String.fromCharCode(x); }); return btoa(s); };
+const fromb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+const rnd = n => crypto.getRandomValues(new Uint8Array(n));
+async function lkPbkdf2(pc, salt, it) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pc), 'PBKDF2', false, ['deriveBits']);
+  return u8(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: it }, key, 256));
+}
+async function lkHmac(key, data) {
+  const k2 = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return u8(await crypto.subtle.sign('HMAC', k2, new TextEncoder().encode(data)));
+}
+async function lkGcm(enc, kek, data) {
+  const key = await crypto.subtle.importKey('raw', kek, 'AES-GCM', false, [enc ? 'encrypt' : 'decrypt']);
+  if (enc) { const iv = rnd(12), ct = u8(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, data)), out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return out; }
+  if (data.length < 28) throw new Error('short');
+  return u8(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(0, 12) }, key, data.slice(12)));
+}
+async function lkWrapPc(k, pc) { const salt = rnd(16); return JSON.stringify({ v: 1, s: tob64(salt), i: LK_ITER, w: tob64(await lkGcm(true, await lkPbkdf2(pc, salt, LK_ITER), k)) }); }
+async function lkUnwrapPc(blob, pc) {
+  try { const b = JSON.parse(blob); if (!b.s || !b.w || !(b.i >= 100000)) return null; return await lkGcm(false, await lkPbkdf2(pc, fromb64(b.s), b.i), fromb64(b.w)); } catch (e) { return null; }
+}
+const rkBytes = t => { const c = String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return c.length === 24 ? new TextEncoder().encode(c) : null; };
+async function lkWrapRk(k, rk) { return JSON.stringify({ v: 1, w: tob64(await lkGcm(true, await lkHmac(rk, LK_RKINFO), k)) }); }
+async function lkUnwrapRk(blob, rk) { try { return await lkGcm(false, await lkHmac(rk, LK_RKINFO), fromb64(JSON.parse(blob).w)); } catch (e) { return null; } }
+const pcBad = pc => !pc || pc.length < 6 ? 'The passcode needs at least 6 characters.' : pc.startsWith('00') ? "The passcode can't start with 00 (that is kept for the emergency wipe)." : pc.length > 64 ? 'The passcode is too long (at most 64 characters).' : '';
+const lkKey = () => { const v = ss.get(LK_K); try { return v ? fromb64(v) : null; } catch (e) { return null; } };
+const lkOpen = k => { ss.set(LK_K, tob64(k)); ss.del(LK_AWAY); ss.set(LK_SEEN, String(Date.now())); };
+const lkClose = () => { ss.del(LK_K); };
+const lkFails = st => st.newpc ? LK_MAX : (st.fails || 0);
+const lkAfter = st => (st && st.after != null ? st.after : 30);
+/** Locked = set and not open. Also locks when the app was away (another app, the home screen) for the chosen time,
+    and on a new start (no open key in this session, or the last sign of life is older than the chosen time). */
+function lkCheckAway() {
+  const st = lkState(); if (!st || !lkKey()) return;
+  const now = Date.now(), away = +ss.get(LK_AWAY) || 0, seen = +ss.get(LK_SEEN) || 0, after = lkAfter(st) * 1000;
+  if (away ? now - away >= after : (!seen || now - seen >= Math.max(after, 10000))) lkClose();
+}
+const lkRes = (ok, msg) => JSON.stringify({ ok, msg: msg || '' });
+const lockLocked = () => !!lkState() && !lkKey();
+let lkLeaving = false;
+addEventListener('pagehide', () => { lkLeaving = true; if (lkKey()) ss.set(LK_SEEN, String(Date.now())); });
+document.addEventListener('visibilitychange', () => {
+  if (!lkState() || !lkKey()) return;
+  if (document.hidden) { if (!lkLeaving) ss.set(LK_AWAY, String(Date.now())); return; }
+  lkCheckAway(); ss.del(LK_AWAY);
+  if (lkKey()) ss.set(LK_SEEN, String(Date.now()));
+  else try { window.SR && SR.locked && SR.locked(); } catch (e) { }
+});
+setInterval(() => { if (!document.hidden && lkKey()) ss.set(LK_SEEN, String(Date.now())); }, 5000);
+/** "00" + passcode: wipe this app's data in this browser (IndexedDB "stoic-ranger" and the sr.* keys), then start
+    again like a first visit. Never Nextcloud, never a database.xlsx file, never the other Stoic Ranger web apps. */
+async function lkWipe() {
+  lkClose();
+  try { document.body.innerHTML = ''; } catch (e) { }
+  try { Object.keys(localStorage).filter(n => n.startsWith('sr.')).forEach(n => localStorage.removeItem(n)); } catch (e) { }
+  try { sessionStorage.clear(); } catch (e) { }
+  mem.clear();
+  try { const d = await idb(); d.close(); } catch (e) { }
+  await new Promise(res => { try { const r = indexedDB.deleteDatabase(IDB_NAME); r.onsuccess = r.onerror = r.onblocked = () => res(); } catch (e) { res(); } setTimeout(res, 3000); });
+  location.replace((CFG.root || '') + 'index.html');
+}
+const LOCK_API = {
+  lockInfo() {
+    const st = lkState(), f = st ? lkFails(st) : 0;
+    return JSON.stringify({ set: !!st, open: !!(st && lkKey()), locked: lockLocked(), fails: f, blocked: f >= LK_MAX, max: LK_MAX,
+      wipe: !!(st && st.wipe), newpc: !!(st && st.newpc), after: lkAfter(st), bioAvail: false, bioOn: false, bioNow: false });
+  },
+  lockNow() { if (lkState()) { lkClose(); try { window.SR && SR.locked && SR.locked(); } catch (e) { } } },
+  lockSetup(cb, pc, rkT) {
+    (async () => {
+      const bad = pcBad(pc), rk = rkBytes(rkT);
+      if (bad) return lkRes(false, bad);
+      if (!rk) return lkRes(false, 'The recovery key is not valid.');
+      const st0 = lkState(); if (st0 && !lkKey()) return lkRes(false, 'Locked.');
+      const k = lkKey() || rnd(32);
+      const st = { pc: await lkWrapPc(k, pc), rk: await lkWrapRk(k, rk), fails: 0, wipe: !!(st0 && st0.wipe), newpc: false, after: lkAfter(st0) };
+      lkSave(st); lkOpen(k); return lkRes(true);
+    })().then(r => callback(cb, JSON.parse(r).ok, r), e => callback(cb, false, lkRes(false, String(e && e.message || e))));
+  },
+  lockTry(cb, input, wipe) {
+    (async () => {
+      const st = lkState(); if (!st) return { ok: false, msg: 'nopc' };
+      let f = lkFails(st);
+      if (f >= LK_MAX) return { ok: false, wipe: false, fails: f, blocked: true, max: LK_MAX };
+      st.fails = ++f; lkSave(st);                                    // counted first
+      input = String(input || '');
+      if (wipe == 1 && st.wipe && input.length > 2 && input.startsWith('00') && await lkUnwrapPc(st.pc, input.slice(2))) return { wipe: true };
+      const k = await lkUnwrapPc(st.pc, input);
+      if (k) { st.fails = 0; lkSave(st); lkOpen(k); return { ok: true, wipe: false, fails: 0, blocked: false, max: LK_MAX }; }
+      if (f >= LK_MAX) lkClose();
+      return { ok: false, wipe: false, fails: f, blocked: f >= LK_MAX, max: LK_MAX };
+    })().then(r => {
+      if (r.wipe) { lkWipe(); return; }
+      if (!r.ok && r.blocked) try { window.SR && SR.locked && SR.locked(); } catch (e) { }
+      callback(cb, true, JSON.stringify(r));
+    });
+  },
+  lockRecover(cb, rkT) {
+    (async () => {
+      const st = lkState(), rk = rkBytes(rkT);
+      if (!st) return lkRes(false, 'nopc');
+      if (!rk) return lkRes(false, 'That is not a recovery key (24 letters and digits).');
+      const k = await lkUnwrapRk(st.rk, rk);
+      if (!k) return lkRes(false, 'This recovery key does not fit.');
+      st.newpc = true; lkSave(st); lkOpen(k); return lkRes(true);
+    })().then(r => callback(cb, JSON.parse(r).ok, r));
+  },
+  lockChange(cb, pc) {
+    (async () => {
+      const st = lkState(), k = lkKey();
+      if (!st || !k) return lkRes(false, 'Locked.');
+      const bad = pcBad(pc); if (bad) return lkRes(false, bad);
+      st.pc = await lkWrapPc(k, pc); st.fails = 0; st.newpc = false; lkSave(st); return lkRes(true);
+    })().then(r => callback(cb, JSON.parse(r).ok, r));
+  },
+  lockNewRecovery(cb, rkT) {
+    (async () => {
+      const st = lkState(), k = lkKey(), rk = rkBytes(rkT);
+      if (!st || !k) return lkRes(false, 'Locked.');
+      if (!rk) return lkRes(false, 'The recovery key is not valid.');
+      st.rk = await lkWrapRk(k, rk); lkSave(st); return lkRes(true);
+    })().then(r => callback(cb, JSON.parse(r).ok, r));
+  },
+  lockSetRecovery: () => lkRes(false, 'Use lockNewRecovery.'),
+  lockWipeArm(on) { const st = lkState(); if (st && lkKey()) { st.wipe = !!on; lkSave(st); } },
+  lockAfter(sec) { const st = lkState(); if (st && lkKey()) { sec = +sec || 0; st.after = sec <= 0 ? 0 : sec <= 30 ? 30 : sec <= 60 ? 60 : 300; lkSave(st); } },
+  lockOff() { if (lkState() && lkKey()) { lkSave(null); lkClose(); ss.del(LK_AWAY); ss.del(LK_SEEN); } },
+  lockBioOn: cb => callback(cb, false, 'Fingerprint unlock is only in the Android app.'),
+  lockBioOff() { },
+  lockBioUnlock: cb => callback(cb, false, 'off'),
+};
+/** At start: the lock survives a cleared localStorage through its IndexedDB copy; a new session starts locked. */
+async function lockBoot() {
+  if (!lkState()) { const got = await idbGet([LK_IDB]); if (got[LK_IDB]) try { localStorage.setItem(LK, got[LK_IDB]); } catch (e) { } }
+  lkCheckAway();
+  if (lkKey()) ss.set(LK_SEEN, String(Date.now()));
+}
+
 const N = {
   loadDb: () => read('db.json') || read('db.bak.json'),
   saveDb: json => writeFile('db', json),
@@ -241,6 +396,7 @@ const N = {
   print: (html, job) => print(html, job, 'A4'),
   printSized: (html, job, size) => print(html, job, /^A[456]$/.test(size) ? size : 'A4'),
 };
+Object.assign(N, LOCK_API);
 window.SRNative = N;
 window.SR_WEB.ready = boot();
 })();

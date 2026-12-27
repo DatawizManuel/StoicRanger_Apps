@@ -6,7 +6,9 @@
    comes back to the front, the app's changes go out when the window loses focus or closes. A backup of the file
    goes to <folder of database.xlsx>\backups before every write; if Excel has the file open, the write waits.
    Settings (database.xlsx path, window size, theme) live in %APPDATA%\Stoic Ranger\config.json. */
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell, nativeTheme, protocol, net, clipboard, safeStorage } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, shell, nativeTheme, protocol, net, clipboard, safeStorage, powerMonitor } = require('electron');
+const crypto = require('crypto');
+const { execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -103,13 +105,13 @@ async function xlsxLink(mode) {
   let f = '';
   if (mode === 'pending') f = cfg.pending;
   else if (mode === 'create') {
-    const r = await dialog.showSaveDialog(win, { title: 'Where should the new database.xlsx go?', defaultPath: path.join(guessDir() || app.getPath('documents'), 'database.xlsx'),
+    const r = await (lockHold = true, dialog).showSaveDialog(win, { title: 'Where should the new database.xlsx go?', defaultPath: path.join(guessDir() || app.getPath('documents'), 'database.xlsx'),
       filters: [{ name: 'Excel workbook', extensions: ['xlsx'] }], properties: ['createDirectory'] });
     if (r.canceled || !r.filePath) return { ok: false, msg: 'cancelled' };
     f = r.filePath;
     if (fs.existsSync(f)) return { ok: false, msg: `There is a ${path.basename(f)} there already. It is never overwritten: use "Use an existing database.xlsx" to work with it.` };
   } else {
-    const r = await dialog.showOpenDialog(win, { title: 'Choose your database.xlsx', defaultPath: guessDir() || app.getPath('documents'),
+    const r = await (lockHold = true, dialog).showOpenDialog(win, { title: 'Choose your database.xlsx', defaultPath: guessDir() || app.getPath('documents'),
       filters: [{ name: 'Excel workbook', extensions: ['xlsx'] }], properties: ['openFile'] });
     if (r.canceled || !r.filePaths[0]) return { ok: false, msg: 'cancelled' };
     f = r.filePaths[0];
@@ -194,6 +196,189 @@ async function ncRequest(method, name, headersJson, bodyB64, override) {
   } catch (e) { return { status: 0, error: e.name === 'AbortError' ? 'timed out' : (e.cause && e.cause.code) || e.message }; }
 }
 
+/* ---------- app lock (1.7.0, remark #30): the same lock as on Android (Lock.java / LockCore.java) ----------
+   Optional, off by default (Settings › App lock; www/sr/lock.js shows the screens). A master key K (32 random bytes)
+   is kept twice, each copy AES-256-GCM encrypted: under PBKDF2-HMAC-SHA256 (600,000 rounds) of the passcode and
+   under HMAC-SHA256 of the recovery key, same format as Android; on top, both copies are encrypted with Windows DPAPI /
+   the Linux keyring (safeStorage) where there is one, like the Android Keystore. cfg.lock = {pc, rk, fails, wipe,
+   newpc, after}. 3 wrong passcodes in a row: only the recovery key. "00" + passcode (opt-in) wipes this PC's copy:
+   the data folder, the Nextcloud login, the database.xlsx link (never the file itself) and the lock.
+   It keeps the app closed; it does not encrypt the data (decided 2026-12-27). No fingerprint on the PC.
+   The app locks on every start, and when it was in the background (another program in front, minimised, screen
+   locked, sleep) for the chosen time. The app's own dialogs (save, open, print, picking a photo) don't count. */
+const LK_ITER = 600000, LK_MAX = 3, LK_RKINFO = 'SR Shooting app lock recovery v1';
+let lockK = null, awayAt = 0, awayTimer = null, lockHold = false;
+const lkSet = () => !!(cfg.lock && cfg.lock.pc);
+const lkLocked = () => lkSet() && !lockK;
+const pbkdf2 = (pc, salt, it) => new Promise((res, rej) => crypto.pbkdf2(Buffer.from(String(pc), 'utf8'), salt, it, 32, 'sha256', (e, k) => e ? rej(e) : res(k)));
+const lkHmac = rk => crypto.createHmac('sha256', rk).update(LK_RKINFO, 'utf8').digest();
+function lkGcm(enc, key, data) {
+  if (enc) { const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', key, iv); const ct = Buffer.concat([c.update(data), c.final()]); return Buffer.concat([iv, ct, c.getAuthTag()]); }
+  if (data.length < 28) throw new Error('short');
+  const d = crypto.createDecipheriv('aes-256-gcm', key, data.subarray(0, 12)); d.setAuthTag(data.subarray(data.length - 16));
+  return Buffer.concat([d.update(data.subarray(12, data.length - 16)), d.final()]);
+}
+/** The outer layer: safeStorage where there is a real keyring (Windows always), else the blob as it is. */
+const lkTestKeyring = () => { if (process.platform === 'linux' && process.env.SR_TEST === '1' && safeStorage.setUsePlainTextEncryption) safeStorage.setUsePlainTextEncryption(true); };   // test run: no keyring
+function lkSeal(t) {
+  lkTestKeyring();
+  try { if (keyringOk()) return 'ss:' + safeStorage.encryptString(t).toString('base64'); } catch { }
+  return t;
+}
+function lkUnseal(t) { if (!t) return ''; if (!t.startsWith('ss:')) return t; lkTestKeyring(); try { return safeStorage.decryptString(Buffer.from(t.slice(3), 'base64')); } catch { return ''; } }
+async function lkWrapPc(k, pc) { const salt = crypto.randomBytes(16); return lkSeal(JSON.stringify({ v: 1, s: salt.toString('base64'), i: LK_ITER, w: lkGcm(true, await pbkdf2(pc, salt, LK_ITER), k).toString('base64') })); }
+async function lkUnwrapPc(blob, pc) {
+  try { const b = JSON.parse(lkUnseal(blob)); if (!b.s || !b.w || !(b.i >= 100000)) return null; return lkGcm(false, await pbkdf2(pc, Buffer.from(b.s, 'base64'), b.i), Buffer.from(b.w, 'base64')); } catch { return null; }
+}
+const rkBytes = t => { const c = String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return c.length === 24 ? Buffer.from(c, 'utf8') : null; };
+const lkWrapRk = (k, rk) => lkSeal(JSON.stringify({ v: 1, w: lkGcm(true, lkHmac(rk), k).toString('base64') }));
+function lkUnwrapRk(blob, rk) { try { return lkGcm(false, lkHmac(rk), Buffer.from(JSON.parse(lkUnseal(blob)).w, 'base64')); } catch { return null; } }
+const pcBad = pc => !pc || pc.length < 6 ? 'The passcode needs at least 6 characters.' : pc.startsWith('00') ? "The passcode can't start with 00 (that is kept for the emergency wipe)." : pc.length > 64 ? 'The passcode is too long (at most 64 characters).' : '';
+const lkFails = () => cfg.lock.newpc ? LK_MAX : (cfg.lock.fails || 0);
+const lkAfter = () => (cfg.lock && cfg.lock.after != null ? cfg.lock.after : 30);
+const lkRes = (ok, msg) => JSON.stringify({ ok, msg: msg || '' });
+function lockClose(show) { if (lockK) lockK.fill(0); lockK = null; if (show && lkSet()) js('window.SR && SR.locked && SR.locked()'); }
+/* ---------- Windows Hello / fingerprint (1.8.0, remark #31: the default unlock wherever the PC has it) ----------
+   The same way as SR Dashboard 0.3.0: Windows asks Windows Hello (UserConsentVerifier, through PowerShell: fingerprint,
+   face or the Hello PIN), Linux asks the fingerprint reader (fprintd). A yes opens the app with a copy of the lock key
+   K kept under DPAPI / the desktop keyring (cfg.lock.bk), so settings work as after the passcode; without a real
+   keyring there is no such copy and no fingerprint unlock. On by default; "no" or "off" is kept (cfg.lock.bioNo).
+   The passcode stays the fallback; after 3 wrong passcodes only the recovery key opens (no fingerprint either).
+   Test run: SR_TEST_BIO=ok|cancelled|none fakes the reader. */
+const WIN = process.platform === 'win32';
+const runP = (cmd, args, ms) => new Promise(res => execFile(cmd, args, { timeout: ms, windowsHide: true }, (e, out) => res({ code: e ? (e.code || 1) : 0, out: String(out || '') })));
+const PS_HEAD = "$ErrorActionPreference='Stop';Add-Type -AssemblyName System.Runtime.WindowsRuntime;"
+  + "$at=([System.WindowsRuntimeSystemExtensions].GetMethods()|?{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'})[0];"
+  + "function W($op,[Type]$t){$x=$at.MakeGenericMethod($t).Invoke($null,@($op));$x.Wait(-1)|Out-Null;$x.Result};"
+  + "$V=[Windows.Security.Credentials.UI.UserConsentVerifier,Windows.Security.Credentials.UI,ContentType=WindowsRuntime];";
+const ps = (script, ms) => runP(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', PS_HEAD + script], ms);
+let bioAvail = null, bioBusy = false;
+async function bioCheck() {
+  const t = process.env.SR_TEST === '1' && process.env.SR_TEST_BIO; if (t) return t !== 'none';
+  if (!keyringOk()) return false;                        // no safe place for the key copy
+  if (WIN) { const r = await ps("W ($V::CheckAvailabilityAsync()) ([Windows.Security.Credentials.UI.UserConsentVerifierAvailability])", 20000); return /Available/.test(r.out) && !/NotAvailable|NotConfigured|Disabled/.test(r.out); }
+  if (LINUX) { const r = await runP('fprintd-list', [require('os').userInfo().username], 10000); return r.code === 0 && /#\d+:/.test(r.out); }
+  return false;
+}
+async function bioVerify() {
+  const t = process.env.SR_TEST === '1' && process.env.SR_TEST_BIO; if (t) return t === 'ok' ? 'ok' : 'cancelled';
+  if (WIN) { const r = await ps("W ($V::RequestVerificationAsync('Unlock Stoic Ranger Shooting')) ([Windows.Security.Credentials.UI.UserConsentVerificationResult])", 120000); return /Verified/.test(r.out) ? 'ok' : /Canceled/.test(r.out) ? 'cancelled' : 'Windows Hello did not confirm it is you.'; }
+  if (LINUX) { const r = await runP('fprintd-verify', [], 60000); return r.code === 0 && /verify-match/.test(r.out) ? 'ok' : /verify-no-match/.test(r.out) ? 'The fingerprint did not match.' : 'The fingerprint reader did not answer.'; }
+  return 'off';
+}
+/** Runs the check (Hello / reader) with the window kept unlocked while the system prompt is in front. */
+async function bioAsk() {
+  if (bioBusy) return 'cancelled';
+  bioBusy = true; lockHold = true;
+  try { return await bioVerify(); } finally { bioBusy = false; setTimeout(() => { if (win && !win.isDestroyed()) win.focus(); }, 100); }
+}
+function bioRefresh() {
+  bioCheck().then(v => { const was = bioAvail; bioAvail = v; if (was !== v) js('window.SRLock && SRLock.bioReady && SRLock.bioReady()'); }, () => { bioAvail = false; });
+}
+const lkBioOn = () => !!(lkSet() && cfg.lock.bk && !cfg.lock.bioNo && bioAvail);
+function lkInfo() {
+  const set = lkSet(), f = set ? lkFails() : 0;
+  return { set, open: !!(set && lockK), locked: lkLocked(), fails: f, blocked: f >= LK_MAX, max: LK_MAX, wipe: !!(set && cfg.lock.wipe),
+    newpc: !!(set && cfg.lock.newpc), after: set ? lkAfter() : 30, bioAvail: !!bioAvail, bioOn: lkBioOn(),
+    bioNow: lkBioOn() && f < LK_MAX, bioNo: !!(set && cfg.lock.bioNo), bioName: WIN ? 'Windows Hello' : 'fingerprint' };
+}
+/** Leaving the app: the window lost focus or was minimised. Locks after the chosen time unless the user is back. */
+function lkAway() {
+  if (!lkSet() || !lockK || lockHold || awayAt) return;
+  awayAt = Date.now(); clearTimeout(awayTimer);
+  awayTimer = setTimeout(() => { if (awayAt) lockClose(true); }, lkAfter() * 1000);
+}
+function lkBack() {
+  clearTimeout(awayTimer); lockHold = false;
+  if (awayAt && lkSet() && lockK && Date.now() - awayAt >= lkAfter() * 1000) lockClose(true);
+  awayAt = 0;
+}
+/** "00" + passcode: this PC's copy of SR Shooting, like a fresh install. Not: the database.xlsx file, Nextcloud. */
+async function lkWipe() {
+  lockClose(false);
+  try { await win.loadURL('about:blank'); } catch { }
+  try { fs.rmSync(DATA(), { recursive: true, force: true }); } catch { }
+  cfg = { xlsx: '', pending: '', asked: true, bounds: cfg.bounds, maximized: cfg.maximized, theme: cfg.theme, zoom: cfg.zoom };
+  saveCfg(); buildMenu();
+  try { await win.webContents.session.clearStorageData(); await win.webContents.session.clearCache(); } catch { }
+  win.loadURL(HOME);
+}
+const LOCK_SYNC = {
+  lockInfo: () => JSON.stringify(lkInfo()),
+  lockNow: () => { if (lkSet()) lockClose(true); return true; },
+  lockWipeArm: on => { if (lkSet() && lockK) { cfg.lock.wipe = !!on; saveCfg(); } return true; },
+  lockAfter: sec => { if (lkSet() && lockK) { sec = +sec || 0; cfg.lock.after = sec <= 0 ? 0 : sec <= 30 ? 30 : sec <= 60 ? 60 : 300; saveCfg(); } return true; },
+  lockOff: () => { if (lkSet() && lockK) { delete cfg.lock; lockClose(false); saveCfg(); } return true; },
+  lockBioOff: () => { if (lkSet()) { delete cfg.lock.bk; cfg.lock.bioNo = true; saveCfg(); } return true; },
+  lockHold: () => { lockHold = true; return true; },
+};
+const LOCK_ASYNC = {
+  async lockBioOn() {
+    if (!lkSet() || !lockK) return lkRes(false, 'Locked.');
+    if (bioAvail === null) bioAvail = await bioCheck();
+    if (!bioAvail) return lkRes(false, WIN ? 'Windows Hello is not set up on this PC (Windows Settings › Accounts › Sign-in options).' : 'No fingerprint is set up for this user (fprintd-enroll), or there is no desktop keyring.');
+    const v = await bioAsk(); if (v !== 'ok') return lkRes(false, v);
+    const bk = lkSeal(lockK.toString('base64'));
+    if (!bk.startsWith('ss:')) return lkRes(false, 'There is no desktop keyring to keep the key safe.');
+    cfg.lock.bk = bk; cfg.lock.bioNo = false; saveCfg(); return lkRes(true);
+  },
+  async lockBioUnlock() {
+    if (!lkSet()) return lkRes(false, 'off');
+    if (bioAvail === null) bioAvail = await bioCheck();
+    if (!lkBioOn()) return lkRes(false, 'off');
+    if (lkFails() >= LK_MAX) return lkRes(false, 'blocked');
+    const v = await bioAsk(); if (v !== 'ok') return lkRes(false, v);
+    let k = null; try { k = Buffer.from(lkUnseal(cfg.lock.bk), 'base64'); } catch { }
+    if (!k || k.length !== 32) { delete cfg.lock.bk; saveCfg(); return lkRes(false, 'changed'); }
+    cfg.lock.fails = 0; saveCfg(); lockK = k; awayAt = 0; return lkRes(true);
+  },
+  async lockSetup(pc, rkT) {
+    const bad = pcBad(pc), rk = rkBytes(rkT);
+    if (bad) return lkRes(false, bad);
+    if (!rk) return lkRes(false, 'The recovery key is not valid.');
+    if (lkSet() && !lockK) return lkRes(false, 'Locked.');
+    const k = lockK || crypto.randomBytes(32), old = cfg.lock || {};
+    cfg.lock = { pc: await lkWrapPc(k, pc), rk: lkWrapRk(k, rk), fails: 0, wipe: !!old.wipe, newpc: false, after: old.after != null ? old.after : 30 };
+    if (old.bk) cfg.lock.bk = old.bk; if (old.bioNo) cfg.lock.bioNo = true;
+    bioRefresh();
+    lockK = k; saveCfg(); return lkRes(true);
+  },
+  async lockTry(input, wipe) {
+    if (!lkSet()) return { ok: false, msg: 'nopc' };
+    let f = lkFails();
+    if (f >= LK_MAX) return { ok: false, wipe: false, fails: f, blocked: true, max: LK_MAX };
+    cfg.lock.fails = ++f; saveCfg();                                 // counted first
+    input = String(input || '');
+    if (wipe == 1 && cfg.lock.wipe && input.length > 2 && input.startsWith('00') && await lkUnwrapPc(cfg.lock.pc, input.slice(2))) { setTimeout(lkWipe, 0); return { wipe: true }; }
+    const k = await lkUnwrapPc(cfg.lock.pc, input);
+    if (k) { cfg.lock.fails = 0; saveCfg(); lockK = k; awayAt = 0; return { ok: true, wipe: false, fails: 0, blocked: false, max: LK_MAX }; }
+    if (f >= LK_MAX) lockClose(true);
+    return { ok: false, wipe: false, fails: f, blocked: f >= LK_MAX, max: LK_MAX };
+  },
+  async lockRecover(rkT) {
+    const rk = rkBytes(rkT);
+    if (!lkSet()) return lkRes(false, 'nopc');
+    if (!rk) return lkRes(false, 'That is not a recovery key (24 letters and digits).');
+    const k = lkUnwrapRk(cfg.lock.rk, rk);
+    if (!k) return lkRes(false, 'This recovery key does not fit.');
+    cfg.lock.newpc = true; saveCfg(); lockK = k; return lkRes(true);
+  },
+  async lockChange(pc) {
+    if (!lkSet() || !lockK) return lkRes(false, 'Locked.');
+    const bad = pcBad(pc); if (bad) return lkRes(false, bad);
+    cfg.lock.pc = await lkWrapPc(lockK, pc); cfg.lock.fails = 0; cfg.lock.newpc = false; saveCfg(); return lkRes(true);
+  },
+  async lockNewRecovery(rkT) {
+    const rk = rkBytes(rkT);
+    if (!lkSet() || !lockK) return lkRes(false, 'Locked.');
+    if (!rk) return lkRes(false, 'The recovery key is not valid.');
+    cfg.lock.rk = lkWrapRk(lockK, rk); saveCfg(); return lkRes(true);
+  },
+};
+ipcMain.handle('sr:lock', async (_, m, args) => {
+  try { return LOCK_ASYNC[m] ? await LOCK_ASYNC[m](...(args || [])) : lkRes(false, 'unknown'); } catch (e) { return lkRes(false, e.message); }
+});
+
 /* ---------- the bridge (preload.js calls these) ---------- */
 const SYNC = {
   loadDb: () => readText(dataFile('db.json')) || readText(dataFile('db.bak.json')),
@@ -217,6 +402,7 @@ const SYNC = {
   ncSet: (json, pw) => ncSet(json, pw),
   ncRequest: (m, name, h, b) => ncRequest(m, name, h, b).then(r => JSON.stringify(r)),
   ncTry: (json, pw, m, name, h) => { let o = {}; try { o = JSON.parse(json) || {}; } catch { } o.password = pw || ''; return ncRequest(m, name, h, '', o).then(r => JSON.stringify(r)); },
+  ...LOCK_SYNC,
 };
 ipcMain.on('sr', (e, m, args) => {
   try {
@@ -227,13 +413,13 @@ ipcMain.on('sr', (e, m, args) => {
 });
 ipcMain.handle('sr:xlsxLink', (_, mode) => xlsxLink(mode));
 ipcMain.handle('sr:saveFile', async (_, name, b64) => {
-  const r = await dialog.showSaveDialog(win, { title: 'Save ' + name, defaultPath: path.join(app.getPath('documents'), name) });
+  const r = await (lockHold = true, dialog).showSaveDialog(win, { title: 'Save ' + name, defaultPath: path.join(app.getPath('documents'), name) });
   if (r.canceled || !r.filePath) return { ok: false, msg: 'cancelled' };
   if (path.resolve(r.filePath) === path.resolve(cfg.xlsx || ' ')) return { ok: false, msg: 'That is the linked database.xlsx: the app keeps it up to date itself.' };
   try { writeAtomic(r.filePath, Buffer.from(b64, 'base64')); return { ok: true, msg: path.basename(r.filePath) }; } catch (e) { return { ok: false, msg: e.message }; }
 });
 ipcMain.handle('sr:openFile', async (_, exts) => {
-  const r = await dialog.showOpenDialog(win, { title: 'Open', defaultPath: app.getPath('documents'), properties: ['openFile'],
+  const r = await (lockHold = true, dialog).showOpenDialog(win, { title: 'Open', defaultPath: app.getPath('documents'), properties: ['openFile'],
     filters: exts && exts.length ? [{ name: exts.join(', '), extensions: exts }, { name: 'All files', extensions: ['*'] }] : [] });
   if (r.canceled || !r.filePaths[0]) return { ok: false, msg: 'cancelled' };
   try { return { ok: true, msg: path.basename(r.filePaths[0]), data: fs.readFileSync(r.filePaths[0]).toString('base64') }; } catch (e) { return { ok: false, msg: e.message }; }
@@ -317,8 +503,9 @@ function createWindow() {
   const keep = () => { if (!win.isMaximized() && !win.isMinimized() && !win.isFullScreen()) cfg.bounds = win.getBounds(); cfg.maximized = win.isMaximized(); };
   win.on('resize', keep); win.on('move', keep);
   // like the phone: changes go out when the window goes to the background or closes, and come in when it is back
-  win.on('blur', () => { flush(); });
-  win.on('focus', () => { js('window.SR && SR.onResume && SR.onResume()'); });
+  win.on('blur', () => { flush(); lkAway(); });
+  win.on('minimize', () => { lockHold = false; lkAway(); });
+  win.on('focus', () => { lkBack(); js('window.SR && SR.onResume && SR.onResume()'); });
   win.on('close', e => {
     keep(); saveCfg();
     if (closing) return;
@@ -347,6 +534,9 @@ else {
       return net.fetch(pathToFileURL(f).toString());
     });
     loadCfg(); nativeTheme.themeSource = cfg.theme || 'system';
+    bioRefresh();                                          // Hello / fingerprint reader there? (a few seconds on Windows)
+    // app lock: the screen locks or the PC sleeps = away at once
+    try { for (const ev of ['lock-screen', 'suspend']) powerMonitor.on(ev, () => { if (lkSet() && lockK) lockClose(true); }); } catch { }
     buildMenu(); createWindow();
   });
   app.on('window-all-closed', () => app.quit());

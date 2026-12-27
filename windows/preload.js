@@ -9,6 +9,7 @@ const EXT = { 'application/json': 'json', 'text/plain': 'txt', 'text/csv': 'csv'
 
 /* printing: A4 (or A5/A6 dope cards) through the Windows print dialog ("Microsoft Print to PDF" saves a PDF) */
 function print(html, job, size) {
+  ipcRenderer.sendSync('sr', 'lockHold', []);          // the print dialog is not "leaving the app" (app lock)
   const f = document.createElement('iframe');
   f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
   const page = `<style>@page{size:${size || 'A4'} portrait;margin:0}</style>`;
@@ -19,6 +20,13 @@ function print(html, job, size) {
   }, 400);
   document.body.appendChild(f);
 }
+
+const lockCall = (cb, m, plain, ...a) => {
+  if (plain !== true) { a.unshift(plain); plain = false; }
+  ipcRenderer.invoke('sr:lock', m, a).then(r => { let o = {}; try { o = JSON.parse(r); } catch { } answer(cb, { ok: !!o.ok, msg: plain ? o.msg || '' : r }); }, e => answer(cb, { ok: false, msg: e.message }));
+};
+// picking a file (a target photo …) opens a system dialog: that is not "leaving the app" either
+document.addEventListener('click', e => { const t = e.target; if (t && t.matches && t.matches('input[type=file]')) ipcRenderer.sendSync('sr', 'lockHold', []); }, true);
 
 window.SRNative = {
   loadDb: sync('loadDb'), saveDb: sync('saveDb'), backupDb: sync('backupDb'), loadDbBackup: sync('loadDbBackup'),
@@ -34,6 +42,18 @@ window.SRNative = {
     const exts = [...new Set(String(mimes || '').split(',').map(m => EXT[m.trim()]).filter(Boolean))];
     ipcRenderer.invoke('sr:openFile', exts).then(r => answer(cb, r), e => answer(cb, { ok: false, msg: e.message }));
   },
+  // app lock (1.7.0, remark #30): same calls as Android; the slow ones (PBKDF2) answer through SRNativeCallback
+  lockInfo: sync('lockInfo'), lockNow: sync('lockNow'), lockWipeArm: sync('lockWipeArm'), lockAfter: sync('lockAfter'),
+  lockOff: sync('lockOff'), lockBioOff: sync('lockBioOff'),
+  lockSetup: (cb, pc, rk) => lockCall(cb, 'lockSetup', pc, rk),
+  lockTry: (cb, input, wipe) => { ipcRenderer.invoke('sr:lock', 'lockTry', [input, wipe]).then(r => { if (r && r.wipe) return; answer(cb, { ok: true, msg: JSON.stringify(r) }); }, e => answer(cb, { ok: false, msg: e.message })); },
+  lockRecover: (cb, rk) => lockCall(cb, 'lockRecover', rk),
+  lockChange: (cb, pc) => lockCall(cb, 'lockChange', pc),
+  lockNewRecovery: (cb, rk) => lockCall(cb, 'lockNewRecovery', rk),
+  lockSetRecovery: () => JSON.stringify({ ok: false, msg: 'Use lockNewRecovery.' }),
+  // Windows Hello / the Linux fingerprint reader (1.8.0, remark #31): msg is the plain answer ("", "cancelled", "off" …)
+  lockBioOn: cb => lockCall(cb, 'lockBioOn', true),
+  lockBioUnlock: cb => lockCall(cb, 'lockBioUnlock', true),
   print: (html, job) => print(html, job, 'A4'),
   printSized: (html, job, size) => print(html, job, /^A[456]$/.test(size) ? size : 'A4'),
 };

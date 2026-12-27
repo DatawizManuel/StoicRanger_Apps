@@ -58,6 +58,9 @@ public class MainActivity extends Activity {
     private WebView printView;   // kept alive until the print job has been laid out
     private android.webkit.GeolocationPermissions.Callback geoCallback;
     private String geoOrigin;
+    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+    private boolean locked = false, authRunning = false;   // app lock (1.7.0, remark #30)
+    private long stoppedAt = 0;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -105,8 +108,38 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+        locked = Lock.isSet(this) && !Lock.open();     // a new process always starts locked
         if (state != null) web.restoreState(state);
         else web.loadUrl(ORIGIN + "/www/index.html");
+    }
+
+    // ---------- app lock (1.7.0, remark #30; same as SR Field Kit 0.10.0) ----------
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (!authRunning && Lock.isSet(this) && (locked || !Lock.open()
+                || (stoppedAt > 0 && System.currentTimeMillis() - stoppedAt >= Lock.afterSec(this) * 1000L))) setLocked(true);
+        stoppedAt = 0;
+    }
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (!authRunning) stoppedAt = System.currentTimeMillis();
+    }
+    private void setLocked(boolean on) {
+        if (!on && Lock.isSet(this) && !Lock.open()) on = true;      // only the passcode, recovery key or fingerprint open
+        if (on) Lock.close();
+        locked = on;
+        if (web != null) web.evaluateJavascript(on ? "window.SR && SR.locked && SR.locked()" : "window.SR && SR.unlocked && SR.unlocked()", null);
+    }
+    /** "00" + passcode: wipe, then start again like a fresh install. */
+    private void wipeNow() {
+        locked = false;
+        web.loadUrl("about:blank");
+        Lock.wipe(this);
+        web.clearCache(true);
+        web.clearHistory();
+        ui.postDelayed(new Runnable() { @Override public void run() { web.loadUrl(ORIGIN + "/www/index.html"); } }, 400);
     }
 
     @Override
@@ -318,6 +351,79 @@ public class MainActivity extends Activity {
     /* ---------- JS bridge ---------- */
     private class Bridge {
         private File dbFile() { return new File(getFilesDir(), "db.json"); }
+
+        // ---------- app lock (1.7.0, remark #30): the page shows the lock screen, Java checks the passcode ----------
+        // Answers go to SRNativeCallback(cb, {ok, msg}); msg is the JSON from Lock (same calls as SR Field Kit 0.10.0).
+        /** {set, open, locked, fails, blocked, max, wipe, newpc, after, bioAvail, bioOn, bioNow} – nothing secret. */
+        @JavascriptInterface
+        public String lockInfo() { try { return new JSONObject(Lock.info(MainActivity.this)).put("locked", locked).toString(); } catch (Exception e) { return "{}"; } }
+        @JavascriptInterface
+        public void lockNow() { ui.post(new Runnable() { @Override public void run() { if (Lock.isSet(MainActivity.this)) setLocked(true); } }); }
+        @JavascriptInterface
+        public void lockSetup(final String cb, final String pc, final String rk) {
+            new Thread(new Runnable() { @Override public void run() {
+                final String r = Lock.setup(MainActivity.this, pc, rk);
+                ui.post(new Runnable() { @Override public void run() { if (r.contains("\"ok\":true")) locked = false; callback(cb, r.contains("\"ok\":true"), r, null); } });
+            }}, "lock").start();
+        }
+        /** One passcode attempt (wipe = 1 on the lock screen: "00" + passcode wipes when switched on). A wipe answers nothing. */
+        @JavascriptInterface
+        public void lockTry(final String cb, final String input, final int wipe) {
+            new Thread(new Runnable() { @Override public void run() {
+                final String r = Lock.attempt(MainActivity.this, input, wipe == 1);
+                ui.post(new Runnable() { @Override public void run() {
+                    if (r.contains("\"wipe\":true")) { wipeNow(); return; }
+                    if (r.contains("\"ok\":true")) { if (wipe == 1) setLocked(false); }
+                    else if (r.contains("\"blocked\":true")) setLocked(true);
+                    callback(cb, true, r, null);
+                }});
+            }}, "lock").start();
+        }
+        @JavascriptInterface
+        public void lockRecover(final String cb, final String rk) {
+            new Thread(new Runnable() { @Override public void run() {
+                final String r = Lock.recover(MainActivity.this, rk);
+                ui.post(new Runnable() { @Override public void run() { callback(cb, r.contains("\"ok\":true"), r, null); } });
+            }}, "lock").start();
+        }
+        /** New passcode (open only, also after the recovery key). Unlocks the screen when it was waiting for it. */
+        @JavascriptInterface
+        public void lockChange(final String cb, final String pc) {
+            new Thread(new Runnable() { @Override public void run() {
+                final String r = Lock.change(MainActivity.this, pc);
+                ui.post(new Runnable() { @Override public void run() { boolean ok = r.contains("\"ok\":true"); if (ok && locked) setLocked(false); callback(cb, ok, r, null); } });
+            }}, "lock").start();
+        }
+        @JavascriptInterface
+        public String lockSetRecovery(String rk) { return Lock.setRecovery(MainActivity.this, rk); }
+        @JavascriptInterface
+        public void lockWipeArm(boolean on) { Lock.setWipe(MainActivity.this, on); }
+        @JavascriptInterface
+        public void lockAfter(int sec) { Lock.setAfter(MainActivity.this, sec); }
+        /** Turn the lock off (the page asked for the passcode first). */
+        @JavascriptInterface
+        public void lockOff() { Lock.off(MainActivity.this); ui.post(new Runnable() { @Override public void run() { locked = false; } }); }
+        @JavascriptInterface
+        public void lockBioOn(final String cb) {
+            ui.post(new Runnable() { @Override public void run() {
+                authRunning = true;
+                Lock.bioOn(MainActivity.this, new Bio.Done() { @Override public void done(boolean ok, String msg) { authRunning = false; callback(cb, ok, msg, null); } });
+            }});
+        }
+        @JavascriptInterface
+        public void lockBioOff() { Lock.bioOff(MainActivity.this); }
+        /** Fingerprint on the lock screen → {ok, msg = "" | "cancelled" | "off" | "changed" | "blocked" | error} */
+        @JavascriptInterface
+        public void lockBioUnlock(final String cb) {
+            ui.post(new Runnable() { @Override public void run() {
+                authRunning = true;
+                Lock.bioUnlock(MainActivity.this, new Bio.Done() { @Override public void done(boolean ok, String msg) {
+                    authRunning = false;
+                    if (ok) { setLocked(false); msg = ""; }       // never hand the key to the page
+                    callback(cb, ok, msg, null);
+                }});
+            }});
+        }
 
         @JavascriptInterface
         public String loadDb() {
