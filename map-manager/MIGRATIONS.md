@@ -3,6 +3,12 @@
 Standing rule: data is never lost. The Map Manager only adds, replaces (after the new file is complete and checked)
 or removes map files when the user says so; it never touches routes it did not write unless the user deletes them.
 
+## 0.3.0
+
+- Settings: one new key, `showSightings` (default true), added when missing. Nothing else changes.
+- Map folder: the Map Manager now reads `Sightings/*.gpx` (written by SR Recon) and never writes or deletes there.
+  Maps, `maps.json` and `Routes/` are unchanged; labels now name SR Recon.
+
 ## 0.2.0
 
 - Settings: two new keys, added with defaults when missing: `maxPart` (MB, 100/250/500/1000, 0 = no limit;

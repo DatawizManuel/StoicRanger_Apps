@@ -40,7 +40,7 @@
   function renderMaps(){
     const maps = S.catalog.maps, f = S.folder;
     $("catN").textContent = maps.length;
-    $("mapsSub").textContent = maps.length ? maps.length + " region" + (maps.length === 1 ? "" : "s") + (outdated.length ? " · " + outdated.length + " update" + (outdated.length === 1 ? "" : "s") + " available" : "") + " · ready for SR Field Kit" : "No maps yet. Add a region to start.";
+    $("mapsSub").textContent = maps.length ? maps.length + " region" + (maps.length === 1 ? "" : "s") + (outdated.length ? " · " + outdated.length + " update" + (outdated.length === 1 ? "" : "s") + " available" : "") + " · ready for SR Recon" : "No maps yet. Add a region to start.";
     $("updAll").hidden = !outdated.length || !!job;
     const rows = maps.map(m => {
       const busy = job && (job.current === m.id || (job.queue || []).includes(m.id)), upd = outdated.includes(m.id);
@@ -186,10 +186,14 @@
     const b = info.find(i => i.bbox);
     map = FKMap.create($("map"), { dark: isDark(), center: b ? [(b.bbox[0] + b.bbox[2]) / 2, (b.bbox[1] + b.bbox[3]) / 2] : [13.33, 47.6], zoom: b ? 7 : 6 });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
-    map.on("load", () => { mapReady = true; drawRoute(); });
+    map.on("load", () => { mapReady = true; drawRoute(); loadSightings(); });
+    map.on("styledata", () => { if (mapReady && !map.getSource("mm-sight")) drawSightings(); });
+    map.on("click", "mm-sight", e => sightPopup(e.features[0]));
+    map.on("mouseenter", "mm-sight", () => { map.getCanvas().style.cursor = "pointer"; });
+    map.on("mouseleave", "mm-sight", () => { map.getCanvas().style.cursor = ""; });
     map.on("click", e => {
       if (drag && drag.moved) return;
-      const f = map.queryRenderedFeatures(e.point, { layers: ["fk-wp"] });
+      const f = map.queryRenderedFeatures(e.point, { layers: ["fk-wp"].concat(map.getLayer("mm-sight") ? ["mm-sight"] : []) });
       if (f.length) return;
       cur.wps.push({ lat: e.lngLat.lat, lon: e.lngLat.lng, name: "WP" + (cur.wps.length + 1) }); changed();
     });
@@ -208,6 +212,33 @@
   function changed(){ dirty = true; render(); }
   function fit(){ if (!map || cur.wps.length < 1) return; const b = new maplibregl.LngLatBounds(); cur.wps.forEach(w => b.extend([w.lon, w.lat])); map.fitBounds(b, { padding: 80, maxZoom: 14, duration: 0 }); }
   function drawRoute(){ if (map) FKMap.setRoute(map, cur.wps, 0); }
+
+  // ---------- sightings from SR Recon (0.3.0, remark #32): read-only layer from <folder>/Sightings/*.gpx ----------
+  let sights = { files: [], points: [] };
+  const showSights = () => !S || S.cfg.showSightings !== false;
+  async function loadSightings(){
+    try { sights = await call(mm.sightings()); } catch(e){ sights = { files: [], points: [] }; }
+    drawSightings();
+  }
+  function drawSightings(){
+    const n = sights.points.length, box = $("sightBox");
+    box.hidden = !n;
+    $("sightLbl").textContent = "Sightings from SR Recon (" + n + ")";
+    $("sightOn").checked = showSights();
+    if (!map || !mapReady || !map.isStyleLoaded()) return;
+    const fc = { type: "FeatureCollection", features: showSights() ? sights.points.map((p, i) => ({ type: "Feature", properties: { i, name: p.name, type: p.type }, geometry: { type: "Point", coordinates: [p.lon, p.lat] } })) : [] };
+    if (map.getSource("mm-sight")){ map.getSource("mm-sight").setData(fc); return; }
+    map.addSource("mm-sight", { type: "geojson", data: fc });
+    map.addLayer({ id: "mm-sight", type: "circle", source: "mm-sight", paint: { "circle-radius": 7, "circle-color": "#B0533F", "circle-stroke-color": "#ffffff", "circle-stroke-width": 2 } });
+    try { map.addLayer({ id: "mm-sight-lbl", type: "symbol", source: "mm-sight", layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 12, "text-offset": [0, 1.3], "text-anchor": "top", "text-optional": true }, paint: { "text-color": "#B0533F", "text-halo-color": "#ffffff", "text-halo-width": 1.5 } }); } catch(e){}
+  }
+  function sightPopup(f){
+    const p = sights.points[f.properties.i]; if (!p) return;
+    const t = p.time ? new Date(p.time) : null;
+    new maplibregl.Popup({ maxWidth: "340px" }).setLngLat([p.lon, p.lat])
+      .setHTML(`<div class="sightpop"><b>${esc(p.name)}</b><div class="small muted">${t && !isNaN(t) ? esc(t.toLocaleString()) : ""} · ${esc(p.file)}</div><pre>${esc(p.desc)}</pre><button type="button" class="btn ghost" id="sightWp">Add as waypoint</button></div>`).addTo(map);
+    setTimeout(() => { const b = $("sightWp"); if (b) b.onclick = () => { cur.wps.push({ lat: p.lat, lon: p.lon, name: p.name.slice(0, 30) || "Sighting" }); changed(); }; }, 0);
+  }
   function render(){
     $("routeList").innerHTML = routes.map((r, i) => { let d = 0; for (let k = 1; k < r.wps.length; k++) d += G.dist(r.wps[k - 1], r.wps[k]);
       return `<button type="button" class="ritem" data-i="${i}" aria-current="${i === cur.idx}"><b>${esc(r.name)}</b><span>${r.wps.length} waypoints · ${G.fmtDist(d)}</span></button>`; }).join("") + (cur.idx < 0 ? `<button type="button" class="ritem" aria-current="true"><b>${esc(cur.name)}</b><span>not saved yet</span></button>` : "") || `<p class="empty">No routes yet.</p>`;
@@ -278,6 +309,7 @@
   const darkQ = window.matchMedia("(prefers-color-scheme: dark)");
   function isDark(){ return darkQ.matches; }
   darkQ.addEventListener("change", () => { if (map) loadRegions(); });
+  $("sightOn").addEventListener("change", async () => { try { await call(mm.saveSettings({ showSightings: $("sightOn").checked })); S.cfg.showSightings = $("sightOn").checked; } catch(e){ toast(e.message); } drawSightings(); });
   $("sTheme").addEventListener("change", async () => { try { await call(mm.saveSettings({ theme: $("sTheme").value })); S.cfg.theme = $("sTheme").value; } catch(e){ toast(e.message); } });
 
   // ---------- start ----------

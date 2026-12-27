@@ -1,6 +1,7 @@
-# Stoic Ranger Map Manager (Windows) — 0.2.0
+# Stoic Ranger Map Manager (Windows) — 0.3.0
 
-Small PC tool that makes the offline maps for **SR Field Kit** (remark #8) and plans routes for it (remark #10).
+Small PC tool that makes the offline maps for **SR Recon** (and SR Field Kit; remark #8) and plans routes for them
+(remark #10). Since 0.3.0 (remark #32) it also shows the sightings SR Recon shares (see below).
 It downloads region maps in one fixed format (map + terrain with contour lines), keeps them organised and saves them
 into your Nextcloud folder, so the phone can pull them from there.
 
@@ -36,7 +37,12 @@ into your Nextcloud folder, so the phone can pull them from there.
 - **Routes**: the map of your regions with waypoints. Click to add, drag to move, right-click to remove; rename,
   reorder; legs show distance, magnetic bearing (declination from Settings) and mils. *Save* writes
   `Routes/<name>.gpx` into the map folder (the phone lists it under "Routes on Nextcloud"); Export / Import GPX.
-- On the phone (SR Field Kit 0.4.0; 0.3.0 works only while no map is split): ⋯ › Where your data is stored (Nextcloud address, user, app password), then
+- **Sightings from SR Recon** (0.3.0, remark #32): when SR Recon saves its sightings for the Map Manager (in Recon:
+  export › "Save to Nextcloud", opt-in, **not encrypted**), they land in `Sightings/SR-Recon-sightings.gpx` inside the
+  map folder. The Routes map then shows them as red dots with their number and category (switch "Sightings from SR
+  Recon" at the bottom left, remembered). Click one for time and the full card text, and "Add as waypoint" to plan a
+  route to it. The Map Manager only reads that folder; it never changes or deletes sightings.
+- On the phone (SR Recon; or SR Field Kit 0.4.0; 0.3.0 works only while no map is split): ⋯ › Where your data is stored (Nextcloud address, user, app password), then
   Navigate › Map & routes › Maps › *Check Nextcloud* (folder `/StoicRanger_Maps/` by default) › *Download*.
 
 ## Format FK-1 / FK-2 (what the phone reads)

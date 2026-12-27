@@ -9,4 +9,5 @@ contextBridge.exposeInMainWorld("mm", {
   mapRead: async (file, offset, length) => { const r = await call("mapRead", file, offset, length); if (!r.ok) throw new Error(r.error); const b = r.v; return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); },
   routes: () => call("routes"), saveRoute: (n, g, o) => call("saveRoute", n, g, o), deleteRoute: f => call("deleteRoute", f),
   exportRoute: (n, g) => call("exportRoute", n, g), importRoute: () => call("importRoute"),
+  sightings: () => call("sightings"),
 });

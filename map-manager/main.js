@@ -54,6 +54,7 @@ handle("mapRead", (file, offset, length) => core.readMap(file, offset, length));
 handle("tidy", () => job ? [] : core.tidy());
 handle("applyPartSize", () => { if (job) throw new Error("Wait until the download has finished."); return core.applyPartSize(); });
 handle("routes", () => core.routes());
+handle("sightings", () => core.sightings());
 handle("saveRoute", (name, gpx, oldFile) => core.saveRoute(name, gpx, oldFile));
 handle("deleteRoute", file => core.deleteRoute(file));
 handle("exportRoute", async (name, gpx) => { const r = await dialog.showSaveDialog(win, { title: "Export route as GPX", defaultPath: path.join(app.getPath("documents"), name.replace(/[\\/:*?"<>|]+/g, " ") + ".gpx"), filters: [{ name: "GPX route", extensions: ["gpx"] }] }); if (r.canceled) return null; fs.writeFileSync(r.filePath, gpx); return r.filePath; });

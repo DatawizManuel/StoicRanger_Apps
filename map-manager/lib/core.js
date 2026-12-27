@@ -13,7 +13,7 @@ const pmx = require('./pmx'), REGIONS = require('./regions');
    phone downloads the parts and joins them into the one file. maps.json says FK-2 only when a map is split, so
    phones with Field Kit 0.3.0 keep working as long as nothing is split. */
 const FORMAT = "FK-1", FORMAT2 = "FK-2", FORMATS = [FORMAT, FORMAT2], BASE_MAXZOOM = 15, TERRAIN_MAXZOOM = 12;
-const DEFAULTS = { folder: "", baseUrl: "", terrainUrl: "https://download.mapterhorn.com/planet.pmtiles", checkUpdates: true, keepOld: false, maxPart: 250, theme: "" };
+const DEFAULTS = { folder: "", baseUrl: "", terrainUrl: "https://download.mapterhorn.com/planet.pmtiles", checkUpdates: true, keepOld: false, maxPart: 250, theme: "", showSightings: true };
 const ymd = d => d.toISOString().slice(0, 10).replace(/-/g, "");
 const safeId = s => String(s).toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "map";
 const safeName = s => String(s).replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "Route";
@@ -202,5 +202,36 @@ class Core {
     return f;
   }
   deleteRoute(file){ try { fs.unlinkSync(path.join(this.routesDir(), path.basename(file))); return true; } catch(e){ return false; } }
+
+  // ---------- sightings from SR Recon (0.3.0, remark #32): <folder>/Sightings/*.gpx, read-only ----------
+  /* SR Recon (Tools › Export › "Save to Nextcloud", opt-in, unencrypted) writes SR-Recon-sightings.gpx there:
+     <wpt lat lon><time/><name>#n Category</name><desc>card text</desc><type>Category</type><sym>Flag</sym></wpt>.
+     The Map Manager only shows them; it never writes or deletes anything in Sightings/. */
+  sightingsDir(){ return path.join(this.cfg.folder, "Sightings"); }
+  sightings(){
+    const d = this.sightingsDir(), out = { files: [], points: [] };
+    if (!this.cfg.folder || !fs.existsSync(d)) return out;
+    for (const f of fs.readdirSync(d).filter(f => /\.gpx$/i.test(f)).sort()){
+      const p = path.join(d, f); let st; try { st = fs.statSync(p); } catch(e){ continue; }
+      if (!st.isFile() || st.size > 20e6) continue;
+      const pts = parseSightings(fs.readFileSync(p, "utf8"));
+      pts.forEach(x => { x.file = f; out.points.push(x); });
+      out.files.push({ file: f, n: pts.length, mtime: st.mtimeMs });
+    }
+    return out;
+  }
 }
-module.exports = { Core, FORMAT, FORMAT2, BASE_MAXZOOM, TERRAIN_MAXZOOM, safeName };
+const XML_ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+const unxml = s => String(s || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m, e) => e[0] === "#" ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : +e.slice(1)) : XML_ENT[e.toLowerCase()]);
+/** Waypoints of a GPX file → [{lat, lon, name, time, desc, type}] (only valid coordinates). */
+function parseSightings(xml){
+  const out = [], re = /<wpt\b([^>]*)>([\s\S]*?)<\/wpt>/g; let m;
+  const tag = (body, t) => { const r = new RegExp("<" + t + "\\b[^>]*>([\\s\\S]*?)<\\/" + t + ">").exec(body); return r ? unxml(r[1]).trim() : ""; };
+  while ((m = re.exec(xml))){
+    const lat = +(/\blat="([^"]+)"/.exec(m[1]) || [])[1], lon = +(/\blon="([^"]+)"/.exec(m[1]) || [])[1];
+    if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
+    out.push({ lat, lon, name: tag(m[2], "name").slice(0, 120), time: tag(m[2], "time").slice(0, 40), desc: tag(m[2], "desc").slice(0, 4000), type: tag(m[2], "type").slice(0, 60) });
+  }
+  return out;
+}
+module.exports = { Core, FORMAT, FORMAT2, BASE_MAXZOOM, TERRAIN_MAXZOOM, safeName, parseSightings };

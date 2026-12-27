@@ -38,6 +38,10 @@ ok(f1 === 'Ridge walk.gpx' && f2 === 'Ridge walk (2).gpx', 'route names never ov
 const f3 = core.saveRoute('Ridge/walk: new', '<gpx/>', f2); ok(f3 === 'Ridge walk new.gpx' && !fs.existsSync(path.join(folder, 'Routes', f2)), 'renaming replaces the old file, unsafe characters removed');
 ok(core.routes().length === 2, 'routes listed'); core.deleteRoute(f3); ok(core.routes().length === 1, 'route deleted');
 ok(core.saveRoute('x', '<gpx/>', '../../evil.gpx') === 'x.gpx' && fs.existsSync(path.join(dir, 'Nextcloud', 'StoicRanger_Maps', 'Routes', 'x.gpx')), 'paths outside the Routes folder are not touched');
+// #32 sightings from SR Recon (format as Recon 0.1.0 exports it)
+fs.mkdirSync(path.join(folder, 'Sightings'), { recursive: true });
+fs.writeFileSync(path.join(folder, 'Sightings', 'SR-Recon-sightings.gpx'), '<?xml version="1.0"?><gpx version="1.1" creator="SR Recon"><wpt lat="47.2692" lon="11.4041"><time>2026-12-27T11:34:00Z</time><name>#1 People</name><desc>SIGHTING #1\n2 persons &amp; dog</desc><type>People</type><sym>Flag</sym></wpt><wpt lat="999" lon="11"><name>bad</name></wpt></gpx>');
+const sg = core.sightings(); ok(sg.files.length === 1 && sg.points.length === 1 && sg.points[0].name === '#1 People' && sg.points[0].type === 'People' && sg.points[0].desc.includes('2 persons & dog') && Math.abs(sg.points[0].lat - 47.2692) < 1e-9, 'sightings GPX from SR Recon read, bad coordinates skipped');
 // remove
 ok(core.remove('at-wien') && !fs.existsSync(path.join(folder, 'at-wien.pmtiles')) && core.catalog().maps.length === 0, 'remove deletes files and the catalog entry');
 // #13 split into parts of max. file size (tiny limit for the test), phone-side join gives the same file
