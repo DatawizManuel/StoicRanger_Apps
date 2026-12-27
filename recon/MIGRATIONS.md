@@ -1,0 +1,14 @@
+# SR Recon data migrations
+
+## 0.1.0 (format 1, 2026-12-27): first version
+- New app, new data. Nothing to migrate.
+- Store: `files/db.enc` (encrypted JSON `{app:"sr-recon", format:1, data:{…}}`), previous copy `db.bak.enc`,
+  backups in `files/backups/` (one before every take-over from Field Kit).
+- Keys from Field Kit Navigate keep their names and shapes (`sr-pos`, `sr-points`, `sr-decl`, `sr-routes`,
+  `sr-route-cur`, `sr-route-auto`, `sr-maps`, `sr-maps-nc`, `sr-maps-cfg`, `sr-map-view`), so taking over is a plain
+  add, and a later Field Kit can still read a Recon export.
+- Recon keys: `rc-sightings`, `rc-trash`, `rc-seq`, `rc-teams`, `rc-layers`, `rc-consent`, `rc-share-ui`, `rc-export`,
+  `rc-took`, `rc-welcome`, `settings`.
+- Take over from Field Kit only adds: points matched by uid (or same name and place), routes by id, maps by file name;
+  nothing in Recon is replaced, nothing in Field Kit changes.
+- Rules for later versions: add or convert only, backup first; data with a higher format opens read-only.

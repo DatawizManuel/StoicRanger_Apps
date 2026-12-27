@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SR Recon. Package id, versions and SDK levels are set in app/build.gradle (and by tools/build-debug.sh).
+     Location: only when the user taps "Use my position", follows a route or marks a sighting.
+     Internet: only for the user's own Nextcloud (maps, routes, the optional sightings GPX); the page itself stays offline.
+     No camera permission: photos are taken by the phone's camera app (ACTION_IMAGE_CAPTURE) and come back to Recon.
+     allowBackup="false": the data file is encrypted with a key that never leaves this phone, so a backup could not be
+     read anywhere else anyway; sightings never go into a phone or cloud backup.
+     SR Recon only USES the Stoic Ranger signature permission (declared by SR Field Kit, as SR_Comms does): the links
+     to SR Field Kit and SR_Comms work only between apps signed with the same key. No enableOnBackInvokedCallback
+     (Stoic Ranger standard: Back goes through onBackPressed). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" />
+    <!-- Like SR_Comms (since 0.2.0), Recon only USES the Stoic Ranger signature permission declared by SR Field Kit:
+         declaring it too would block the install next to a Field Kit signed with another key. Granted only if Field
+         Kit is installed first and signed with the same key. Recon only calls the other apps (recon/LINK-CONTRACT.md). -->
+    <uses-permission android:name="at.stoicranger.permission.LINK" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.sensor.compass" android:required="false" />
+
+    <!-- Android 11+: see SR Field Kit, SR_Comms and a camera app -->
+    <queries>
+        <package android:name="at.stoicranger.fieldkit" />
+        <package android:name="at.stoicranger.comms" />
+        <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
+        <intent><action android:name="at.stoicranger.comms.action.SIGHTING" /></intent>
+    </queries>
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:theme="@style/AppTheme"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:usesCleartextTraffic="false"
+        android:supportsRtl="true">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- map downloads run in Android's download service; check and store when complete -->
+        <receiver android:name=".MapDl$Done" android:exported="true"
+            android:permission="android.permission.SEND_DOWNLOAD_COMPLETED_INTENTS">
+            <intent-filter>
+                <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
+            </intent-filter>
+        </receiver>
+
+        <provider
+            android:name=".SharedFileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>
