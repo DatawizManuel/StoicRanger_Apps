@@ -100,8 +100,22 @@ final class NavLink {
             } catch (Exception e) { same = false; }
             if (same && own.delete()) del.put(name); else kept.put(name);
         }
+        // 0.12.0: Recon 0.1.4 reports one map file per call (same fp, smallest first). Calls with the same fp add up:
+        // deleted = all files checked and deleted so far, kept = files whose latest check did not match.
+        java.util.LinkedHashSet<String> allDel = new java.util.LinkedHashSet<String>(), allKept = new java.util.LinkedHashSet<String>();
+        try {
+            JSONObject prev = new JSONObject(prefs(c).getString("taken", "{}"));
+            if (prev.optString("fp").equals(in.optString("fp"))) {
+                JSONArray pd = prev.optJSONArray("deleted"), pk = prev.optJSONArray("kept");
+                for (int i = 0; pd != null && i < pd.length(); i++) allDel.add(pd.optString(i));
+                for (int i = 0; pk != null && i < pk.length(); i++) allKept.add(pk.optString(i));
+            }
+        } catch (Exception ignored) { }
+        for (int i = 0; i < del.length(); i++) { allDel.add(del.optString(i)); allKept.remove(del.optString(i)); }
+        for (int i = 0; i < kept.length(); i++) if (!allDel.contains(kept.optString(i))) allKept.add(kept.optString(i));
         JSONObject t = new JSONObject().put("t", System.currentTimeMillis()).put("at", in.optString("at")).put("fp", in.optString("fp"))
-            .put("points", in.optInt("points")).put("routes", in.optInt("routes")).put("deleted", del).put("kept", kept);
+            .put("points", in.optInt("points")).put("routes", in.optInt("routes"))
+            .put("deleted", new JSONArray(allDel)).put("kept", new JSONArray(allKept));
         prefs(c).edit().putString("taken", t.toString()).commit();
         return new JSONObject().put("ok", true).put("deleted", del).put("kept", kept);
     }

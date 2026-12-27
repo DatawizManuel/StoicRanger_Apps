@@ -1,4 +1,4 @@
-# SR Field Kit (Android) — 0.12.0
+# SR Field Kit (Android) — 0.12.1
 
 "Stoic Ranger - Field Kit", launcher name **SR_Field Kit**, package `at.stoicranger.fieldkit`.
 Android port of the web Field Kit (stoic-ranger.com, Release 1.5) plus the Shooting helpers spec, in the
@@ -8,6 +8,10 @@ WebView itself stays offline (other web requests are blocked, only the Java side
 
 ## Versions
 
+- **0.12.1** (versionCode 18, 2026-12-27): ready for SR Recon 0.1.4, which reports a take-over one map file per
+  `navTaken` call (same fp, smallest file first, so big maps fit on a nearly full phone). NavLink now adds these calls
+  up (deleted = every file checked and deleted so far; kept = files whose latest check failed); a repeated call for a
+  file already gone is harmless. Nothing else changed.
 - **0.12.0** (versionCode 17, 2026-12-27; Manuel: "build the new versions"): remarks #35 and #36.
   - #36 Navigate is removed from Field Kit: no Navigate page or home row, no "Show Navigate again", no own map
     downloads (js/nav3.js, js/navmove.js, css/map.css gone; position, bearings, converter, sun & moon, map and routes
