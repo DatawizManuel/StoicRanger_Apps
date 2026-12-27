@@ -32,6 +32,8 @@ import javax.crypto.spec.GCMParameterSpec;
  *   boot  = phone boot count at the last passcode unlock (fingerprint needs the passcode once after a restart)
  *   newpc = the recovery key was used: a new passcode must be set; until then passcode and fingerprint stay blocked
  *   after = seconds in the background before the app locks (0, 30, 60, 300; default 30)
+ *   bioAsked = fingerprint was offered (0.5.0, remark #4: fingerprint is the default unlock); true and fingerprint
+ *           off = the user said no or switched it off, so it is never switched on or offered again by itself
  *
  * The lock guards the app; it does not encrypt db.json (as Field Kit 0.10.0; K exists, so encryption can be added
  * later without a new passcode). backup_rules.xml only takes db.json, so the lock never comes back from a backup.
@@ -73,7 +75,7 @@ final class Lock {
         };
     }
 
-    /** {set, open, fails, blocked, max, wipe, newpc, after, bioAvail, bioOn, bioNow} – nothing secret. */
+    /** {set, open, fails, blocked, max, wipe, newpc, after, bioAvail, bioOn, bioNow, bioAsked} – nothing secret. */
     static String info(Context c) {
         SharedPreferences p = prefs(c);
         JSONObject o = new JSONObject();
@@ -83,7 +85,7 @@ final class Lock {
             try { bioOn = new JSONObject(Bio.state(c, Bio.LOCK)).optBoolean("on"); } catch (Exception ignored) { }
             o.put("set", isSet(c)).put("open", open()).put("fails", f).put("blocked", f >= LockCore.MAX_FAILS)
              .put("max", LockCore.MAX_FAILS).put("wipe", p.getBoolean("wipe", false)).put("newpc", p.getBoolean("newpc", false))
-             .put("after", afterSec(c)).put("bioAvail", bioAvail).put("bioOn", bioOn)
+             .put("after", afterSec(c)).put("bioAvail", bioAvail).put("bioOn", bioOn).put("bioAsked", p.getBoolean("bioAsked", false))
              .put("bioNow", bioOn && f < LockCore.MAX_FAILS && p.getInt("boot", -2) == Bio.bootCount(c) && Bio.bootCount(c) != -1);
         } catch (Exception ignored) { }
         return o.toString();
@@ -190,12 +192,16 @@ final class Lock {
     }
 
     // ---------- fingerprint (everyday unlocking, can be switched off) ----------
-    static void bioOn(Activity a, Bio.Done d) {
+    static void bioOn(final Activity a, final Bio.Done d) {
         if (K == null) { d.done(false, "Locked."); return; }
+        bioAsked(a);
         Bio.enroll(a, Bio.LOCK, "app", Base64.encodeToString(K, Base64.NO_WRAP), "Turn on fingerprint unlock",
             "Touch the sensor to open SR Daily Thoughts with your fingerprint from now on", d);
     }
-    static void bioOff(Context c) { Bio.forget(c, Bio.LOCK); }
+    /** Switched off by the user: stays off (remark #4). */
+    static void bioOff(Context c) { Bio.forget(c, Bio.LOCK); bioAsked(c); }
+    /** Fingerprint was offered (answer yes or no): not offered again by itself. */
+    static void bioAsked(Context c) { if (isSet(c)) prefs(c).edit().putBoolean("bioAsked", true).commit(); }
     static void bioUnlock(final Activity a, final Bio.Done d) {
         try {
             JSONObject i = new JSONObject(info(a));
@@ -203,6 +209,8 @@ final class Lock {
         } catch (Exception e) { d.done(false, "off"); return; }
         Bio.unlock(a, Bio.LOCK, "app", "Unlock SR Daily Thoughts", new Bio.Done() {
             @Override public void done(boolean ok, String msg) {
+                // a fingerprint added or removed on the phone turned it off: not the user's choice, so offer it again
+                if (!ok && "changed".equals(msg)) prefs(a).edit().putBoolean("bioAsked", false).commit();
                 if (!ok) { d.done(false, msg); return; }
                 byte[] k = Base64.decode(msg, Base64.NO_WRAP);
                 if (k.length != 32) { d.done(false, "off"); return; }

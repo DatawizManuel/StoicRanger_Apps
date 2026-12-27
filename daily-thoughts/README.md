@@ -44,7 +44,7 @@ Stoic Ranger Web V1.0 colours (stone and ranger green in light, charcoal and tan
 - **App lock** (0.4.0, remark #3; same design and code as SR Field Kit 0.10.0 and SR_Comms 0.3.0, so all Stoic
   Ranger apps behave the same): optional, off by default, More › App lock. Own passcode (at least 6 characters, not
   starting with 00) opens the app on every start and after the chosen time in the background (at once, 30 s, 1 min,
-  5 min; default 30 s); lock button in the top bar. Fingerprint for everyday unlocking (can be switched off; after a
+  5 min; default 30 s); lock button in the top bar. Fingerprint is the default for everyday unlocking (0.5.0; ticked when the lock is turned on, can be switched off; after a
   phone restart the passcode is needed once; a new fingerprint on the phone turns it off). After 3 wrong passcodes
   in a row only the recovery key (24 characters, shown once when the lock is turned on, can be renewed) opens the
   app, then a new passcode. Opt-in emergency wipe: "00" + the correct passcode on the lock screen wipes Daily
@@ -57,7 +57,7 @@ Stoic Ranger Web V1.0 colours (stone and ranger green in light, charcoal and tan
 
 ## Install the test build
 
-1. Copy `sr-daily-thoughts-0.4.0-debug.apk` to the phone and open it in the Files app; allow installs from that app.
+1. Copy `sr-daily-thoughts-0.5.0-debug.apk` to the phone and open it in the Files app; allow installs from that app.
 2. Play Protect may warn about an unknown app: *Install anyway* (debug build signed with the test key).
 3. Open **SR_Daily Thoughts** and tap *Read today's thought*.
 
@@ -121,6 +121,14 @@ the PC's database.xlsx checked part by part with `tools/check-xlsx-parts.py`). T
 build has no lambda support: use anonymous classes).
 
 ## Changes
+
+- **0.5.0** (2026-12-27): fingerprint is the default unlock (remark #4, Manuel: "Use Fingerprint as default unlock
+  method unless it is switched off - for all apps"). Turning the app lock on ticks "Unlock with fingerprint" (one
+  touch to confirm, can be unticked); the lock screen then asks for the fingerprint straight away, the passcode is
+  the fallback. A lock set up in 0.4.0 without fingerprint asks once after the next passcode unlock ("Use
+  fingerprint" / "Not now"); a no, or switching it off under More › App lock, is kept. If a fingerprint is added or
+  removed on the phone, fingerprint unlock turns itself off and is offered again after the next passcode unlock.
+  No data change.
 
 - **0.4.0** (2026-12-27): optional app lock (remark #3), the same as SR Field Kit 0.10.0: own passcode, fingerprint,
   3 wrong passcodes then the recovery key, opt-in "00" emergency wipe of this phone only. Off by default, no data

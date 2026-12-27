@@ -18,7 +18,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 
 // Fake bridge: same answers as MainActivity / Lock.java
 const BRIDGE = (init) => {
-  const L = window.__L = Object.assign({ set: false, pc: '', rk: '', fails: 0, wipe: false, newpc: false, after: 30, open: false, locked: false, bioAvail: true, bioOn: false, bioNow: false, calls: [], wiped: 0, bioAsks: 0, bioAnswer: { ok: true, msg: '' } }, init);
+  const L = window.__L = Object.assign({ set: false, pc: '', rk: '', fails: 0, wipe: false, newpc: false, after: 30, open: false, locked: false, bioAvail: true, bioOn: false, bioNow: false, bioAsked: false, calls: [], wiped: 0, bioAsks: 0, bioAnswer: { ok: true, msg: '' } }, init);
   const norm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const cb = (id, ok, msg) => setTimeout(() => DTNativeCallback(id, { ok, msg }), 5);
   const res = (ok, msg) => JSON.stringify({ ok, msg: msg || '' });
@@ -27,7 +27,7 @@ const BRIDGE = (init) => {
     loadDb: () => db, loadDbBackup: () => '', saveDb: () => true, backupDb: () => true, isNight: () => false, appInfo: () => '{"version":"0.4.0","code":7}',
     storageGet: () => JSON.stringify({ mode: 'local', url: '', user: '', folder: '/Stoic Ranger/', file: 'dailythoughts.xlsx', changed: '', hasPassword: false, peers: [] }),
     storageSet: () => '{}', storageRefresh: () => false, linkSet: () => '{}', saveFile: () => {}, openFile: () => {}, shareFile: () => {}, shareText: () => {}, print: () => {},
-    lockInfo: () => JSON.stringify({ set: L.set, open: L.open, locked: L.locked, fails: L.newpc ? 3 : L.fails, blocked: L.newpc || L.fails >= 3, max: 3, wipe: L.wipe, newpc: L.newpc, after: L.after, bioAvail: L.bioAvail, bioOn: L.bioOn, bioNow: L.bioNow && L.fails < 3 }),
+    lockInfo: () => JSON.stringify({ set: L.set, open: L.open, locked: L.locked, fails: L.newpc ? 3 : L.fails, blocked: L.newpc || L.fails >= 3, max: 3, wipe: L.wipe, newpc: L.newpc, after: L.after, bioAvail: L.bioAvail, bioOn: L.bioOn, bioNow: L.bioNow && L.fails < 3, bioAsked: L.bioAsked }),
     lockNow: () => { L.calls.push('lockNow'); if (L.set) { L.locked = true; L.open = false; setTimeout(() => DT.locked(), 5); } },
     lockSetup: (id, pc, rk) => { L.calls.push('setup'); L.set = true; L.pc = pc; L.rk = norm(rk); L.open = true; L.locked = false; cb(id, true, res(true)); },
     lockTry: (id, input, wipe) => {
@@ -44,7 +44,7 @@ const BRIDGE = (init) => {
     lockSetRecovery: rk => { L.rk = norm(rk); return res(true); },
     lockWipeArm: on => { L.wipe = !!on; }, lockAfter: s => { L.after = s; },
     lockOff: () => { L.set = false; L.open = false; L.pc = ''; L.wipe = false; L.bioOn = false; },
-    lockBioOn: id => { L.bioOn = true; cb(id, true, ''); }, lockBioOff: () => { L.bioOn = false; },
+    lockBioOn: id => { L.calls.push('bioOn'); L.bioAsked = true; const a = L.enrollAnswer || { ok: true, msg: '' }; if (a.ok) L.bioOn = true; cb(id, a.ok, a.msg); }, lockBioOff: () => { L.bioOn = false; L.bioAsked = true; }, lockBioAsked: () => { L.bioAsked = true; },
     lockBioUnlock: id => { L.bioAsks++; const a = L.bioAnswer; if (a.ok) { L.open = true; L.locked = false; L.fails = 0; } cb(id, a.ok, a.msg); },
   };
 };
@@ -78,8 +78,9 @@ const vis = (p, sel) => p.$eval(sel, e => !e.hidden && getComputedStyle(e).displ
   const rec = await p.textContent('#lkRec');
   ok(/^([A-HJ-NP-Z2-9]{4}-){5}[A-HJ-NP-Z2-9]{4}$/.test(rec), 'recovery key shown: 24 characters in 6 groups (' + rec + ')');
   ok(await p.$eval('#lkDo', e => e.disabled), '"Turn on" waits for "I wrote the key down"');
-  await p.check('#lkRecOk'); await p.click('#lkDo'); await p.waitForTimeout(50);
+  await p.check('#lkRecOk'); await p.click('#lkDo'); await p.waitForTimeout(80);
   ok(await p.evaluate(() => __L.set && __L.pc === '246810' && __L.rk.length === 24), 'lock set up with passcode and recovery key');
+  ok(await p.evaluate(() => __L.bioOn && __L.calls.includes('bioOn')), 'fingerprint is on by default (box was pre-ticked, one touch to confirm)');
   ok(await vis(p, '#hLock') && await p.$eval('#lkBox', e => /On\./.test(e.textContent)), 'settings show On, lock button in the header');
   await p.click('#lkAfter [data-after="300"]');
   ok(await p.evaluate(() => __L.after === 300) && await p.$eval('#lkAfter [data-after="300"]', e => e.classList.contains('on')), 'lock time "5 min" saved');
@@ -141,6 +142,39 @@ const vis = (p, sel) => p.$eval(sel, e => !e.hidden && getComputedStyle(e).displ
   await p.context().close();
 }
 
+// 6. fingerprint default (remark #4): unticked at setup stays off; 0.4.0 lock without it asks once after unlock
+{
+  let p = await page({});
+  await p.evaluate(() => { location.hash = '#/more'; }); await p.waitForTimeout(100);
+  await p.click('#lkOn');
+  ok(await p.$eval('#lkBioSet', e => e.checked), 'setup: "Unlock with fingerprint" pre-ticked');
+  await p.uncheck('#lkBioSet'); await p.fill('#lkA', '246810'); await p.fill('#lkB', '246810'); await p.click('#lkNext');
+  await p.check('#lkRecOk'); await p.click('#lkDo'); await p.waitForTimeout(80);
+  ok(await p.evaluate(() => __L.set && !__L.bioOn && __L.bioAsked && !__L.calls.includes('bioOn')), 'unticked: passcode only, choice kept');
+  await p.click('#lkNowB'); await p.waitForTimeout(60);
+  await p.fill('#lkPc', '246810'); await p.click('#lkGo'); await p.waitForTimeout(80);
+  ok(!(await p.$('#lkOfferYes')), 'explicit no: never asked again after unlock');
+  await p.context().close();
+  // a lock from 0.4.0 without fingerprint (never asked)
+  p = await page({ set: true, pc: '246810', locked: true });
+  ok(await p.$('#lkBio') === null && await p.evaluate(() => __L.bioAsks) === 0, 'no fingerprint yet: lock screen asks for the passcode');
+  await p.fill('#lkPc', '246810'); await p.click('#lkGo'); await p.waitForTimeout(80);
+  ok(await p.$('#lkOfferYes') !== null, 'after the passcode: asked once "Use fingerprint"');
+  await p.click('#lkOfferYes'); await p.waitForTimeout(60);
+  ok(await p.evaluate(() => __L.bioOn && __L.bioAsked), 'yes: fingerprint on');
+  await p.context().close();
+  p = await page({ set: true, pc: '246810', locked: true });
+  await p.fill('#lkPc', '246810'); await p.click('#lkGo'); await p.waitForTimeout(80);
+  await p.click('#lkOfferNo'); await p.waitForTimeout(40);
+  ok(await p.evaluate(() => !__L.bioOn && __L.bioAsked), 'not now: stays off and is remembered');
+  await p.context().close();
+  // fingerprint on: lock screen asks for it straight away, passcode is the fallback
+  p = await page({ set: true, pc: '246810', locked: true, bioOn: true, bioNow: true, bioAsked: true, bioAnswer: { ok: false, msg: 'cancelled' } });
+  await p.waitForTimeout(400);
+  ok(await p.evaluate(() => __L.bioAsks) === 1 && await p.$('#lkPc') !== null, 'fingerprint on: asked straight away, passcode field as fallback');
+  ok(p.errors.length === 0, 'no script errors ' + p.errors.join(' | '));
+  await p.context().close();
+}
 // 4. iPhone / iPad web app (no lock bridge): the section says the app lock is Android's, its own password stays
 {
   const p = await page(null);

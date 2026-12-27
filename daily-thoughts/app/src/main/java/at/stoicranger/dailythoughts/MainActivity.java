@@ -291,7 +291,7 @@ public class MainActivity extends Activity {
     /* ---------- JS bridge ---------- */
     private class Bridge {
         // ---------- app lock (0.4.0, remark #3): the page shows the lock screen, Java checks the passcode ----------
-        /** {set, open, locked, fails, blocked, max, wipe, newpc, after, bioAvail, bioOn, bioNow} – nothing secret. */
+        /** {set, open, locked, fails, blocked, max, wipe, newpc, after, bioAvail, bioOn, bioNow, bioAsked} – nothing secret. */
         @JavascriptInterface
         public String lockInfo() { try { return new JSONObject(Lock.info(MainActivity.this)).put("locked", locked).toString(); } catch (Exception e) { return "{}"; } }
         @JavascriptInterface
@@ -351,6 +351,9 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface
         public void lockBioOff() { Lock.bioOff(MainActivity.this); }
+        /** The user answered "not now" to the fingerprint offer (0.5.0, remark #4): not offered again by itself. */
+        @JavascriptInterface
+        public void lockBioAsked() { Lock.bioAsked(MainActivity.this); }
         /** Fingerprint on the lock screen → DTNativeCallback(cb, {ok, msg = "" | "cancelled" | "off" | "changed" | "blocked" | error}) */
         @JavascriptInterface
         public void lockBioUnlock(final String cb) {

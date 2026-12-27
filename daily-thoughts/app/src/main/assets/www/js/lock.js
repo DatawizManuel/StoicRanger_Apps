@@ -5,6 +5,9 @@
      - Own passcode (at least 6 characters, not starting with 00) opens the app: on every start and after the chosen
        time in the background (at once, 30 s, 1 min, 5 min).
      - Fingerprint for everyday unlocking (can be switched off); after a phone restart the passcode is needed once.
+       0.5.0 (remark #4): fingerprint is the default. Turning the lock on ticks "Unlock with fingerprint" (one touch to
+       confirm, can be unticked); a lock set up without it asks once after the next passcode unlock. An explicit no
+       or switching it off is kept (Lock.java "bioAsked"); the lock screen then asks only for the passcode.
      - 3 wrong passcodes in a row: only the recovery key (24 characters, shown once when the lock is turned on)
        opens the app, then a new passcode.
      - Opt-in emergency wipe: "00" + the correct passcode on the lock screen wipes Daily Thoughts on this phone
@@ -57,7 +60,7 @@
         $('lkNew').disabled = true; say('Saving …', true);
         const r = resOf(await call(id => N.lockChange(id, a)));
         if (!r.ok) { $('lkNew').disabled = false; return say(r.msg || 'Could not save the passcode.'); }
-        DT.unlocked();
+        DT.unlocked(); offerBio();
       };
       return;
     }
@@ -84,7 +87,7 @@
       const v = $('lkPc').value; if (!v) return;
       $('lkGo').disabled = true; say('Checking …', true);
       const r = resOf(await call(id => N.lockTry(id, v, 1)));
-      if (r.ok) return DT.unlocked();
+      if (r.ok) { DT.unlocked(); return offerBio(); }
       if (r.blocked) return showLock();
       $('lkGo').disabled = false; $('lkPc').value = ''; $('lkPc').focus();
       const left = (r.max || 3) - (r.fails || 0);
@@ -101,6 +104,23 @@
     if (r.msg === 'changed') return showLock('A fingerprint was added or removed on this phone, so fingerprint unlock turned itself off. Use your passcode, then turn it on again under More › App lock.');
     if (r.msg === 'blocked') return showLock();
     if (r.msg !== 'cancelled' && r.msg !== 'off') say(r.msg);
+  }
+
+  /** 0.5.0 (remark #4): a lock without fingerprint that was never offered it (set up in 0.4.0, or a fingerprint was
+      added to the phone later) asks once, right after a passcode unlock. Yes = one touch; no or closing = stays off. */
+  function offerBio() {
+    const li = info();
+    if (!li.set || !li.bioAvail || li.bioOn || li.bioAsked) return;
+    let answered = false;
+    const m = DT.sheet('Fingerprint', '<p>Open Daily Thoughts with your fingerprint from now on? The passcode stays the fallback and is needed once after a phone restart. You can switch it off any time under More › App lock.</p><div class="stack"><button class="btn pri big" id="lkOfferYes">Use fingerprint</button><button class="btn" id="lkOfferNo">Not now (passcode only)</button></div>',
+      { onClose: () => { if (!answered) N.lockBioAsked(); } });
+    m.el.querySelector('#lkOfferNo').onclick = () => { answered = true; N.lockBioAsked(); m.close(); DT.toast('Passcode only. Fingerprint can be switched on under More › App lock.'); };
+    m.el.querySelector('#lkOfferYes').onclick = async () => {
+      answered = true; m.close();
+      const r = await call(id => N.lockBioOn(id));
+      if (r.ok) DT.toast('Fingerprint unlock on.'); else if (r.msg !== 'cancelled') DT.toast(r.msg, true);
+      renderBox();
+    };
   }
 
   DT.locked = () => {
@@ -136,7 +156,7 @@
     }
     const li = info();
     if (!li.set) {
-      box.innerHTML = '<p class="note">Off. When on, your own passcode opens Daily Thoughts on every start and after the time you choose in the background. Fingerprint can be used for everyday unlocking. It only applies to this app on this phone; your favourites are not changed.</p>'
+      box.innerHTML = '<p class="note">Off. When on, your own passcode opens Daily Thoughts on every start and after the time you choose in the background. If the phone has a fingerprint set up, the fingerprint opens it day to day and the passcode is the fallback. It only applies to this app on this phone; your favourites are not changed.</p>'
         + '<div class="stack"><button type="button" class="btn" id="lkOn">Turn on app lock</button></div><div id="lkSheet"></div>';
       $('lkOn').onclick = setupSheet;
       return;
@@ -183,10 +203,14 @@
 
   function setupSheet() {
     if ($('lkOn')) $('lkOn').hidden = true;
-    sheet('<p><b>Choose a passcode</b> (at least 6 characters, digits or letters, not starting with 00).</p>' + pcFields('Passcode', 'Passcode again') + msgEl + buttons('lkNext', 'Next'));
+    const bioAvail = !!info().bioAvail;
+    sheet('<p><b>Choose a passcode</b> (at least 6 characters, digits or letters, not starting with 00).</p>' + pcFields('Passcode', 'Passcode again')
+      + (bioAvail ? '<div class="links"><label><input type="checkbox" id="lkBioSet" checked> Unlock with fingerprint (the passcode stays the fallback)</label></div>' : '')
+      + msgEl + buttons('lkNext', 'Next'));
     $('lkCancel').onclick = renderBox;
     $('lkNext').onclick = () => {
       const a = $('lkA').value, bad = pcProblem(a, $('lkB').value); if (bad) return shMsg(bad);
+      const wantBio = bioAvail && $('lkBioSet').checked;
       const rec = genRec();
       sheet(recBlock(rec) + msgEl + buttons('lkDo', 'Turn on app lock'));
       $('lkDo').disabled = true;
@@ -196,8 +220,13 @@
         $('lkDo').disabled = true; shMsg('Turning on …', true);
         const r = resOf(await call(id => N.lockSetup(id, a, rec)));
         if (!r.ok) { $('lkDo').disabled = false; return shMsg(r.msg || 'Could not turn on the app lock.'); }
-        renderBox(); DT.toast('App lock on.');
-        if (info().bioAvail) setMsg('Tip: turn on fingerprint unlock above for everyday unlocking.');
+        if (!bioAvail) { renderBox(); return DT.toast('App lock on.'); }
+        if (!wantBio) { N.lockBioAsked(); renderBox(); return DT.toast('App lock on, passcode only.'); }
+        shMsg('Touch the fingerprint sensor to confirm …', true);
+        const b = await call(id => N.lockBioOn(id));
+        renderBox();
+        if (b.ok) DT.toast('App lock on, with fingerprint.');
+        else { DT.toast('App lock on, passcode only.'); if (b.msg !== 'cancelled') setMsg(b.msg); }
       };
     };
   }
@@ -244,7 +273,7 @@
     };
   }
 
-  DT.lock = { section, wire, renderBox, showLock, genRec, available: !!N };
+  DT.lock = { section, wire, renderBox, showLock, genRec, offerBio, available: !!N };
   document.addEventListener('DOMContentLoaded', () => {
     const hl = $('hLock'); if (hl) hl.onclick = () => { if (N) N.lockNow(); };
     updateHeader();
