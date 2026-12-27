@@ -160,7 +160,8 @@ The newest position per member and group that Comms has received (Matrix live lo
 `via` = `lte` | `mesh`), at most 8 hours old. Only for the groups in `arg`. The user's own position is not included.
 Recon keeps no history: it shows them and forgets them on the next poll (every 20 s while the Teams layer is on).
 
-`shareState` → `{"on":true,"group":"!room:server","until":"2026-12-27T12:00:00Z","interval":120}` or `{"on":false}`
+`shareState` → `{"on":true,"group":"!room:server","until":"2026-12-27T12:00:00Z","interval":120}` or `{"on":false}`;
+a permanent share switched on in Comms: `{"on":true,"group":…,"until":null,"permanent":true,"interval":60}` (Comms 0.5.0).
 
 `share` (arg `{"group":"!room:server","minutes":15|60|480,"interval":30|120|600}`) → `{"ok":true}`. `minutes: 0`
 stops. Comms then shares exactly as if the user had switched it on in that chat (#36: encrypted, green only, LTE or
@@ -182,7 +183,8 @@ chats and groups only**, the user picks and sends there (Recon never picks a rec
 
 Photos and sketches are not sent in 0.1.0. Comms 0.5.0 may show `card` as a formatted card; older readers see `text`.
 
-**While Comms is locked** (passcode not entered since the last lock): every data method answers `{"error":"locked"}`
+**While Comms is locked** (passcode not entered since the last lock; Comms 0.5.0 counts as locked 30 s after it went
+to the background, like its own relock, open to change for Manuel): every data method answers `{"error":"locked"}`
 and `status` answers `"unlocked": false`. **No position leaves Comms while it is locked.** `share` answers `locked`
 too. The sighting intent opens Comms' lock screen first; after unlocking, the picker. Comms does not unlock itself for
 Recon, and Recon never sees the passcode.

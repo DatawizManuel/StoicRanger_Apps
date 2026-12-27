@@ -258,6 +258,9 @@ const COMMS = { version: '0.5.0', link: true, intent: true, groups: [{ id: 'g1',
   ok(sh.length === 1 && sh[0][1].group === 'g1' && sh[0][1].minutes === 15 && sh[0][1].interval === 120, 'Share my position: Team 1, 15 min, every 2 min');
   ok((await p.textContent('#teamsBox')).includes('Sharing with Team 1'), 'sharing state shown');
   await shot(p, '09-teams');
+  await p.evaluate(() => { window.__bridge.share = { on: true, group: 'g1', until: null, permanent: true, interval: 60 }; window.__teams.tick(); });
+  await p.waitForTimeout(150);
+  ok((await p.textContent('#teamsBox')).includes('Sharing with Team 1 permanently'), 'permanent share from SR_Comms shown as permanent (not 1970)');
   await p.click('#tabbar a[data-tab="map"]'); await p.waitForTimeout(MAPS ? 1500 : 300);
   ok((await p.$$('#teamLegend span')).length === 4, 'legend: 3 teams + You');
   if (MAPS) ok((await p.$$('.rmk .shape')).length === 3, '3 team members on the map');

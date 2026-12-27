@@ -21,7 +21,7 @@ sed "s#<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">#<
 case "$AJAR" in *android-23*) echo "ERROR: needs an API 34 android.jar in $TOOLS (README: Build and test)" >&2; exit 1;; esac
 "$AAPT2" link -o "$OUT/base.apk" -I "$AJAR" --manifest "$OUT/AndroidManifest.xml" \
    -A "$M/assets" --java "$OUT/gen" --min-sdk-version 26 --target-sdk-version 34 \
-   --version-code "${VERSION_CODE:-3}" --version-name "${VERSION_NAME:-0.1.2}" --debug-mode \
+   --version-code "${VERSION_CODE:-4}" --version-name "${VERSION_NAME:-0.1.3}" --debug-mode \
    -0 woff2 -0 png -0 jpg "$OUT/res/res.zip"
 # Eclipse compiler: D8 builds trip over some javac 21 class files
 # API 28+ classes the API 23 android.jar lacks (BiometricPrompt): compile against stubs, never pack them into the APK

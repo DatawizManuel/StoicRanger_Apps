@@ -1,5 +1,8 @@
 # SR Recon data migrations
 
+## 0.1.3 (format 1, 2026-12-27)
+- No data change.
+
 ## 0.1.2 (format 1, 2026-12-27): safe phone move
 - No data change. On start, files that have no Keystore key on this phone (data, backups, photos) are moved unchanged
   to `files/unreadable-<time>/` (never deleted or overwritten; the "00" wipe removes them). Lock prefs and a

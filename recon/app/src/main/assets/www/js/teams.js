@@ -36,9 +36,9 @@
     if (!consent()){ state = { ok: false, why: "consent", version: a.version }; return; }
     const st = link("status");
     if (st.error){ state = { ok: false, version: a.version, why: st.error === "not-permitted" ? "Recon may not link to SR_Comms: either the apps are signed with different keys, or SR Field Kit was not installed before Recon (install Field Kit, then reinstall Recon)." : `Your SR_Comms (${esc(a.version || "?")}) can't share team positions with Recon yet: it needs <b>SR_Comms 0.5.0</b> (Comms remark #40).` }; return; }
-    if (st.unlocked === false){ state = { ok: false, version: st.version, why: "SR_Comms is locked. Open it once and unlock it; then the team positions show here." }; return; }
+    if (st.unlocked === false){ state = { ok: false, version: st.version, why: "SR_Comms is locked (it locks 30 s after you leave it). Open SR_Comms and unlock it; then the team positions show here." }; return; }
     const g = link("groups");
-    if (g.error){ state = { ok: false, version: st.version, why: g.error === "locked" ? "SR_Comms is locked. Open it once and unlock it." : g.error === "no-consent" ? "SR_Comms has not allowed SR Recon yet. Open SR_Comms and allow it there (Settings › Linked apps)." : "SR_Comms did not answer (" + esc(g.error) + ")." }; return; }
+    if (g.error){ state = { ok: false, version: st.version, why: g.error === "locked" ? "SR_Comms is locked (it locks 30 s after you leave it). Open SR_Comms and unlock it; then the team positions show here." : g.error === "no-consent" ? "SR_Comms has not allowed SR Recon yet. Open SR_Comms and allow it there (Settings › Linked apps)." : "SR_Comms did not answer (" + esc(g.error) + ")." }; return; }
     groups = (g.groups || []).filter(x => x && x.id && x.green !== false);
     state = { ok: true, version: st.version };
     teams.forEach(t => { const gg = groups.find(x => x.id === t.id); if (gg) t.name = gg.name; });   // names follow Comms
@@ -100,7 +100,7 @@
       <div class="field"><label for="shGroup">With</label><select id="shGroup">${groups.map(g => `<option value="${esc(g.id)}"${(share && share.on ? share.group : ui.group) === g.id ? " selected" : ""}>${esc(g.name)}</option>`).join("")}</select></div>
       <div class="seg" role="group" aria-label="For">${[[15, "15 min"], [60, "1 h"], [480, "8 h"]].map(([v, t]) => `<button type="button" data-dur="${v}" aria-pressed="${ui.dur === v}">${t}</button>`).join("")}</div>
       <div class="seg" role="group" aria-label="Every">${[[30, "every 30 s"], [120, "2 min"], [600, "10 min"]].map(([v, t]) => `<button type="button" data-int="${v}" aria-pressed="${ui.int === v}">${t}</button>`).join("")}</div>
-      <p class="note">${share && share.on ? "Sharing with " + esc((groups.find(g => g.id === share.group) || {}).name || "a group") + " until " + new Date(share.until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + "." : "Not sharing. SR_Comms sends it encrypted, only to green groups; it needs mobile data or the mesh radio."}</p>
+      <p class="note">${share && share.on ? "Sharing with " + esc((groups.find(g => g.id === share.group) || {}).name || "a group") + (share.permanent || !share.until ? " permanently (switched on in SR_Comms)" : " until " + new Date(share.until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })) + "." : "Not sharing. SR_Comms sends it encrypted, only to green groups; it needs mobile data or the mesh radio."}</p>
       <div class="actions start"><button type="button" class="button" id="shGo">${share && share.on ? "Change" : "Start sharing"}</button>${share && share.on ? `<button type="button" class="button ghost" id="shStop">Stop sharing</button>` : ""}</div>`;
     $("tTeams").textContent = teams.length + " team" + (teams.length === 1 ? "" : "s") + " · " + positions.length + " position" + (positions.length === 1 ? "" : "s");
     B.querySelectorAll("[data-on]").forEach(c => c.onchange = () => { const t = teams.find(x => x.id === c.dataset.on); t.on = c.checked; saveTeams(); tick(); });

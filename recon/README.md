@@ -1,4 +1,4 @@
-# SR Recon 0.1.2 (Android, package at.stoicranger.recon)
+# SR Recon 0.1.3 (Android, package at.stoicranger.recon)
 
 Map, routes and a field notebook for sightings, offline. Navigate from SR Field Kit (position & grid, map & routes,
 position from two bearings, convert, sun & moon, maps) moved into its own app and combined with the sightings
@@ -21,6 +21,11 @@ Manuel's word ("Build it"). Not yet tested on a phone.
   members with bearing/distance and age, old positions faded; Share my position (15 min / 1 h / 8 h; 30 s / 2 min / 10 min).
 - **Settings (⋯)**: Phone/Light/Dark, units, app lock (as Field Kit 0.10.0 / SR_Comms), Nextcloud login (or take it
   from Field Kit), linked apps (consent), export folder, recently deleted, delete all data.
+
+## 0.1.3 (2026-12-27): fits SR_Comms 0.5.0
+A permanent position share switched on in SR_Comms (`shareState` with `until: null, permanent: true`) shows as
+"permanently" instead of a 1970 time. SR_Comms counts as locked 30 s after you leave it; the Teams page says so and
+asks you to open SR_Comms. Contract §5 notes both. Tested together with Comms 0.5.0 only in the simulator (Comms #42).
 
 ## 0.1.2 (2026-12-27): safe phone move
 0.1.0 and 0.1.1 were built against an API 23 android.jar, which silently dropped `dataExtractionRules` from the
@@ -68,7 +73,7 @@ apt-get update && apt-get install -y aapt apksigner dalvik-exchange ecj android-
 curl -Lo /home/user/tools/android.jar https://raw.githubusercontent.com/Sable/android-platforms/master/android-34/android.jar
 KEYSTORE=<project files>/03_android/signing/debug.keystore bash recon/tools/build-debug.sh   # fails on LambdaMetafactory
 bash recon/tools/test-lock.sh                    # app lock core (JVM)
-node recon/tools/test-app.mjs                    # 94 web checks in Chromium with a fake phone bridge
+node recon/tools/test-app.mjs                    # 95 web checks in Chromium with a fake phone bridge
 RC_TEST_MAPS=<dir with test.pmtiles> RC_SHOTS=<dir> node recon/tools/test-app.mjs   # + real map drawing, screenshots
 ```
 Test maps: Map Manager `tools/make-test-maps.mjs` (needs geojson-vt@3 and vt-pbf@3).
