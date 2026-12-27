@@ -17,7 +17,7 @@ const BRIDGE = (init) => {
   window.PFNative = {
     loadDb: () => '', loadDbBackup: () => '', saveDb: () => true, backupDb: () => true, isNight: () => false, appInfo: () => JSON.stringify({ version: '0.7.0', android: '14', device: 'test' }),
     keepScreenOn: v => { L.awake = v; }, saveFile: () => {}, openFile: () => {}, shareFile: () => {}, shareText: () => {}, print: () => {},
-    lockInfo: () => JSON.stringify({ set: L.set, open: L.open, locked: L.locked, fails: L.newpc ? 3 : L.fails, blocked: L.newpc || L.fails >= 3, max: 3, wipe: L.wipe, newpc: L.newpc, after: L.after, bioAvail: L.bioAvail, bioOn: L.bioOn, bioNow: L.bioNow && L.fails < 3 }),
+    lockInfo: () => JSON.stringify({ set: L.set, open: L.open, locked: L.locked, fails: L.newpc ? 3 : L.fails, blocked: L.newpc || L.fails >= 3, max: 3, wipe: L.wipe, newpc: L.newpc, after: L.after, bioAvail: L.bioAvail, bioOn: L.bioOn, bioNow: L.bioNow && L.fails < 3, bioAsked: !!L.bioAsked }),
     lockNow: () => { L.calls.push('lockNow'); if (L.set) { L.locked = true; L.open = false; setTimeout(() => PF.locked(), 5); } },
     lockSetup: (id, pc, rk) => { L.calls.push('setup'); L.set = true; L.pc = pc; L.rk = norm(rk); L.open = true; L.locked = false; cb(id, true, res(true)); },
     lockTry: (id, input, wipe) => {
@@ -34,7 +34,8 @@ const BRIDGE = (init) => {
     lockSetRecovery: rk => { L.rk = norm(rk); return res(true); },
     lockWipeArm: on => { L.wipe = !!on; }, lockAfter: s => { L.after = s; },
     lockOff: () => { L.set = false; L.open = false; L.pc = ''; L.wipe = false; L.bioOn = false; },
-    lockBioOn: id => { L.bioOn = true; cb(id, true, ''); }, lockBioOff: () => { L.bioOn = false; },
+    lockBioOn: id => { L.bioOns = (L.bioOns || 0) + 1; const a = L.bioOnAnswer || { ok: true, msg: '' }; if (a.ok) L.bioOn = true; cb(id, a.ok, a.msg); }, lockBioOff: () => { L.bioOn = false; L.bioAsked = true; },
+    lockBioAsked: v => { L.bioAsked = !!v; },
     lockBioUnlock: id => { L.bioAsks++; const a = L.bioAnswer; if (a.ok) { L.open = true; L.locked = false; L.fails = 0; } cb(id, a.ok, a.msg); },
   };
 };
@@ -69,8 +70,10 @@ const setup = async p => { await p.evaluate(() => { location.hash = '#setup'; })
   const rec = await p.textContent('#lkRec');
   ok(/^([A-HJ-NP-Z2-9]{4}-){5}[A-HJ-NP-Z2-9]{4}$/.test(rec), 'recovery key shown: 24 characters in 6 groups (' + rec + ')');
   ok(await p.$eval('#lkDo', e => e.disabled), '"Turn on" waits for "I wrote the key down"');
+  ok(await p.$eval('#lkBioDef', e => e.checked), 'fingerprint unlock is ticked by default (remark #8)');
   await p.check('#lkRecOk'); await p.click('#lkDo'); await p.waitForTimeout(50);
   ok(await p.evaluate(() => __L.set && __L.pc === '246810' && __L.rk.length === 24), 'lock set up with passcode and recovery key');
+  ok(await p.evaluate(() => __L.bioOn && __L.bioAsked && __L.bioOns === 1), 'fingerprint confirmed and on right away (one prompt)');
   ok(await p.$eval('#lockBox', e => /On\./.test(e.textContent)), 'settings show On');
   await p.selectOption('#lkAfter', '300');
   ok(await p.evaluate(() => __L.after === 300), 'lock time "After 5 minutes" saved');
@@ -113,6 +116,9 @@ const setup = async p => { await p.evaluate(() => { location.hash = '#setup'; })
   await p.fill('#lkN1', '13579'); await p.fill('#lkN2', '13579'); await p.click('#lkNew');
   ok(/at least 6/.test(await p.textContent('#lkMsg')), 'new passcode checked');
   await p.fill('#lkN1', '135791'); await p.fill('#lkN2', '135791'); await p.click('#lkNew'); await p.waitForTimeout(40);
+  ok(await p.$('#lkBioYes') !== null && await p.$('#lkBioNo') !== null, 'older lock without fingerprint: asked once "Use your fingerprint?"');
+  await p.click('#lkBioNo'); await p.waitForTimeout(40);
+  ok(await p.evaluate(() => __L.bioAsked && !__L.bioOn), '"Passcode only" is remembered, fingerprint stays off');
   ok(!(await vis(p, '#lockScr')) && await p.evaluate(() => __L.pc === '135791' && !document.documentElement.classList.contains('pflocked')), 'new passcode saved, app open');
   ok(p.errors.length === 0, 'no script errors ' + p.errors.join(' | '));
   await p.context().close();
@@ -139,6 +145,32 @@ const setup = async p => { await p.evaluate(() => { location.hash = '#setup'; })
 {
   const p = await page(null, '#setup');
   ok(/Android app/.test(await p.textContent('#lockBox')) && !(await vis(p, '#lockScr')), 'browser: "works in the Android app", no lock screen');
+  ok(p.errors.length === 0, 'no script errors ' + p.errors.join(' | '));
+  await p.context().close();
+}
+
+// 5. remark #8: an older lock (no fingerprint, never asked) → yes after the passcode; switched off stays off
+{
+  const p = await page({ set: true, pc: '246810', rk: 'X', locked: true });
+  await p.fill('#lkPc', '246810'); await p.click('#lkGo'); await p.waitForTimeout(50);
+  ok(await vis(p, '#lockScr') && await p.$('#lkBioYes') !== null, 'after the passcode: "Use your fingerprint?" asked once');
+  await p.click('#lkBioYes'); await p.waitForTimeout(50);
+  ok(!(await vis(p, '#lockScr')) && await p.evaluate(() => __L.bioOn && __L.bioAsked), '"Use fingerprint": on, app open');
+  await setup(p);
+  await p.click('#lkBioSw'); await p.waitForTimeout(30);
+  ok(await p.evaluate(() => !__L.bioOn && __L.bioAsked), 'switched off in Settings: off and remembered');
+  await p.evaluate(() => PFNative.lockNow()); await p.waitForTimeout(60);
+  await p.fill('#lkPc', '246810'); await p.click('#lkGo'); await p.waitForTimeout(50);
+  ok(!(await vis(p, '#lockScr')) && await p.evaluate(() => !__L.bioOn), 'next unlock: not asked again, passcode only');
+  ok(p.errors.length === 0, 'no script errors ' + p.errors.join(' | '));
+  await p.context().close();
+}
+// 6. fingerprint cancelled while turning the lock on: asked once more after the next unlock
+{
+  const p = await page({ bioOnAnswer: { ok: false, msg: 'cancelled' } }, '#setup');
+  await p.click('#lkOn'); await p.fill('#lkA', '246810'); await p.fill('#lkB', '246810'); await p.click('#lkNext');
+  await p.check('#lkRecOk'); await p.click('#lkDo'); await p.waitForTimeout(60);
+  ok(await p.evaluate(() => __L.set && !__L.bioOn && !__L.bioAsked) && /asked once more/.test(await p.textContent('#lkSetMsg')), 'cancelled: lock on, fingerprint off, will ask again');
   ok(p.errors.length === 0, 'no script errors ' + p.errors.join(' | '));
   await p.context().close();
 }

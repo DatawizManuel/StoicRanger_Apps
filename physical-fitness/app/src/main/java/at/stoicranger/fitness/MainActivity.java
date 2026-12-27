@@ -502,6 +502,9 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface
         public void lockBioOff() { Lock.bioOff(MainActivity.this); }
+        /** 0.8.0 (remark #8): the user answered "Use fingerprint from now on?" (or it was switched on/off). */
+        @JavascriptInterface
+        public void lockBioAsked(boolean asked) { Lock.setBioAsked(MainActivity.this, asked); }
         /** Fingerprint on the lock screen → PFNativeCallback(cb, {ok, msg = "" | "cancelled" | "off" | "changed" | "blocked" | error}) */
         @JavascriptInterface
         public void lockBioUnlock(final String cb) {

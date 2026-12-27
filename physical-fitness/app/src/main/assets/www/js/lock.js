@@ -1,10 +1,11 @@
-/* SR Physical Fitness — app lock for the whole app (0.7.0, remark #7). Same design and wording as SR Field Kit 0.10.0
+/* SR Physical Fitness — app lock for the whole app (0.7.0, remark #7; fingerprint as the default unlock 0.8.0, remark #8). Same design and wording as SR Field Kit 0.10.0
    and SR_Comms 0.3.0, so all apps behave the same. Optional, off by default (Settings › App lock).
    The page only shows the screens; Java (Lock.java / LockCore.java) checks the passcode (PBKDF2, 600,000 rounds),
    counts wrong attempts and keeps the key copies in the Android Keystore.
      - Own passcode (at least 6 characters, not starting with 00) opens the app: on every start and after the chosen
        time in the background (at once, 30 s, 1 min, 5 min).
-     - Fingerprint for everyday unlocking (can be switched off); after a phone restart the passcode is needed once.
+     - Fingerprint is the default unlock (0.8.0, remark #8): ticked when the lock is turned on, asked once after the
+       next unlock for older locks; switching it off is kept. After a phone restart the passcode is needed once.
      - 3 wrong passcodes in a row: only the recovery key (24 characters, shown once when the lock is turned on)
        opens the app, then a new passcode.
      - Opt-in emergency wipe: "00" + the correct passcode on the lock screen wipes SR Physical Fitness on this phone
@@ -57,7 +58,7 @@
         $('lkNew').disabled = true; say('Saving …', true);
         const r = resOf(await call(id => N.lockChange(id, a)));
         if (!r.ok) { $('lkNew').disabled = false; return say(r.msg || 'Could not save the passcode.'); }
-        PF.unlocked();
+        afterPasscode();
       };
       return;
     }
@@ -84,7 +85,7 @@
       const v = $('lkPc').value; if (!v) return;
       $('lkGo').disabled = true; say('Checking …', true);
       const r = resOf(await call(id => N.lockTry(id, v, 1)));
-      if (r.ok) return PF.unlocked();
+      if (r.ok) return afterPasscode();
       if (r.blocked) return showLock();
       $('lkGo').disabled = false; $('lkPc').value = ''; $('lkPc').focus();
       const left = (r.max || 3) - (r.fails || 0);
@@ -94,11 +95,31 @@
     $('lkForgot').onclick = () => { mode = 'rk'; showLock(); };
     if (li.bioNow && !bioAsked) { bioAsked = true; if (document.visibilityState === 'visible') setTimeout(bioUnlock, 250); }
   }
+  /** 0.8.0 (remark #8): fingerprint is the default unlock. A lock set up without it (before 0.8.0, or the fingerprint
+   *  prompt was cancelled) asks once after the passcode; an explicit "no" or switching it off is never overridden. */
+  function afterPasscode() {
+    const li = info();
+    if (!(li.bioAvail && !li.bioOn && !li.bioAsked && N.lockBioOn)) return PF.unlocked();
+    const L = scr();
+    L.innerHTML = '<div class="lkhead"><img src="img/emblem.svg" alt="" class="lkemb"><h2>Use your fingerprint?</h2></div>'
+      + '<div class="card stack"><p>Open SR Physical Fitness with your fingerprint from now on. The passcode stays the fallback (and is needed once after a phone restart).</p>'
+      + '<p class="small err" id="lkMsg" aria-live="polite"></p>'
+      + '<div class="row wrap"><button type="button" class="btn primary" id="lkBioYes">Use fingerprint</button><button type="button" class="btn" id="lkBioNo">Passcode only</button></div>'
+      + '<p class="small muted">You can change this any time under Settings › App lock.</p></div>';
+    $('lkBioNo').onclick = () => { N.lockBioAsked(true); PF.unlocked(); };
+    $('lkBioYes').onclick = async () => {
+      $('lkBioYes').disabled = true;
+      const r = await call(id => N.lockBioOn(id));
+      if (r.ok) { N.lockBioAsked(true); toast('Fingerprint unlock on.'); return PF.unlocked(); }
+      if (r.msg === 'cancelled') return PF.unlocked();          // not answered: asked again next time
+      N.lockBioAsked(true); PF.unlocked(); toast(r.msg, true);
+    };
+  }
   function say(t, plain) { const e = $('lkMsg'); if (e) { e.textContent = t; e.classList.toggle('err', !plain); } }
   async function bioUnlock() {
     const r = await call(id => N.lockBioUnlock(id));
     if (r.ok) return PF.unlocked();
-    if (r.msg === 'changed') return showLock('A fingerprint was added or removed on this phone, so fingerprint unlock turned itself off. Use your passcode, then turn it on again under Settings › App lock.');
+    if (r.msg === 'changed') { if (N.lockBioAsked) N.lockBioAsked(false); return showLock('A fingerprint was added or removed on this phone, so fingerprint unlock turned itself off. Use your passcode, then confirm a fingerprint again.'); }
     if (r.msg === 'blocked') return showLock();
     if (r.msg !== 'cancelled' && r.msg !== 'off') say(r.msg);
   }
@@ -150,7 +171,7 @@
       const r = await call(id => N.lockBioOn(id));
       renderBox();
       if (!r.ok && r.msg !== 'cancelled') setMsg(r.msg);
-      if (r.ok) toast('Fingerprint unlock on.');
+      if (r.ok) { N.lockBioAsked(true); toast('Fingerprint unlock on.'); }
     };
     $('lkWipeSw').onclick = () => { if (li.wipe) { N.lockWipeArm(false); toast('Emergency wipe off.'); return renderBox(); } wipeSheet(); };
     $('lkNowB').onclick = () => N.lockNow();
@@ -181,15 +202,25 @@
     $('lkNext').onclick = () => {
       const a = $('lkA').value, bad = pcProblem(a, $('lkB').value); if (bad) return shMsg(bad);
       const rec = genRec();
-      sheet(recBlock(rec) + msgEl + buttons('Turn on app lock', ' disabled'));
+      const bioAv = info().bioAvail;
+      sheet(recBlock(rec) + (bioAv ? '<label class="row"><input type="checkbox" id="lkBioDef" checked> Unlock with fingerprint (the passcode stays the fallback)</label>' : '') + msgEl + buttons('Turn on app lock', ' disabled'));
       $('lkRecOk').onchange = () => { $('lkDo').disabled = !$('lkRecOk').checked; };
       $('lkCancel').onclick = closeSheet;
       $('lkDo').onclick = async () => {
         $('lkDo').disabled = true; shMsg('Turning on …', true);
         const r = resOf(await call(id => N.lockSetup(id, a, rec)));
         if (!r.ok) { $('lkDo').disabled = false; return shMsg(r.msg || 'Could not turn on the app lock.'); }
+        const wantBio = bioAv && $('lkBioDef') && $('lkBioDef').checked;
+        if (bioAv && !wantBio) N.lockBioAsked(true);               // unticked: passcode only, never asked again
+        if (wantBio) {
+          shMsg('Confirm your fingerprint …', true);
+          const b = await call(id => N.lockBioOn(id));
+          if (b.ok) N.lockBioAsked(true);
+          renderBox(); toast(b.ok ? 'App lock on, with fingerprint.' : 'App lock on.');
+          if (!b.ok) setMsg(b.msg === 'cancelled' ? 'Fingerprint not confirmed: you will be asked once more after your next unlock.' : b.msg);
+          return;
+        }
         renderBox(); toast('App lock on.');
-        if (info().bioAvail) setMsg('Tip: turn on fingerprint unlock above for everyday unlocking.');
       };
     };
   }

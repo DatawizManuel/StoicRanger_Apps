@@ -74,3 +74,7 @@ No format change (still 2). The app lock (remark #7) keeps its state outside db.
 ## App 0.7.1
 
 No format change (still 2). The manifest keeps `dataExtractionRules` again (API 34 build), so a device transfer copies only db.json. Lock prefs found without their Keystore key are cleared at start (the lock is then off); db.json is never touched.
+
+## App 0.8.0
+
+No format change (still 2). The app lock prefs `pf-lock` get `bioAsk` (the user already answered "Use your fingerprint?" or switched it on/off). Missing = never asked, so a 0.7.x lock without fingerprint is asked once.

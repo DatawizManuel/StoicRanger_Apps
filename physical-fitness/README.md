@@ -1,4 +1,4 @@
-# Stoic Ranger - Physical Fitness (Android) 0.7.1
+# Stoic Ranger - Physical Fitness (Android) 0.8.0
 
 Shown as **SR_Physical Fitness** under the launcher icon (Stoic Ranger emblem on steel blue #3E5765). Package id
 `at.stoicranger.fitness`, signed with the same key as the other Stoic Ranger apps. Works offline; all data stays on the
@@ -6,6 +6,14 @@ phone unless you switch on the optional Nextcloud sync (the only use of the inte
 
 Functional fitness on a time budget: whole body, stronger, more flexible, healthy.
 
+- **0.8.0** (versionCode 10, 2026-12-27):
+  - **Fingerprint is the default unlock** (remark #8, all apps). Turning the app lock on has *Unlock with fingerprint*
+    ticked (one fingerprint confirmation; untick for passcode only). A lock set up before (0.7.x) without fingerprint
+    asks once after the next passcode unlock: *Use fingerprint* or *Passcode only*. The lock screen then asks for the
+    fingerprint straight away; the passcode stays the fallback (and is needed once after a phone restart).
+    Switched off in Settings › App lock = stays off, never asked again. A cancelled fingerprint prompt asks once more
+    after the next unlock; a fingerprint added or removed on the phone turns it off and it is asked again.
+  - No data change (one more lock setting, `bioAsk`, in the private pf-lock prefs).
 - **0.7.1** (versionCode 9, 2026-12-27): app lock fix (same as Daily Thoughts 0.4.0). The APK is now built against
   an API 34 android.jar, so the manifest keeps `dataExtractionRules`: moving to a new phone (Android 12+) copies only
   db.json, never the lock settings. Lock settings that arrive without their Keystore key are dropped at start, so the
@@ -127,7 +135,7 @@ phone is deleted unless it was deleted in an app (PF_Deleted / _Deleted). A copy
 
 ## Install the test build
 
-1. Copy `sr-physical-fitness-0.7.1-debug.apk` to the phone and open it in the Files app; allow installs from that app.
+1. Copy `sr-physical-fitness-0.8.0-debug.apk` to the phone and open it in the Files app; allow installs from that app.
 2. Play Protect may warn about an unknown app: *Install anyway* (debug build, Stoic Ranger test key).
 3. Open **SR_Physical Fitness**: Settings → Assessment → Create plan. Drinks and weight are on the Dashboard; start weight and goals under Settings › User profile.
 
