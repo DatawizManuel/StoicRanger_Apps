@@ -8,6 +8,10 @@ let stack = [location.hash];   // in-app history, so the Android back button wal
 
 DT.go = (hash, replace) => { if (replace) location.replace(hash); else location.hash = hash; };
 DT.back = () => {
+  if (DT.isLocked && DT.isLocked()) {             // 0.4.0 app lock: nothing behind it can be reached; double Back closes
+    if (Date.now() - (DT._backAt || 0) < 2000) { DT._backAt = 0; return false; }
+    DT._backAt = Date.now(); DT.toast('Press back again to close'); return true;
+  }
   if (DT._modal) { DT._modal(); return true; }
   if (stack.length > 1) { history.back(); return true; }
   const r = location.hash.split('/')[1] || 'today';
@@ -65,7 +69,7 @@ DT.applyTheme = () => {
 };
 
 /* ---------- boot ---------- */
-/* ---------- web app password (iPhone / iPad only; the Android app has no lock) ----------
+/* ---------- web app password (iPhone / iPad only; Android has its own optional app lock since 0.4.0, js/lock.js) ----------
    One-time entry per device: a correct password sets the marker 'dt.unlocked' in the page storage. It is kept
    separate from the favourites (db) and the service worker cache, so app updates, backups and restores never touch
    it, and a later password change does not lock out people who already got in. Only the SHA-256 of the password is
