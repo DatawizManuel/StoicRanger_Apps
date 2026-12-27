@@ -166,6 +166,11 @@ No data change. The app lock (#30) keeps its own settings outside the database (
 config.json "lock", the web app's localStorage "sr.lock"); db.json and database.xlsx are as in 1.6.0, and 1.6.0 opens
 what 1.7.0 writes. Going back to 1.6.0 simply has no lock.
 
+## Stoic Ranger Shooting 1.8.0
+
+No data change. The app lock's prefs get one more flag, `bioNo` (the user said no to fingerprint unlock); a 1.7.0 lock
+has none, so 1.8.0 asks once whether to use the fingerprint. 1.7.0 opens what 1.8.0 writes.
+
 ## Rules for a new schema version
 
 1. Bump `RB.SCHEMA` and add `RB.MIGRATIONS[<new>] = db => { … }`.

@@ -56,7 +56,7 @@ Optional, off by default: File › Data and database.xlsx › App lock (the Sett
 when the app was in the background for the chosen time (another program in front, minimised, the screen locked or the
 PC asleep; the app's own save/open/print dialogs don't count). 3 wrong passcodes: only the recovery key. Opt-in "00" +
 passcode wipes this PC's copy (the app's data folder, the database.xlsx link and the Nextcloud login), never the
-database.xlsx file itself and never Nextcloud. No fingerprint on the PC. Same lock as Android and iPhone (remark #30).
+database.xlsx file itself and never Nextcloud. No fingerprint or Windows Hello on the PC (1.8.0 makes the fingerprint the default on Android only, remark #31). Same lock as Android and iPhone (remark #30).
 
 ## Marking hits by hand (1.6.0)
 

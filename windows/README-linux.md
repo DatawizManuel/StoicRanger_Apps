@@ -1,7 +1,7 @@
-# Stoic Ranger Shooting for Linux — 1.7.0
+# Stoic Ranger Shooting for Linux — 1.8.0
 
 The same app as on Windows, Android and iPhone (Gun Database, Training Log, Shooting Drills, Score a target with the
-new hole finder of 1.5.0, marking two shots in one hole of 1.6.0, the optional app lock of 1.7.0), working from and into the same shared **database.xlsx**. Same features as Windows 1.7.0. The app lock keeps its key copies in your desktop keyring when there is one.
+new hole finder of 1.5.0, marking two shots in one hole of 1.6.0, the optional app lock of 1.7.0), working from and into the same shared **database.xlsx**. Same features as Windows 1.8.0 (fingerprint unlock is Android only). The app lock keeps its key copies in your desktop keyring when there is one.
 
 ## Install
 

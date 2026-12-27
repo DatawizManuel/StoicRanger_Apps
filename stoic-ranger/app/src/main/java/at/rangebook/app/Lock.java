@@ -75,7 +75,9 @@ final class Lock {
         };
     }
 
-    /** {set, open, fails, blocked, max, wipe, newpc, after, bioAvail, bioOn, bioNow} – nothing secret. */
+    /** {set, open, fails, blocked, max, wipe, newpc, after, bioAvail, bioOn, bioNow, bioNo} – nothing secret.
+     *  bioNo (1.8.0, remark #31): the user said no to fingerprint unlock or switched it off; fingerprint is the default
+     *  otherwise, so the page offers it once when it is not on yet. */
     static String info(Context c) {
         SharedPreferences p = prefs(c);
         JSONObject o = new JSONObject();
@@ -85,7 +87,7 @@ final class Lock {
             try { bioOn = new JSONObject(Bio.state(c, Bio.LOCK)).optBoolean("on"); } catch (Exception ignored) { }
             o.put("set", isSet(c)).put("open", open()).put("fails", f).put("blocked", f >= LockCore.MAX_FAILS)
              .put("max", LockCore.MAX_FAILS).put("wipe", p.getBoolean("wipe", false)).put("newpc", p.getBoolean("newpc", false))
-             .put("after", afterSec(c)).put("bioAvail", bioAvail).put("bioOn", bioOn)
+             .put("after", afterSec(c)).put("bioAvail", bioAvail).put("bioOn", bioOn).put("bioNo", p.getBoolean("bioNo", false))
              .put("bioNow", bioOn && f < LockCore.MAX_FAILS && p.getInt("boot", -2) == Bio.bootCount(c) && Bio.bootCount(c) != -1);
         } catch (Exception ignored) { }
         return o.toString();
@@ -192,12 +194,18 @@ final class Lock {
     }
 
     // ---------- fingerprint (everyday unlocking, can be switched off) ----------
-    static void bioOn(Activity a, Bio.Done d) {
+    static void bioOn(final Activity a, final Bio.Done d) {
         if (K == null) { d.done(false, "Locked."); return; }
-        Bio.enroll(a, Bio.LOCK, "app", Base64.encodeToString(K, Base64.NO_WRAP), "Turn on fingerprint unlock",
-            "Touch the sensor to open SR Shooting with your fingerprint from now on", d);
+        Bio.enroll(a, Bio.LOCK, "app", Base64.encodeToString(K, Base64.NO_WRAP), "Use fingerprint unlock",
+            "Touch the sensor to open SR Shooting with your fingerprint from now on", new Bio.Done() {
+                @Override public void done(boolean ok, String msg) {
+                    if (ok) prefs(a).edit().putBoolean("bioNo", false).commit();
+                    d.done(ok, msg);
+                }
+            });
     }
-    static void bioOff(Context c) { Bio.forget(c, Bio.LOCK); }
+    /** Switched off or declined by the user: remembered, so the default never turns it back on by itself. */
+    static void bioOff(Context c) { Bio.forget(c, Bio.LOCK); if (isSet(c)) prefs(c).edit().putBoolean("bioNo", true).commit(); }
     static void bioUnlock(final Activity a, final Bio.Done d) {
         try {
             JSONObject i = new JSONObject(info(a));

@@ -3,7 +3,7 @@
 One app with three parts: **Gun Database**, **Training Log** and **Shooting Drills** share one database on the
 phone, kept in step with the shared **database.xlsx** (from 1.1.0). Daily Thoughts is its own app again (1.1.0). Name "Stoic Ranger Shooting" (from 1.2.0), launcher
 label "SR_Shooting", package id `at.rangebook.app` (the SR_Database id, so 1.0.0 is an update of SR_Database 0.6.0
-and keeps its data). Version 1.7.0, versionCode 18.
+and keeps its data). Version 1.8.0, versionCode 19.
 
 ## How it fits together
 
@@ -55,6 +55,14 @@ the Android WebDAV code (`DavHttp.java`, on the desktop JVM) and the app's sync 
 
 ## Versions
 
+- **1.8.0** (versionCode 19; Android, web, Windows and Linux 1.8.0; 2026-12-27): fingerprint is the default unlock (#31).
+  - Android: turning the app lock on has "Unlock with fingerprint" ticked (one touch); the lock screen asks for the
+    fingerprint straight away, the passcode is the fallback (and needed once after a phone restart). A lock set up
+    without fingerprint (1.7.0) asks once after the next passcode unlock: "Use fingerprint from now on?". A "no", an
+    unticked box or switching it off in Settings is kept (prefs "sr-lock" bioNo) and never turned back on by itself.
+  - Windows/Linux and the iPhone web app: no fingerprint unlock (Electron has no Windows Hello / fprintd API without a
+    native add-on; the web app would need WebAuthn PRF passkeys). Passcode only, unchanged.
+  - Test: `node tools/test-lock-bio.mjs` (web build with a fake Android lock bridge).
 - **1.7.0** (versionCode 18; Android, web, Windows and Linux 1.7.0; 2026-12-27): optional app lock (#30), the same
   as SR Field Kit 0.10.0 and SR_Comms, so all Stoic Ranger apps behave alike. Off by default; Settings › App lock.
   - Own passcode (at least 6 characters, not starting with 00) on every start and after the chosen time away from the
