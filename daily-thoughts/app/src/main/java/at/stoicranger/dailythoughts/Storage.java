@@ -32,7 +32,8 @@ import javax.crypto.spec.GCMParameterSpec;
  */
 public class Storage {
     static final String[] PEERS = { "at.rangebook.app", "at.stoicranger.gunsafe", "at.stoicranger.fitness", "at.stoicranger.fieldkit" };
-    private static final String PREFS = "storage", KEY_ALIAS = "dt-nextcloud-password";
+    static final String PREFS = "storage";
+    private static final String KEY_ALIAS = "dt-nextcloud-password";
 
     private final SharedPreferences p;
     Storage(Context c) { p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
@@ -140,5 +141,10 @@ public class Storage {
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setKeySize(256).build());
         return g.generateKey();
+    }
+
+    /** Emergency wipe of the app lock (0.4.0): the Keystore key of the Nextcloud password goes too. */
+    static void forgetKey() {
+        try { KeyStore ks = KeyStore.getInstance("AndroidKeyStore"); ks.load(null); ks.deleteEntry(KEY_ALIAS); } catch (Exception ignored) { }
     }
 }

@@ -84,6 +84,7 @@ DT.views.more = {
         <button class="btn" id="mRestore">Restore a backup</button>
       </div>
       <div id="mStorage">${DT.sync ? DT.sync.section() : ''}</div>
+      ${DT.lock ? DT.lock.section() : ''}
       <h2>Favourites from Stoic Ranger</h2>
       <p class="note">Had favourite quotes in Stoic Ranger (1.0)? In Stoic Ranger save them (home › Data › Daily Thoughts favourites), or use a Stoic Ranger backup, and bring them in here. They are added to yours; nothing here is replaced.</p>
       <div class="stack"><button class="btn" id="mBring">Bring in favourites</button></div>
@@ -103,6 +104,7 @@ DT.views.more = {
     $('#mRestore', el).onclick = DT.restoreBackup;
     $('#mBring', el).onclick = DT.bringInFavs;
     if (DT.sync) DT.sync.wire($('#mStorage', el));
+    if (DT.lock) DT.lock.wire(el);
     el.querySelectorAll('[data-theme]').forEach(a => a.onclick = () => { s.theme = a.dataset.theme; DT.save(); DT.applyTheme(); DT.route(); });
   },
 };

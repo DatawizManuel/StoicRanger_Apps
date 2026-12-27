@@ -41,9 +41,23 @@ Stoic Ranger Web V1.0 colours (stone and ranger green in light, charcoal and tan
     database.xlsx or dailythoughts.xlsx, merges both ways and saves it with every other sheet kept;
     *Save as a new Excel file*.
 
+- **App lock** (0.4.0, remark #3; same design and code as SR Field Kit 0.10.0 and SR_Comms 0.3.0, so all Stoic
+  Ranger apps behave the same): optional, off by default, More › App lock. Own passcode (at least 6 characters, not
+  starting with 00) opens the app on every start and after the chosen time in the background (at once, 30 s, 1 min,
+  5 min; default 30 s); lock button in the top bar. Fingerprint for everyday unlocking (can be switched off; after a
+  phone restart the passcode is needed once; a new fingerprint on the phone turns it off). After 3 wrong passcodes
+  in a row only the recovery key (24 characters, shown once when the lock is turned on, can be renewed) opens the
+  app, then a new passcode. Opt-in emergency wipe: "00" + the correct passcode on the lock screen wipes Daily
+  Thoughts on this phone (favourites, notes, backups, Nextcloud login, storage setting and link consent, fingerprint
+  key, the lock) and starts it like a fresh install; data on Nextcloud stays (rule 1). Back on the lock screen: the
+  first warns, a second closes. The lock guards the app, it does not encrypt db.json; database.xlsx on Nextcloud/PC
+  stays plain Excel (rule 10). Code: Lock.java, LockCore.java (PBKDF2-SHA256 600,000 rounds, AES-GCM), Bio.java,
+  js/lock.js, js/lockgate.js. Tests: `tools/test-lock.sh` (JVM), `node tools/test-lock-ui.mjs`.
+  The iPhone / iPad web app has no app lock: it keeps its own access password (below), and More says so.
+
 ## Install the test build
 
-1. Copy `sr-daily-thoughts-0.3.1-debug.apk` to the phone and open it in the Files app; allow installs from that app.
+1. Copy `sr-daily-thoughts-0.4.0-debug.apk` to the phone and open it in the Files app; allow installs from that app.
 2. Play Protect may warn about an unknown app: *Install anyway* (debug build signed with the test key).
 3. Open **SR_Daily Thoughts** and tap *Read today's thought*.
 
@@ -68,6 +82,11 @@ DatawizManuel/daily_thoughts). Build: `bash tools/make-web.sh` → `build/web/` 
 
 Updating: install a newer APK over the old one; the favourites are kept (see `MIGRATIONS.md`).
 Signed with the same key as the other Stoic Ranger test builds (cert SHA-256 0C:F0:92:51:…).
+
+Cloud build (no Android Studio): `apt install aapt apksigner dalvik-exchange ecj android-sdk-platform-23`, an API 34
+android.jar in `$TOOLS` (else the API 23 one is used and the round icon / data extraction rules are left out of the
+manifest, so prefer 34), `KEYSTORE=<shared debug.keystore> bash tools/build-debug.sh`. The script stops when
+`unzip -p app.apk classes.dex | strings | grep -c LambdaMetafactory` is not 0 (no Java lambdas, project rule).
 
 ## Content
 
@@ -94,13 +113,19 @@ the build kit (see its README), copy `authors.json`, `bios/`, `quotes/` and `coi
 Stoic Ranger test builds.
 
 Before each release, all must print only PASS: `DT_PASS=… node tools/test-data-safety.js`, `node tools/test-sync.js`
-(sync and Excel file against an in-page Nextcloud stand-in) and `tools/test-nc.sh` (WebDav.java + NcFile.java on the
+(sync and Excel file against an in-page Nextcloud stand-in), `node tools/test-lock-ui.mjs` and `tools/test-lock.sh`
+(app lock, 0.4.0) and `tools/test-nc.sh` (WebDav.java + NcFile.java on the
 JVM against `tools/webdav-mock.js`). Against a real Nextcloud 30 in Docker: `tools/test-nextcloud.sh [database.xlsx]`
 (the Android WebDAV code on the JVM behind `tools/nc-test/NcBridge.java`, the page's sync through it, two phones,
 the PC's database.xlsx checked part by part with `tools/check-xlsx-parts.py`). The build stops if `classes.dex` references `LambdaMetafactory` (the cloud dx
 build has no lambda support: use anonymous classes).
 
 ## Changes
+
+- **0.4.0** (2026-12-27): optional app lock (remark #3), the same as SR Field Kit 0.10.0: own passcode, fingerprint,
+  3 wrong passcodes then the recovery key, opt-in "00" emergency wipe of this phone only. Off by default, no data
+  change. Web app: unchanged apart from the version and a note under More › App lock (it keeps its own password).
+  Tests added: `tools/test-lock.sh`, `node tools/test-lock-ui.mjs`.
 
 - **0.3.1** (2026-11-14): sync fixes after the first real Nextcloud test of SR Shooting
   (00_docs/SYNC-FIXES-2026-11-14.md). The WebDAV calls now go as plain HTTPS requests (no reflection trick that may
