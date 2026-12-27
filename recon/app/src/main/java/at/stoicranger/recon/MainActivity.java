@@ -63,6 +63,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        PhoneMove.check(this);       // 0.1.2: files without their Keystore keys (phone move) never lock out or get overwritten
         web = new WebView(this);
         setContentView(web);
         WebSettings s = web.getSettings();
@@ -743,6 +744,11 @@ public class MainActivity extends Activity {
 
         // ---------- links to SR Field Kit and SR_Comms (recon/LINK-CONTRACT.md) ----------
         /** {fieldkit:{installed, version}, comms:{installed, version}} – reads nothing from them. */
+        @JavascriptInterface
+        public String movedInfo() { return PhoneMove.info(MainActivity.this); }
+        @JavascriptInterface
+        public void movedSeen() { PhoneMove.seen(MainActivity.this); }
+
         @JavascriptInterface
         public String linkApps() { return Links.apps(MainActivity.this).toString(); }
         /** One call to a linked app's provider; only the methods of the contract. Errors come back as {"error": …}. */

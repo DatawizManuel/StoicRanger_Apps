@@ -1,5 +1,10 @@
 # SR Recon data migrations
 
+## 0.1.2 (format 1, 2026-12-27): safe phone move
+- No data change. On start, files that have no Keystore key on this phone (data, backups, photos) are moved unchanged
+  to `files/unreadable-<time>/` (never deleted or overwritten; the "00" wipe removes them). Lock prefs and a
+  Nextcloud password without their key are dropped. Native prefs `rc-moved` hold the one-time notice.
+
 ## 0.1.1 (format 1, 2026-12-27): one map store
 - No data change. New file `files/maps-catalog.json` (plain copy of `sr-maps`: names, regions, file names; no personal
   data) for the map provider, written whenever `sr-maps` changes and on every start. New native prefs `rc-link`

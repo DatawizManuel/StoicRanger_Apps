@@ -211,7 +211,9 @@ final class Lock {
         for (String n : new String[]{"db.enc", "db.bak.enc", "db.tmp", "back-log.txt"}) overwriteDelete(new File(dir, n));
         deleteTree(new File(dir, "backups"), true);
         deleteTree(new File(dir, "photos"), true);
-        for (String n : new String[]{"rc-sync", "rc-mapdl", "rc-link", P}) c.getSharedPreferences(n, Context.MODE_PRIVATE).edit().clear().commit();
+        File[] old = dir.listFiles();                    // 0.1.2: files set aside after a phone move
+        if (old != null) for (File f : old) if (f.isDirectory() && f.getName().startsWith("unreadable-")) deleteTree(f, true);
+        for (String n : new String[]{"rc-sync", "rc-mapdl", "rc-link", "rc-moved", P}) c.getSharedPreferences(n, Context.MODE_PRIVATE).edit().clear().commit();
         SyncStore.forgetKey();
         Bio.forget(c, Bio.LOCK);
         dropKey();

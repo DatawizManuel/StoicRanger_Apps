@@ -47,6 +47,17 @@
   units(settings.units, false);
   if (window.SR_EMBLEM) $("hHome").innerHTML = SR_EMBLEM;
   if (store.notice){ $("roBanner").textContent = store.notice; $("roBanner").hidden = false; }
+  // 0.1.2: data that arrived without its Keystore key (phone move): PhoneMove.java set it aside; say what happened, once
+  function movedNotice(){
+    const m = N && N.movedInfo ? parse(N.movedInfo() || "") : null;
+    if (!m || !m.what) return false;
+    const w = m.what, li = [];
+    if (w.includes("data")) li.push("Your sightings, photos and settings from before could not be opened: they are encrypted with a key that stays on the phone they were saved on. Recon starts empty. The old files are kept unchanged on this phone (not deleted, not overwritten). To move sightings to a new phone, use Log › Export on the old phone.");
+    if (w.includes("lock")) li.push("The app lock was turned off, because its key stayed on the other phone. Turn it on again under ⋯ › App lock.");
+    if (w.includes("ncpw")) li.push("The Nextcloud app password has to be entered again (⋯ › Nextcloud).");
+    dialog("<h3>Recon was moved to this phone</h3>" + li.map(t => "<p>" + t + "</p>").join(""), [{ t: "OK", v: 1 }]).then(() => { if (N.movedSeen) N.movedSeen(); setTimeout(welcome, 200); });
+    return true;
+  }
 
   function toolLines(){
     const h = nav.here(), maps = (store.get("sr-maps", []) || []).length, took = store.get("rc-took", null);
@@ -274,6 +285,6 @@
   FK.resume = () => { if (prevRes) prevRes(); if (view() === "take") renderTake(); mapAsks(); };
   FK.setSysDark = d => { sysDark = !!d; theme(); };
   route();
-  setTimeout(welcome, 400);
+  setTimeout(() => { if (!movedNotice()) welcome(); }, 400);
   setTimeout(() => { if (store.get("rc-welcome", false)) mapAsks(); }, 900);
 })();

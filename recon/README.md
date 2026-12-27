@@ -1,4 +1,4 @@
-# SR Recon 0.1.1 (Android, package at.stoicranger.recon)
+# SR Recon 0.1.2 (Android, package at.stoicranger.recon)
 
 Map, routes and a field notebook for sightings, offline. Navigate from SR Field Kit (position & grid, map & routes,
 position from two bearings, convert, sun & moon, maps) moved into its own app and combined with the sightings
@@ -21,6 +21,16 @@ Manuel's word ("Build it"). Not yet tested on a phone.
   members with bearing/distance and age, old positions faded; Share my position (15 min / 1 h / 8 h; 30 s / 2 min / 10 min).
 - **Settings (⋯)**: Phone/Light/Dark, units, app lock (as Field Kit 0.10.0 / SR_Comms), Nextcloud login (or take it
   from Field Kit), linked apps (consent), export folder, recently deleted, delete all data.
+
+## 0.1.2 (2026-12-27): safe phone move
+0.1.0 and 0.1.1 were built against an API 23 android.jar, which silently dropped `dataExtractionRules` from the
+manifest: on Android 12+ a phone-to-phone transfer could copy Recon's files without their Keystore keys. Then the app
+lock could never be opened (not even with the recovery key) and Recon would have started empty and overwritten the
+unreadable data file. 0.1.2 is built against an API 34 android.jar (the rules are in the APK: nothing is transferred),
+and `PhoneMove.java` runs first on every start: lock settings without their key are dropped, a Nextcloud password
+without its key is dropped, and the data file, backups and photos without their key are moved unchanged into
+`files/unreadable-<time>/`. Recon then starts clean and says what happened. A damaged file whose key is present still
+opens read-only, as before.
 
 ## 0.1.1 (2026-12-27): one map store
 Manuel: maps are downloaded and stored once on the phone, every app reads them from there. Recon holds the maps and
@@ -54,9 +64,11 @@ Android grants it only to apps installed after it. If Recon was installed first,
 ## Build and test (cloud, no Gradle)
 ```
 apt-get update && apt-get install -y aapt apksigner dalvik-exchange ecj android-sdk-platform-23
+# API 34 android.jar into $TOOLS (default /home/user/tools), else the manifest loses dataExtractionRules + roundIcon:
+curl -Lo /home/user/tools/android.jar https://raw.githubusercontent.com/Sable/android-platforms/master/android-34/android.jar
 KEYSTORE=<project files>/03_android/signing/debug.keystore bash recon/tools/build-debug.sh   # fails on LambdaMetafactory
 bash recon/tools/test-lock.sh                    # app lock core (JVM)
-node recon/tools/test-app.mjs                    # 92 web checks in Chromium with a fake phone bridge
+node recon/tools/test-app.mjs                    # 94 web checks in Chromium with a fake phone bridge
 RC_TEST_MAPS=<dir with test.pmtiles> RC_SHOTS=<dir> node recon/tools/test-app.mjs   # + real map drawing, screenshots
 ```
 Test maps: Map Manager `tools/make-test-maps.mjs` (needs geojson-vt@3 and vt-pbf@3).

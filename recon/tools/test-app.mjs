@@ -27,8 +27,8 @@ await new Promise(ok => srv.listen(0, ok));
 const URL0 = `http://127.0.0.1:${srv.address().port}/index.html`;
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
-const BRIDGE = ({ db, maps, comms, fk, dark, asked }) => {
-  const st = { asked, db: db || '', bak: '', backups: [], files: [], shares: [], photos: {}, deleted: [], calls: [], comms: [], sent: [], copied: [], maps: maps || [], compass: false, vib: 0 };
+const BRIDGE = ({ db, maps, comms, fk, dark, asked, moved }) => {
+  const st = { asked, moved, db: db || '', bak: '', backups: [], files: [], shares: [], photos: {}, deleted: [], calls: [], comms: [], sent: [], copied: [], maps: maps || [], compass: false, vib: 0 };
   window.__bridge = st;
   const cb = (id, ok, msg) => setTimeout(() => window.FKNativeCallback(id, { ok, msg }), 5);
   window.FKNative = {
@@ -62,6 +62,7 @@ const BRIDGE = ({ db, maps, comms, fk, dark, asked }) => {
     linkCopyMap: (name, id) => { st.copied.push(name); st.maps.push({ name, bytes: 37615 }); cb(id, true, name); },
     mapShareState: () => JSON.stringify(st.mapShare || { fieldkit: { allowed: false, asked: st.asked || 0 }, comms: { allowed: false, asked: 0 } }),
     mapShareSet: (a, on) => { st.mapShare = st.mapShare || { fieldkit: { allowed: false, asked: 0 }, comms: { allowed: false, asked: 0 } }; st.mapShare[a] = { allowed: on, asked: 0 }; },
+    movedInfo: () => st.moved || '', movedSeen: () => { st.moved = ''; st.movedSeen = true; },
     mapCatalogSet: j => { st.catalog = JSON.parse(j); return true; },
     linkSendSighting: j => { if (!comms || !comms.intent) return false; st.sent.push(JSON.parse(j)); return true; },
   };
@@ -317,6 +318,12 @@ const COMMS = { version: '0.5.0', link: true, intent: true, groups: [{ id: 'g1',
   await p.click('[data-th="dark"]'); await p.click('#aboutClose'); await p.waitForTimeout(MAPS ? 1200 : 200);
   await shot(p, '12-dark-map');
   await p.context().close();
+  const mv = await page({ moved: JSON.stringify({ what: 'lock,ncpw,data,', at: Date.now() }) });
+  const mt = await mv.textContent('.dlg');
+  ok(mt.includes('Recon was moved to this phone') && mt.includes('kept unchanged') && mt.includes('app lock was turned off') && mt.includes('password has to be entered again'), 'after a phone move: says what could not be opened and that the old files are kept');
+  await mv.click('.dlg [data-i="0"]'); await mv.waitForTimeout(400);
+  ok(await mv.evaluate(() => window.__bridge.movedSeen) && await mv.isVisible('.welcome'), 'then the normal first start (welcome)');
+  await mv.context().close();
   const q = await page({ db: JSON.stringify({ app: 'sr-recon', format: 9, data: { 'rc-welcome': true } }) });
   ok(await q.isVisible('#roBanner'), 'data from a newer version opens read-only');
   await q.context().close();
