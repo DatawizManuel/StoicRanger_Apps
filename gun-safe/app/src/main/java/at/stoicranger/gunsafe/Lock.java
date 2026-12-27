@@ -47,7 +47,18 @@ final class Lock {
     private Lock() { }
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(P, Context.MODE_PRIVATE); }
-    static boolean isSet(Context c) { return prefs(c).contains("pc"); }
+    /** On. Lock settings without their Keystore key (copied to a new phone by a device transfer) can never open:
+     *  they are dropped, so the app is not locked for good (0.2.1, as Daily Thoughts 0.4.0). Only this app can delete
+     *  its Keystore key. */
+    static boolean isSet(Context c) {
+        SharedPreferences p = prefs(c);
+        if (!p.contains("pc")) return false;
+        if (ksMissing()) { p.edit().clear().commit(); Bio.forget(c, Bio.LOCK); return false; }
+        return true;
+    }
+    private static boolean ksMissing() {
+        try { KeyStore ks = KeyStore.getInstance("AndroidKeyStore"); ks.load(null); return !ks.containsAlias(KS); } catch (Exception e) { return false; }
+    }
     static boolean open() { return K != null; }
     static void close() { byte[] k = K; K = null; if (k != null) Arrays.fill(k, (byte) 0); }
     static int afterSec(Context c) { return prefs(c).getInt("after", 30); }

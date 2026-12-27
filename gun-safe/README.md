@@ -1,4 +1,13 @@
-# SR GunSafe 0.2.0 (Stoic Ranger Gun Safe)
+# SR GunSafe 0.2.1 (Stoic Ranger Gun Safe)
+
+## 0.2.1 (2026-12-27): no lock-out after moving to a new phone
+- Found in Daily Thoughts 0.4.0 and the same in GunSafe 0.2.0: the cloud build used an API 23 android.jar, so the
+  APK had no `dataExtractionRules`. On Android 12+ a move to a new phone could then copy the app lock's settings
+  without their Keystore key, and the app would stay locked even with the recovery key.
+- Fix 1: built against an API 34 android.jar, so the manifest keeps `dataExtractionRules` (only db.json is copied
+  to a new phone, never the lock or the Nextcloud login) and the round icon.
+- Fix 2: lock settings whose Keystore key is missing are dropped at start (Lock.isSet), so such an app opens
+  without the lock instead of staying locked for good. The data is not touched. No other change.
 
 ## 0.2.0 (2026-12-27): app lock for the whole app (remark #12)
 Built on Manuel's word ("baue alle neuen Versionen mit backlog", 2026-12-27). Same design and code as SR Field Kit
