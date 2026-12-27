@@ -163,3 +163,25 @@ h2.sec:first-child { margin-top: 0; }
 .switch input:checked + span::after { left: 25px; }
 .switch input:focus-visible + span { outline: 3px solid var(--s-ammo); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .switch span, .switch span::after { transition: none; } }
+
+/* 0.2.0 app lock (remark #12, same as SR Field Kit 0.10.0) */
+html.gslocked body > .appbar, html.gslocked body > .screen, html.gslocked body > .overlay { visibility: hidden; }
+.lockscr { position: fixed; inset: 0; z-index: 45; overflow-y: auto; background: var(--bg); color: var(--fg); padding: max(28px, env(safe-area-inset-top, 0px)) 18px max(24px, env(safe-area-inset-bottom, 0px)); }
+.lockscr .lkhead { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 24px 0 18px; text-align: center; }
+.lockscr .lkemb svg { width: 84px; height: 84px; }
+.lockscr h2 { margin: 0; font: 700 22px/1.1 var(--f-disp); text-transform: uppercase; letter-spacing: .06em; }
+.lockscr form, .lockscr > .field, .lockscr > .actions, .lockscr > p { max-width: 460px; margin-left: auto; margin-right: auto; }
+.lockscr .field input { font-size: 1.2rem; letter-spacing: .1em; }
+.lockscr .field, .lkov .field { margin-bottom: 10px; }
+.field > label { font: 600 11.5px/1.2 var(--f-body); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.note { color: var(--muted); font-size: 13.5px; margin: 6px 0; }
+.note.bad { color: var(--bad); }
+.note.bad:empty, .note:empty { display: none; }
+.linkbtn { appearance: none; background: none; border: 0; padding: 8px 0; min-height: 44px; color: var(--fg); text-decoration: underline; font: inherit; cursor: pointer; text-align: left; }
+.lkb { flex: none; width: 40px; height: 36px; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; color: var(--band-ink); cursor: pointer; }
+.lkb svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; }
+.lockbox .check, .lkov .check { justify-content: flex-start; margin: 8px 0; }
+.lockbox .actions { margin-top: 8px; }
+.lkov .sheet { max-height: 92vh; overflow-y: auto; }
+.lkov .actions { margin-top: 12px; }
+.vtrec { font: 600 1rem/1.7 var(--f-mono); letter-spacing: .02em; background: var(--raised); border: 1px solid var(--hair); padding: 12px; text-align: center; color: var(--fg); word-break: break-all; margin: 8px 0; }

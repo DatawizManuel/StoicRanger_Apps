@@ -32,6 +32,11 @@
   GS.overlay = null;          // function that closes what is open on top of the page (set by app.js)
   GS.back = function () {
     try {
+      var lk = byId('lockScr');                  // 0.2.0 app lock: nothing behind it can be reached; double Back closes
+      if (lk && !lk.hidden) {
+        if (Date.now() - backAt < 2000) { backAt = 0; return false; }
+        backAt = Date.now(); GS.toast('Press back again to close'); return true;
+      }
       if (typeof GS.overlay === 'function') { var f = GS.overlay; GS.overlay = null; f(); return true; }
       var h = (location.hash || '#home').slice(1) || 'home';
       if (h !== 'home') {
