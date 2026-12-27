@@ -8,9 +8,9 @@ HERE="$(cd "$(dirname "$0")/.." && pwd)"; ROOT="$(dirname "$HERE")"
 export TOOLS="${TOOLS:-/home/user/tools/winapp}"
 VER=$(node -p "require('$HERE/package.json').version")
 OUT="${OUT:-$HERE/dist/linux-v$VER}"
-if [ "${SKIP_TESTS:-}" != 1 ]; then node "$HERE/tools/test-data.mjs"; xvfb-run -a node "$HERE/tools/test-desktop.mjs"; fi
+if [ "${SKIP_TESTS:-}" != 1 ]; then node "$HERE/tools/test-data.mjs"; xvfb-run -a node "$HERE/tools/test-desktop.mjs"; node "$HERE/tools/test-lock.mjs"; xvfb-run -a node "$HERE/tools/test-lock-ui.mjs"; fi
 STAGE="$(mktemp -d)"; trap 'rm -rf "$STAGE"' EXIT
-cp "$HERE/main.js" "$HERE/preload.js" "$HERE/package.json" "$STAGE/"
+cp "$HERE/main.js" "$HERE/preload.js" "$HERE/applock.js" "$HERE/lockcore.js" "$HERE/package.json" "$STAGE/"
 cp -r "$HERE/res" "$HERE/www" "$STAGE/"
 rm -rf "$OUT"; mkdir -p "$OUT"
 STAGE="$STAGE" OUT="$OUT" VER="$VER" NAME='Stoic Ranger Dashboard' EXE=SRDashboard ID=stoic-ranger-dashboard TITLE='Stoic Ranger Dashboard' \

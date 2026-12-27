@@ -1,6 +1,6 @@
-# Stoic Ranger Dashboard for Linux — 0.2.0
+# Stoic Ranger Dashboard for Linux — 0.3.0
 
-The same read-only overview of all Stoic Ranger apps as on Windows 0.2.0, including the new **Analysis** page (patterns across the apps; see README of the Windows package), from the shared **database.xlsx**.
+The same read-only overview of all Stoic Ranger apps as on Windows 0.3.0, with the Analysis page and the new optional **app lock** (see README of the Windows package), from the shared **database.xlsx**.
 The dashboard **only reads** the file: it never creates, changes, moves or deletes a database.xlsx.
 
 ## Install
@@ -13,7 +13,8 @@ The dashboard **only reads** the file: it never creates, changes, moves or delet
 
 ## Where things are
 
-- Settings: `~/.config/Stoic Ranger Dashboard/config.json` (file path, window, theme, units, apps shown).
+- Settings: `~/.config/Stoic Ranger Dashboard/config.json` (file path, window, theme, units, apps shown);
+  app lock (when on): `lock.json` beside it.
 - The file is read again when it changes (checked every 10 s, e.g. after the Nextcloud client brought a new copy),
   when the window comes to the front, and with F5. "Open in LibreOffice" opens it in the spreadsheet program.
 ## Linux notes
@@ -29,3 +30,7 @@ The dashboard **only reads** the file: it never creates, changes, moves or delet
 - **Sandbox**: on systems that block user namespaces for normal apps (e.g. Ubuntu 24.04) the installer offers to
   set up Chromium's sandbox helper (admin password once). Without it the app starts without that extra sandbox
   (the start script decides automatically).
+- **App lock**: as on Windows (Settings › App lock, off by default). Fingerprint unlock uses `fprintd`
+  (`fprintd-verify`) when a reader with an enrolled finger is there. The lock file is additionally sealed with the
+  desktop keyring (GNOME Keyring / KWallet); without a keyring it is protected by the passcode only, and Settings
+  says so. Locks also when the screen locks or the PC sleeps where the desktop reports it.
