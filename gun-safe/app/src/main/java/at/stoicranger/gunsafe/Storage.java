@@ -107,6 +107,11 @@ public final class Storage {
         return true;
     }
 
+    /** Emergency wipe of the app lock (0.2.0, remark #12): the Keystore key of the Nextcloud password goes too. */
+    static void forgetKey() {
+        try { KeyStore ks = KeyStore.getInstance("AndroidKeyStore"); ks.load(null); ks.deleteEntry(KEY_ALIAS); } catch (Exception ignored) { }
+    }
+
     /* ---------- Android Keystore (AES-GCM) ---------- */
     private static SecretKey key() throws Exception {
         KeyStore ks = KeyStore.getInstance("AndroidKeyStore");

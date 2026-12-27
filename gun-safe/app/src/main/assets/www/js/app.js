@@ -365,10 +365,11 @@
     const tr = D().trash.map((x, i) => ({ x, i })).filter(o => o.x && o.x.row && (o.x.table === 'guns' || o.x.table === 'munitions' || !heads.includes(o.x.at + '|' + o.x.by))).sort((a, b) => a.x.at < b.x.at ? 1 : -1);
     h += `<h2 class="sec">Recently deleted <small>kept ${TRASH_DAYS} days</small></h2><p class="sub" style="margin:0 0 6px">A delete is passed to all your devices and the PC with the next sync. Undo brings an entry back everywhere.</p>`;
     h += tr.slice(0, 50).map(({ x, i }) => `<div class="row"><div><b>${esc(labelOf(x.table, x.row))}</b><div class="sub">${dShow(x.at.slice(0, 10))} ${esc(x.at.slice(11, 16))} UTC · ${esc(x.by || '')}</div></div>${ro() ? '' : `<button type="button" class="mini" data-undo="${i}">Undo</button>`}</div>`).join('') || '<p class="empty">Nothing deleted in the last 30 days.</p>';
+    h += '<h2 class="sec">App lock</h2><div class="lockbox" id="lockBox"></div>';
     h += `<h2 class="sec">Database file</h2><p class="sub" style="margin:0 0 8px">${esc(st.file)}: the GS_ sheets can be opened and edited in Excel. Opening a file merges it into the app; nothing is deleted.</p>
       <div class="actions"><button type="button" class="button ghost" id="xSave">Save database file</button><button type="button" class="button ghost" id="xOpen"${ro() ? ' disabled' : ''}>Open a file</button></div>`;
     const info = (() => { try { return window.GSNative ? JSON.parse(GSNative.appInfo()) : {}; } catch (e) { return {}; } })();
-    h += `<h2 class="sec">About</h2><dl class="kv"><dt>App</dt><dd>SR GunSafe ${esc(info.version || '0.1.3')}</dd><dt>Units</dt><dd>Metric (mm, m, g), prices in EUR</dd><dt>Data</dt><dd>On this phone${s.mode === 'nextcloud' ? ' and in your Nextcloud' : ''}. No accounts, no tracking.</dd></dl>`;
+    h += `<h2 class="sec">About</h2><dl class="kv"><dt>App</dt><dd>SR GunSafe ${esc(info.version || '0.3.0')}</dd><dt>Units</dt><dd>Metric (mm, m, g), prices in EUR</dd><dt>Data</dt><dd>On this phone${s.mode === 'nextcloud' ? ' and in your Nextcloud' : ''}. No accounts, no tracking.</dd></dl>`;
     h += '<details><summary class="sub">Back button log and errors</summary><pre class="log" id="backLog"></pre></details>';
     return h;
   }
@@ -554,7 +555,7 @@
         save('out', fmtN(q) + ' rounds taken out'); GS.done();
       };
     }
-    if (v === 'settings') wireSettings();
+    if (v === 'settings') { wireSettings(); if (GS.lockBox) GS.lockBox(); }
   }
 
   function wireSettings() {

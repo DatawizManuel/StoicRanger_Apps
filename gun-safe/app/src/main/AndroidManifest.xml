@@ -7,6 +7,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 0.2.0: fingerprint unlock of the optional app lock (only when the user turns it on) -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" />
     <permission android:name="at.stoicranger.permission.LINK" android:protectionLevel="signature"
         android:label="Link Stoic Ranger apps" />
     <uses-permission android:name="at.stoicranger.permission.LINK" />
