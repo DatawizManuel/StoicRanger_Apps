@@ -1,6 +1,6 @@
-# Stoic Ranger Dashboard for Linux — 0.3.0
+# Stoic Ranger Dashboard for Linux — 0.3.1
 
-The same read-only overview of all Stoic Ranger apps as on Windows 0.3.0, with the Analysis page and the new optional **app lock** (see README of the Windows package), from the shared **database.xlsx**.
+The same read-only overview of all Stoic Ranger apps as on Windows 0.3.1, with the Analysis page and the new optional **app lock** (see README of the Windows package), from the shared **database.xlsx**.
 The dashboard **only reads** the file: it never creates, changes, moves or deletes a database.xlsx.
 
 ## Install
@@ -30,7 +30,7 @@ The dashboard **only reads** the file: it never creates, changes, moves or delet
 - **Sandbox**: on systems that block user namespaces for normal apps (e.g. Ubuntu 24.04) the installer offers to
   set up Chromium's sandbox helper (admin password once). Without it the app starts without that extra sandbox
   (the start script decides automatically).
-- **App lock**: as on Windows (Settings › App lock, off by default). Fingerprint unlock uses `fprintd`
+- **App lock**: as on Windows (Settings › App lock, off by default). Fingerprint unlock (default since 0.3.1, can be switched off) uses `fprintd`
   (`fprintd-verify`) when a reader with an enrolled finger is there. The lock file is additionally sealed with the
   desktop keyring (GNOME Keyring / KWallet); without a keyring it is protected by the passcode only, and Settings
   says so. Locks also when the screen locks or the PC sleeps where the desktop reports it.

@@ -1,7 +1,7 @@
 {
   "name": "stoic-ranger-dashboard",
   "productName": "Stoic Ranger Dashboard",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Stoic Ranger Dashboard for Windows and Linux: one read-only overview of all Stoic Ranger apps from the shared database.xlsx.",
   "main": "main.js",
   "author": "Manuel Faessler",

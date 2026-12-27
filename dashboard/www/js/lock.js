@@ -19,7 +19,7 @@
     if (a !== b) return 'The two passcodes are not the same.';
     return '';
   }
-  let onOpen = [], L = null, mode = '', bioAsked = false;
+  let onOpen = [], L = null, mode = '', bioAsked = false, bioChecking = false;
 
   // ---------------------------------------------------------------- lock screen
   function ensureScreen() {
@@ -82,7 +82,9 @@
     };
     if ($('lkBio')) $('lkBio').onclick = bioUnlock;
     $('lkForgot').onclick = () => { mode = 'rk'; showLock(); };
+    // #12: Windows Hello / fingerprint is asked straight away (default), the passcode stays the fallback
     if (li.bioOn && !bioAsked && document.hasFocus()) { bioAsked = true; setTimeout(bioUnlock, 300); }
+    else if (!li.bioChecked && !li.bioOff && !bioChecking) { bioChecking = true; call('bioCheck').then(n => { bioChecking = false; if (L && mode === '' && $('lkPc') && !$('lkPc').value && n && n.bioOn) showLock(); }); }
   }
   function say(t, plain) { const e = $('lkMsg'); if (e) { e.textContent = t; e.classList.toggle('plain', !!plain); } }
   async function bioUnlock() {
@@ -110,13 +112,13 @@
     if (!N) { box.innerHTML = h + '<div class="small muted">The app lock works in the installed dashboard (Windows and Linux).</div>'; return; }
     const bn = esc(li.bioName || 'fingerprint');
     if (!li.set) {
-      h += `<div class="small muted">Off. When on, your own passcode opens the dashboard on every start, after the time without use you choose, and when the PC's screen locks or the PC goes to sleep. ${bn} can be used for everyday unlocking. It applies to the dashboard on this PC only and does not change database.xlsx: whoever can use this PC account can still open that file in ${li.platform === 'linux' ? 'LibreOffice' : 'Excel'}.</div>`
+      h += `<div class="small muted">Off. When on, your own passcode opens the dashboard on every start, after the time without use you choose, and when the PC's screen locks or the PC goes to sleep. ${bn} is used by default where the PC has it (can be switched off). It applies to the dashboard on this PC only and does not change database.xlsx: whoever can use this PC account can still open that file in ${li.platform === 'linux' ? 'LibreOffice' : 'Excel'}.</div>`
         + (sheetHtml ? '' : '<div><button class="btn" id="lkOn">Turn on app lock</button></div>');
     } else {
       const sel = AFTER.map(a => `<option value="${a[0]}"${a[0] === li.after ? ' selected' : ''}>${a[1]}</option>`).join('');
       h += `<div class="small muted">On. 3 wrong passcodes in a row: only the recovery key opens the dashboard.${li.keyStore ? '' : ' This PC has no key store for the lock (no keyring), so the lock file is protected only by the passcode.'}</div>
         <div class="set-row"><span class="lab"><b>Lock after</b><span class="small muted">this long without use of keyboard or mouse. Also when the screen locks, the PC sleeps, and with Ctrl+L.</span></span><select id="lkAfter">${sel}</select></div>
-        <div class="set-row"><span class="lab"><b>Unlock with ${bn}</b><span class="small muted">${li.bioAvail ? 'For everyday unlocking; the passcode always works too.' : li.platform === 'linux' ? 'Needs a fingerprint reader with a finger enrolled (fprintd).' : 'Needs Windows Hello set up on this PC (Windows Settings › Accounts › Sign-in options).'}</span></span><label class="check"><input type="checkbox" id="lkBioSw"${li.bioOn ? ' checked' : ''}${li.bioAvail ? '' : ' disabled'}> On</label></div>
+        <div class="set-row"><span class="lab"><b>Unlock with ${bn}</b><span class="small muted">${li.bioAvail ? 'On by default: asked first on the lock screen. The passcode always works too.' : li.platform === 'linux' ? 'Needs a fingerprint reader with a finger enrolled (fprintd).' : 'Needs Windows Hello set up on this PC (Windows Settings › Accounts › Sign-in options).'}</span></span><label class="check"><input type="checkbox" id="lkBioSw"${li.bioOn ? ' checked' : ''}${li.bioAvail ? '' : ' disabled'}> On</label></div>
         <div class="set-row"><span class="lab"><b>Emergency wipe with "00"</b><span class="small muted">${li.wipe ? '"00" typed in front of your passcode on the lock screen wipes the dashboard\'s own settings on this PC.' : 'Off.'}</span></span><label class="check"><input type="checkbox" id="lkWipeSw"${li.wipe ? ' checked' : ''}> On</label></div>`
         + (sheetHtml ? '' : '<div class="lkact"><button class="btn" id="lkNowB">Lock now</button><button class="btn" id="lkChg">Change passcode</button><button class="btn" id="lkRkNew">New recovery key</button><button class="btn" id="lkOffB">Turn off</button></div>');
     }
@@ -162,7 +164,8 @@
             if (!r.ok) return failed(r);
             closeSheet(); toast('App lock on.');
             const li = await call('bioCheck');
-            if (li && li.bioAvail) setMsg(`Tip: turn on ${li.bioName} above for everyday unlocking.`);
+            renderBox();
+            if (li && li.bioOn) setMsg(`${li.bioName} is on: the lock screen asks for it first, the passcode always works too. Switch it off above if you prefer the passcode only.`);
           };
         });
       };

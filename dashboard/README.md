@@ -1,4 +1,4 @@
-# Stoic Ranger Dashboard 0.3.0 (Windows)
+# Stoic Ranger Dashboard 0.3.1 (Windows)
 
 One overview of all your Stoic Ranger apps on the PC, from the shared **database.xlsx**:
 SR Shooting, SR GunSafe, SR Field Kit, SR Physical Fitness and SR Daily Thoughts.
@@ -57,8 +57,9 @@ Optional, **off by default**: Settings › App lock › Turn on app lock. Same d
   locks or the PC goes to sleep, and with **Lock** in the title bar / File › Lock now (Ctrl+L).
 - When you turn it on, a **recovery key** (24 characters) is shown once. Write it on paper. After **3 wrong passcodes
   in a row** only the recovery key opens the dashboard, then you choose a new passcode. The count survives a restart.
-- **Windows Hello** (face, fingerprint or PIN of Windows) for everyday unlocking, if Windows Hello is set up on the PC.
-  Can be switched off; the passcode always works.
+- **Windows Hello** (face, fingerprint or PIN of Windows) is the **default unlock** (0.3.1) when Windows Hello is set up
+  on the PC: the lock screen asks for it straight away, the passcode stays the fallback.
+  Can be switched off in Settings › App lock (then only the passcode opens the dashboard).
 - **Emergency wipe** (opt-in, with a warning): "00" typed in front of the correct passcode on the lock screen wipes
   the dashboard's own settings on this PC (which database.xlsx it reads, display choices, the lock itself, the
   window's saved browser data). The dashboard then starts like a fresh install. **database.xlsx is never touched**,

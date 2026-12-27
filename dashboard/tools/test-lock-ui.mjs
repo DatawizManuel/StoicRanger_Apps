@@ -24,8 +24,8 @@ fs.writeFileSync(CFGF, JSON.stringify({ xlsx: XF, units: 'imperial', start: 'ove
 const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 const H0 = sha(XF), PC = '246810', PC2 = 'stoic-77';
 
-const launch = async () => {
-  const app = await pw._electron.launch({ executablePath: ELECTRON, args: [STAGE, '--no-sandbox'], env: Object.assign({}, process.env, { XDG_CONFIG_HOME: CONF }) });
+const launch = async (extra) => {
+  const app = await pw._electron.launch({ executablePath: ELECTRON, args: [STAGE, '--no-sandbox'], env: Object.assign({}, process.env, { XDG_CONFIG_HOME: CONF }, extra || {}) });
   const page = await app.firstWindow(), errors = [];
   page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.waitForFunction(() => document.querySelector('#lockScr') || (window.SRDash && document.querySelector('#main').children.length), null, { timeout: 20000 });
@@ -64,6 +64,7 @@ ok(fs.existsSync(LOCK) && /On\./.test(await main(a)), 'app lock on, lock.json wr
 const lj = fs.readFileSync(LOCK, 'utf8');
 ok(!lj.includes(PC) && !lj.includes(REC) && !lj.includes(REC.replace(/-/g, '')), 'lock.json holds neither the passcode nor the recovery key');
 ok(await a.page.evaluate(() => document.querySelector('#lkBioSw').disabled), 'no fingerprint reader / Windows Hello here: the switch is greyed out');
+ok(JSON.parse(fs.readFileSync(LOCK, 'utf8')).bioOff === false, '#12: Windows Hello / fingerprint is on by default (used where the PC has it)');
 ok(!(await a.page.evaluate(() => document.querySelector('#lockBtn').hidden)), 'Lock button in the title bar');
 
 // 2. Lock now: nothing of the file stays in the window, and the page gets nothing
@@ -81,8 +82,10 @@ ok(await a.page.evaluate(() => SRDash.prefs.units === 'imperial'), 'settings (un
 ok(!a.errors.length, 'no page errors ' + a.errors.join(' | '));
 await close(a);
 
-// 3. locked again after a restart; 3 wrong -> recovery key -> new passcode
+// 3. locked again after a restart (with a lock.json as 0.3.0 wrote it); 3 wrong -> recovery key -> new passcode
+{ const o = JSON.parse(fs.readFileSync(LOCK, 'utf8')); delete o.bioOff; o.bio = false; fs.writeFileSync(LOCK, JSON.stringify(o)); }
 a = await launch();
+{ const o = JSON.parse(fs.readFileSync(LOCK, 'utf8')); ok(o.bioOff === false && !('bio' in o), 'a 0.3.0 lock.json gets the new default (fingerprint on unless switched off)'); }
 ok(await lockShown(a) && (await main(a)).trim() === '', 'after a restart the dashboard starts locked');
 await typePc(a, 'aaaaaa'); await typePc(a, 'bbbbbb'); await typePc(a, 'cccccc');
 ok(await a.page.evaluate(() => !document.querySelector('#lkPc') && !!document.querySelector('#lkRk') && !document.querySelector('#lkBack')), '3 wrong passcodes: only the recovery key is offered');
@@ -134,6 +137,38 @@ ok(!fs.existsSync(LOCK) && /Off\./.test(await main(a)), 'turned off with the pas
 ok(sha(XF) === H0, 'database.xlsx never changed during the whole test');
 ok(!a.errors.length, 'no page errors ' + a.errors.join(' | '));
 await close(a);
+
+// 6. #12 fingerprint as the default unlock (Linux path, with stand-ins for fprintd-list / fprintd-verify on PATH:
+//    the real programs need a reader; the stand-in answers "verify-match" or "verify-no-match" as fprintd does)
+if (process.platform === 'linux') {
+  const BIN = path.join(T, 'bin'), ANS = path.join(T, 'fp-answer'); fs.mkdirSync(BIN);
+  fs.writeFileSync(path.join(BIN, 'fprintd-list'), '#!/bin/sh\necho "Fingerprints for user $1 on Test reader (press):"\necho " - #0: right-index-finger"\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(BIN, 'fprintd-verify'), `#!/bin/sh\nsleep 0.3\nA=$(cat '${ANS}')\necho "Verify result: $A (done)"\n[ "$A" = verify-match ]\n`, { mode: 0o755 });
+  fs.writeFileSync(ANS, 'verify-match');
+  const ENV = { PATH: BIN + ':' + process.env.PATH };
+  a = await launch(ENV); await settings(a);
+  await a.page.click('#lkOn'); await a.page.fill('#lkA', PC); await a.page.fill('#lkB', PC); await a.page.click('#lkDo');
+  await a.page.waitForSelector('#lkRecOk'); await a.page.check('#lkRecOk'); await sheetDo(a); await a.page.waitForTimeout(800);
+  ok(await a.page.evaluate(() => document.querySelector('#lkBioSw').checked && !document.querySelector('#lkBioSw').disabled), 'with a fingerprint reader the switch is on by default, nothing to turn on');
+  await close(a);
+  a = await launch(ENV);   // starts locked; the fingerprint is asked straight away and opens it, no passcode typed
+  await a.page.waitForFunction(() => !document.querySelector('#lockScr') && document.querySelector('#main').children.length, null, { timeout: 20000 }).then(() => true, () => false)
+    .then(v => ok(v, 'locked start: fingerprint asked straight away and it opens the dashboard'));
+  fs.writeFileSync(ANS, 'verify-no-match');
+  await a.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].focus());
+  await a.page.click('#lockBtn'); await waitLock(a); await a.page.waitForTimeout(1500);
+  ok(await lockShown(a) && /did not match/.test(await lockMsg(a)), 'a finger that does not match keeps it locked and says so');
+  ok(await a.page.evaluate(() => !!document.querySelector('#lkBio') && !!document.querySelector('#lkPc')), 'the passcode stays the fallback (and the fingerprint button to try again)');
+  await typePc(a, PC); await waitOpen(a);
+  ok(!(await lockShown(a)), 'passcode opens after a failed fingerprint');
+  await settings(a); await a.page.click('#lkBioSw'); await a.page.waitForTimeout(400);
+  ok(JSON.parse(fs.readFileSync(LOCK, 'utf8')).bioOff === true, 'switched off: kept in lock.json');
+  fs.writeFileSync(ANS, 'verify-match');
+  await a.page.click('#lkNowB'); await waitLock(a); await a.page.waitForTimeout(1500);
+  ok(await lockShown(a) && await a.page.evaluate(() => !document.querySelector('#lkBio')), 'switched off: no fingerprint asked, only the passcode');
+  ok(!a.errors.length, 'no page errors ' + a.errors.join(' | '));
+  await close(a);
+}
 
 fs.rmSync(T, { recursive: true, force: true });
 console.log(fails ? `${fails} FAILED` : 'all lock UI tests passed');

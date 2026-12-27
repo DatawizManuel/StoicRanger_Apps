@@ -28,7 +28,12 @@ let st = null;            // lock.json, or null when the lock is off
 let locked = false, newpc = false, recK = null, pendingRec = '', bioAvail = null, bioBusy = false, hooks = null;
 
 /* ---------- lock.json ---------- */
-function load() { try { const o = JSON.parse(fs.readFileSync(FILE(), 'utf8')); st = o && o.pc ? o : null; } catch (e) { st = null; } }
+function load() {
+  try { const o = JSON.parse(fs.readFileSync(FILE(), 'utf8')); st = o && o.pc ? o : null; } catch (e) { st = null; }
+  // 0.3.1 (#12): Windows Hello / fingerprint is the default unlock; only a switch-off by the user (bioOff) turns it off.
+  // A 0.3.0 lock.json has no bioOff: it gets the new default (0.3.0 had it off only because that was its default).
+  if (st && !('bioOff' in st)) { st.bioOff = false; delete st.bio; try { save(); } catch (e) { } }
+}
 function save() {
   if (!st) { try { fs.rmSync(FILE(), { force: true }); } catch (e) { } return; }
   fs.mkdirSync(path.dirname(FILE()), { recursive: true });
@@ -62,7 +67,7 @@ const bioName = () => WIN ? 'Windows Hello' : 'fingerprint';
 /* ---------- state ---------- */
 function info() {
   return { set: !!st, locked, newpc, blocked: !!st && (st.fails || 0) >= C.MAX_FAILS, fails: st ? st.fails || 0 : 0, max: C.MAX_FAILS,
-    after: st ? st.after || 5 : 5, wipe: !!(st && st.wipe), bioOn: !!(st && st.bio && bioAvail), bioAvail: !!bioAvail, bioName: bioName(),
+    after: st ? st.after || 5 : 5, wipe: !!(st && st.wipe), bioOn: !!(st && !st.bioOff && bioAvail), bioOff: !!(st && st.bioOff), bioAvail: !!bioAvail, bioChecked: bioAvail !== null, bioName: bioName(),
     keyStore: keyStore(), platform: LINUX ? 'linux' : 'windows' };
 }
 function lockNow() {
@@ -97,7 +102,7 @@ const CALLS = {
     const bad = C.checkNewPasscode(pc); if (bad) return res(false, bad);
     const rk = C.recoveryBytes(pendingRec); if (!rk) return res(false, 'No recovery key was made. Start again.');
     const k = C.newKey();
-    st = { v: 1, pc: seal(await C.wrapPasscode(k, pc)), rk: seal(C.wrapRecovery(k, rk)), fails: 0, wipe: false, after: 5, bio: false };
+    st = { v: 1, pc: seal(await C.wrapPasscode(k, pc)), rk: seal(C.wrapRecovery(k, rk)), fails: 0, wipe: false, after: 5, bioOff: false };   // Hello / fingerprint on by default where the PC has it (#12)
     k.fill(0); pendingRec = ''; save();
     return res(true);
   },
@@ -149,12 +154,14 @@ const CALLS = {
     if (!bioAvail) return res(false, WIN ? 'Windows Hello is not set up on this PC (Windows Settings › Accounts › Sign-in options).' : 'No fingerprint is enrolled for this user (fprintd-enroll).');
     if (bioBusy) return res(false, 'cancelled'); bioBusy = true;
     try { const v = await bioVerify(); hooks && hooks.focus(); if (v !== 'ok') return res(false, v); } finally { bioBusy = false; }
-    st.bio = true; save(); return res(true);
+    st.bioOff = false; save(); return res(true);
   },
-  bioOff: () => { if (st && !locked) { st.bio = false; save(); } return info(); },
+  bioOff: () => { if (st && !locked) { st.bioOff = true; save(); } return info(); },
   bioUnlock: async () => {
     if (!st || !locked) return res(true);
-    if (!st.bio || !bioAvail) return res(false, 'off');
+    if (st.bioOff) return res(false, 'off');
+    if (bioAvail === null) bioAvail = await bioCheck();
+    if (!bioAvail) return res(false, 'off');
     if ((st.fails || 0) >= C.MAX_FAILS) return res(false, 'blocked');
     if (bioBusy) return res(false, 'cancelled'); bioBusy = true;
     try { const v = await bioVerify(); hooks && hooks.focus(); if (v !== 'ok') return res(false, v); } finally { bioBusy = false; }
