@@ -567,3 +567,7 @@ Bundled into mx.js / pkg by comms/web-src/build.mjs (plus their own dependencies
 
 == qrcode-generator 2.0.4 (MIT) ==
 
+
+
+---- tweetnacl 1.0.3 (lib/nacl-fast.min.js, SR_Comms 0.4.0 mesh encryption) ----
+Public domain (Unlicense). https://github.com/dchest/tweetnacl-js

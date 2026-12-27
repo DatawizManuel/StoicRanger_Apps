@@ -3,7 +3,6 @@ package at.stoicranger.comms;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.KeyguardManager;
 import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
@@ -48,6 +47,9 @@ import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import org.json.JSONTokener;
 
 /**
  * SR_Comms Android shell (same design as the other Stoic Ranger apps): one WebView with the app in assets/www,
@@ -55,7 +57,8 @@ import java.util.Map;
  * The page talks only to the group's own Matrix server (the address the user entered, over Tailscale); every other
  * web address is blocked. Native code does only what a page can't, and what security needs:
  *  - FLAG_SECURE always (no screenshots, content hidden in the recent-apps view)
- *  - app lock with the phone's own lock (fingerprint or PIN) on start and after 30 s in the background
+ *  - own passcode (Lock, 0.3.0) on start and after 30 s in the background; fingerprint optional and switchable;
+ *    3 wrong passcodes → recovery key; optional "00" emergency wipe
  *  - small state encrypted with an Android Keystore key (Store); no Android backup (allowBackup=false)
  *  - keyboard without learning (incognito), clipboard entries marked sensitive and cleared after 60 s
  *  - camera only for scanning QR codes, location only when the user shares it, both asked at that moment
@@ -71,7 +74,7 @@ public class MainActivity extends Activity {
     static final String FIELD_KIT = "at.stoicranger.fieldkit";
     static final String LINK = "at.stoicranger.permission.LINK";
     static final String FIELD_KIT_LINK = "content://at.stoicranger.fieldkit.link";
-    private static final int REQ_CAMERA = 21, REQ_LOCATION = 22, REQ_NOTIFY = 23, REQ_PICK = 31, REQ_SAVE = 32, REQ_UNLOCK = 41;
+    private static final int REQ_CAMERA = 21, REQ_LOCATION = 22, REQ_NOTIFY = 23, REQ_BT = 24, REQ_PICK = 31, REQ_SAVE = 32;
     private static final long LOCK_AFTER_MS = 30000, CLIP_CLEAR_MS = 60000;
     private static final long PICK_MAX = 100L * 1024 * 1024;
 
@@ -81,9 +84,11 @@ public class MainActivity extends Activity {
     private SrWebView web;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private volatile String serverHost = "";
-    private boolean lockOn = true, locked = false, authRunning = false;
-    private long stoppedAt = 0;
+    private volatile boolean locked = false;
+    private boolean authRunning = false;
+    private volatile long stoppedAt = 0;
     private String camCb, locCb, pickCb, saveCb;
+    private String btCb;
     private long pickMax = PICK_MAX;
     private volatile byte[] picked;
     private final ByteArrayOutputStream tx = new ByteArrayOutputStream();
@@ -93,12 +98,44 @@ public class MainActivity extends Activity {
     private String geoOrigin;
     private GeolocationPermissions.Callback geoCallback;
     private String pendingInvite;
+    private String pendingSighting;            // SR Recon sighting card (0.5.0, #40): waits for the unlocked page
+    static final String ACTION_SIGHTING = "at.stoicranger.comms.action.SIGHTING";
 
     /** Runs JavaScript in the page if the app is open (used by Push). */
     static void js(final String code) {
         final MainActivity a = current.get();
         if (a == null) return;
         a.ui.post(new Runnable() { @Override public void run() { if (a.web != null) a.web.evaluateJavascript(code, null); } });
+    }
+
+    /** SR Recon link (0.5.0): true only while this window is open and unlocked. */
+    static boolean linkOpen() {
+        MainActivity a = current.get();
+        if (a == null || a.web == null || a.locked || a.isDestroyed()) return false;
+        if (!Lock.isSet(a)) return true;
+        // 30 s in the background count as locked, as SR_Comms does when the user comes back (LOCK_AFTER_MS)
+        boolean timedOut = !inForeground && a.stoppedAt > 0 && System.currentTimeMillis() - a.stoppedAt > LOCK_AFTER_MS;
+        return Lock.open() && !timedOut;
+    }
+    /** 0.6.0 (#44): the page runs with its keys in memory (unlocked once since start), even if the lock screen is up. */
+    static boolean pageLive() {
+        MainActivity a = current.get();
+        return a != null && a.web != null && !a.isDestroyed() && (!Lock.isSet(a) || Lock.open());
+    }
+    /** Asks the page (js/link.js SRC.link) and waits for its answer on this binder thread; null = no answer. */
+    static String askPage(String method, String arg, boolean unlocked, long ms) {
+        final MainActivity a = current.get();
+        if (a == null) return null;
+        final String[] out = new String[1];
+        final CountDownLatch done = new CountDownLatch(1);
+        final String code = "(window.SRC && SRC.link) ? SRC.link(" + JSONObject.quote(method) + "," + JSONObject.quote(arg) + "," + unlocked + ") : null";
+        a.ui.post(new Runnable() { @Override public void run() {
+            if (a.web == null) { done.countDown(); return; }
+            a.web.evaluateJavascript(code, new ValueCallback<String>() { @Override public void onReceiveValue(String v) { out[0] = v; done.countDown(); } });
+        }});
+        try { if (!done.await(ms, TimeUnit.MILLISECONDS)) return null; } catch (InterruptedException e) { return null; }
+        if (out[0] == null || "null".equals(out[0])) return null;
+        try { Object o = new JSONTokener(out[0]).nextValue(); return o instanceof String ? (String) o : null; } catch (Exception e) { return null; }
     }
 
     /** WebView whose keyboard does not learn words (incognito keyboard, switchable). */
@@ -119,8 +156,8 @@ public class MainActivity extends Activity {
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         current = new WeakReference<MainActivity>(this);
         wipeShared();
+        if (Store.dropOrphans(this)) getSharedPreferences("src-shell", MODE_PRIVATE).edit().remove("host").commit();   // copied without its key: unreadable
         serverHost = getSharedPreferences("src-shell", MODE_PRIVATE).getString("host", "");
-        lockOn = getSharedPreferences("src-shell", MODE_PRIVATE).getBoolean("lock", true);
         web = new SrWebView(this);
         web.incognito = getSharedPreferences("src-shell", MODE_PRIVATE).getBoolean("incognito", true);
         setContentView(web);
@@ -140,14 +177,36 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome(debug));
         takeIntent(getIntent());
-        locked = lockOn && deviceSecure();
+        locked = Lock.isSet(this);          // a new window always starts locked
+        finishWipeLater();
         web.loadUrl(ORIGIN + "/www/index.html");
     }
 
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); if (takeIntent(i)) js("window.SRC && SRC.takeInvite && SRC.takeInvite()"); }
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i); setIntent(i);
+        if (takeSighting(i)) js("window.SRC && SRC.takeSighting && SRC.takeSighting()");
+        else if (takeIntent(i)) js("window.SRC && SRC.takeInvite && SRC.takeInvite()");
+    }
+
+    /** SR Recon "send in SR_Comms" (0.5.0, #40): card JSON + plain text. Nothing is sent here: the page shows its own
+        picker with green chats only, after the lock screen, and the user sends. */
+    private boolean takeSighting(Intent i) {
+        if (i == null || !ACTION_SIGHTING.equals(i.getAction())) return false;
+        String card = i.getStringExtra("card"), text = i.getStringExtra(Intent.EXTRA_TEXT);
+        if (card == null && text == null) return false;
+        if ((card != null && card.length() > 32768) || (text != null && text.length() > 8192)) return false;
+        try {
+            JSONObject o = new JSONObject().put("text", text == null ? "" : text);
+            if (card != null) { JSONObject c = new JSONObject(card); if ("sr-sighting".equals(c.optString("type"))) o.put("card", c); }
+            pendingSighting = o.toString();
+        } catch (Exception e) { return false; }
+        i.setAction(Intent.ACTION_MAIN);      // taken once, not again after a rotation
+        return true;
+    }
 
     /** srcomms://invite?s=<server>&c=<code> from the invite link or QR. */
     private boolean takeIntent(Intent i) {
+        if (takeSighting(i)) return false;
         if (i == null || i.getData() == null || !"srcomms".equals(i.getData().getScheme())) return false;
         Uri u = i.getData();
         String sv = u.getQueryParameter("s"), code = u.getQueryParameter("c");
@@ -159,11 +218,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
-        if (!authRunning && lockOn && deviceSecure() && (locked || (stoppedAt > 0 && System.currentTimeMillis() - stoppedAt > LOCK_AFTER_MS))) {
-            locked = true;
-            js("window.SRC && SRC.locked && SRC.locked()");
-            askUnlock();
-        }
+        if (!authRunning && Lock.isSet(this) && (locked || (stoppedAt > 0 && System.currentTimeMillis() - stoppedAt > LOCK_AFTER_MS))) setLocked(true);
     }
     @Override protected void onResume() { super.onResume(); inForeground = true; js("window.SRC && SRC.resume && SRC.resume()"); }
     @Override protected void onPause() { super.onPause(); inForeground = false; }
@@ -172,22 +227,28 @@ public class MainActivity extends Activity {
         super.onStop();
         if (!authRunning) stoppedAt = System.currentTimeMillis();
     }
-    @Override protected void onDestroy() { super.onDestroy(); wipeShared(); }
+    @Override protected void onDestroy() { super.onDestroy(); wipeShared(); ReconMaps.closeAll(); }
 
-    private boolean deviceSecure() {
-        KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
-        return km != null && km.isDeviceSecure();
+    /** Logs a wiped device out on the Pi (only if a wipe left its marker behind). */
+    private void finishWipeLater() {
+        final Context c = getApplicationContext();
+        new Thread(new Runnable() { @Override public void run() { Lock.finishWipe(c); } }, "wipe").start();
     }
-    @SuppressWarnings("deprecation")
-    private void askUnlock() {
-        if (authRunning) return;
-        KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
-        Intent i = km == null ? null : km.createConfirmDeviceCredentialIntent("SR_Comms entsperren", "Fingerabdruck, Muster oder PIN des Handys");
-        if (i == null) { setLocked(false); return; }      // no screen lock on the phone: nothing to ask
-        authRunning = true;
-        startActivityForResult(i, REQ_UNLOCK);
+    /** "00" + passcode (#30): wipe, then start again like a fresh install. */
+    private void wipeNow() {
+        locked = false;
+        web.loadUrl("about:blank");
+        Lock.wipe(this);
+        LinkProvider.clear(this);
+        web.clearCache(true);
+        web.clearHistory();
+        wipeShared();
+        serverHost = "";
+        finishWipeLater();
+        ui.postDelayed(new Runnable() { @Override public void run() { web.loadUrl(ORIGIN + "/www/index.html"); } }, 400);
     }
     private void setLocked(boolean on) {
+        if (!on && Lock.isSet(this) && !Lock.open()) on = true;      // only the passcode, recovery key or fingerprint open
         locked = on;
         if (on) wipeShared();
         js(on ? "window.SRC && SRC.locked && SRC.locked()" : "window.SRC && SRC.unlocked && SRC.unlocked()");
@@ -212,22 +273,24 @@ public class MainActivity extends Activity {
             boolean ok = hasLocation();
             if (geoCallback != null) { geoCallback.invoke(geoOrigin, ok, false); geoCallback = null; geoOrigin = null; }
             if (locCb != null) { answer(locCb, okJson(ok, ok ? "" : "denied")); locCb = null; }
+        } else if (req == REQ_BT) {
+            if (btCb != null) { boolean ok = hasBt(); answer(btCb, okJson(ok, ok ? "" : "denied")); btCb = null; }
         } else if (req == REQ_NOTIFY) {
             Push.register(this);
         }
     }
     private boolean has(String p) { return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
+    /** Bluetooth for the Meshtastic radio (0.4.0): Android 12+ asks for "nearby devices", older Android for location. */
+    private String[] btPerms() {
+        if (Build.VERSION.SDK_INT >= 31) return new String[]{"android.permission.BLUETOOTH_SCAN", "android.permission.BLUETOOTH_CONNECT", Manifest.permission.ACCESS_FINE_LOCATION};
+        return new String[]{Manifest.permission.ACCESS_FINE_LOCATION};
+    }
+    private boolean hasBt() { for (String p : btPerms()) if (!has(p)) return false; return true; }
     private boolean hasLocation() { return has(Manifest.permission.ACCESS_FINE_LOCATION) || has(Manifest.permission.ACCESS_COARSE_LOCATION); }
 
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req == REQ_UNLOCK) {
-            authRunning = false;
-            if (res == RESULT_OK) setLocked(false);
-            else { locked = true; js("window.SRC && SRC.locked && SRC.locked()"); }
-            return;
-        }
         if (req == REQ_PICK) {
             authRunning = false;
             final String cb = pickCb; pickCb = null;
@@ -304,20 +367,57 @@ public class MainActivity extends Activity {
                 getSharedPreferences("src-shell", MODE_PRIVATE).edit().putString("host", serverHost).apply();
             } catch (Exception ignored) { }
         }
-        @JavascriptInterface public void setLock(final boolean on) {
+        // ---------- own passcode (0.3.0, REMARKS #29-#32; Lock / LockCore / Bio) ----------
+        @JavascriptInterface public String lockInfo() { try { return new JSONObject(Lock.info(MainActivity.this)).put("locked", locked).toString(); } catch (Exception e) { return "{}"; } }
+        @JavascriptInterface public void lockNow() { ui.post(new Runnable() { @Override public void run() { if (Lock.isSet(MainActivity.this)) setLocked(true); } }); }
+        @JavascriptInterface public boolean isLocked() { return locked; }
+        @JavascriptInterface public String lockSetup(String pc, String rk) {
+            String r = Lock.setup(MainActivity.this, pc, rk);
+            if (r.contains("\"ok\":true")) ui.post(new Runnable() { @Override public void run() { locked = false; } });
+            return r;
+        }
+        /** Unlock with the passcode (wipe = 1: "00" + passcode wipes when switched on). → SRCallback(cb, {ok, wipe, fails, blocked}) */
+        @JavascriptInterface public void lockTry(final String cb, final String input, final int wipe) {
+            new Thread(new Runnable() { @Override public void run() {
+                final String r = Lock.attempt(MainActivity.this, input, wipe == 1);
+                ui.post(new Runnable() { @Override public void run() {
+                    if (r.contains("\"wipe\":true")) { wipeNow(); return; }
+                    if (r.contains("\"ok\":true") && wipe == 1) setLocked(false);
+                    else if (r.contains("\"blocked\":true")) setLocked(true);
+                    answer(cb, r);
+                }});
+            }}, "lock").start();
+        }
+        @JavascriptInterface public void lockRecover(final String cb, final String rk) {
+            new Thread(new Runnable() { @Override public void run() {
+                final String r = Lock.recover(MainActivity.this, rk);
+                ui.post(new Runnable() { @Override public void run() { if (r.contains("\"ok\":true")) setLocked(false); answer(cb, r); } });
+            }}, "lock").start();
+        }
+        @JavascriptInterface public void lockChange(final String cb, final String pc) {
+            new Thread(new Runnable() { @Override public void run() { answer(cb, Lock.change(MainActivity.this, pc)); } }, "lock").start();
+        }
+        @JavascriptInterface public String lockSetRecovery(String rk) { return Lock.setRecovery(MainActivity.this, rk); }
+        @JavascriptInterface public void lockWipeArm(boolean on) { Lock.setWipe(MainActivity.this, on); }
+        @JavascriptInterface public void lockReset() { Lock.reset(MainActivity.this); LinkProvider.clear(MainActivity.this); ui.post(new Runnable() { @Override public void run() { locked = false; } }); }
+        @JavascriptInterface public void bioOn(final String cb) {
             ui.post(new Runnable() { @Override public void run() {
-                lockOn = on;
-                getSharedPreferences("src-shell", MODE_PRIVATE).edit().putBoolean("lock", on).apply();
-                if (locked && (!on || !deviceSecure())) setLocked(false);
-                else if (locked) js("window.SRC && SRC.locked && SRC.locked()");
+                authRunning = true;
+                Lock.bioOn(MainActivity.this, new Bio.Done() { @Override public void done(boolean ok, String msg) { authRunning = false; answer(cb, okJson(ok, msg)); } });
             }});
         }
-        @JavascriptInterface public void lockNow() {
-            ui.post(new Runnable() { @Override public void run() { if (lockOn && deviceSecure()) { setLocked(true); askUnlock(); } } });
+        @JavascriptInterface public void bioOff() { Lock.bioOff(MainActivity.this); }
+        @JavascriptInterface public void bioUnlock(final String cb) {
+            ui.post(new Runnable() { @Override public void run() {
+                if (authRunning) { answer(cb, okJson(false, "busy")); return; }
+                authRunning = true;
+                Lock.bioUnlock(MainActivity.this, new Bio.Done() { @Override public void done(boolean ok, String msg) {
+                    authRunning = false;
+                    if (ok) setLocked(false);
+                    answer(cb, okJson(ok, msg));
+                }});
+            }});
         }
-        @JavascriptInterface public void unlock() { ui.post(new Runnable() { @Override public void run() { if (locked) askUnlock(); } }); }
-        @JavascriptInterface public boolean deviceLock() { return deviceSecure(); }
-        @JavascriptInterface public boolean isLocked() { return locked; }
         @JavascriptInterface public void setIncognitoKeyboard(final boolean on) {
             ui.post(new Runnable() { @Override public void run() {
                 web.incognito = on;
@@ -370,6 +470,23 @@ public class MainActivity extends Activity {
                 camCb = cb; requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
             }});
         }
+        // ---- Meshtastic radio (0.4.0, Mesh.java): bytes only, the page does protobuf and encryption ----
+        @JavascriptInterface public String meshInfo() { return Mesh.info(); }
+        @JavascriptInterface public void meshPerms(final String cb) {
+            ui.post(new Runnable() { @Override public void run() {
+                if (hasBt()) { answer(cb, okJson(true, "")); return; }
+                btCb = cb; requestPermissions(btPerms(), REQ_BT);
+            }});
+        }
+        @JavascriptInterface public void meshScan(final String cb) {
+            ui.post(new Runnable() { @Override public void run() {
+                if (!hasBt()) { answer(cb, okJson(false, "permission")); return; }
+                Mesh.scan(MainActivity.this, new Mesh.Result() { @Override public void result(String json) { answer(cb, json); } });
+            }});
+        }
+        @JavascriptInterface public void meshConnect(String addr) { if (hasBt() && addr != null && addr.matches("[0-9A-Fa-f:]{17}")) Mesh.connect(MainActivity.this, addr); }
+        @JavascriptInterface public void meshDisconnect() { Mesh.disconnect(); }
+        @JavascriptInterface public void meshSend(String b64) { if (b64 != null && b64.length() < 2048) Mesh.send(b64); }
         @JavascriptInterface public void askLocation(final String cb) {
             ui.post(new Runnable() { @Override public void run() {
                 if (hasLocation()) { answer(cb, okJson(true, "")); return; }
@@ -436,7 +553,11 @@ public class MainActivity extends Activity {
                 JSONObject fk = new JSONObject(b == null ? "{}" : b.getString("json", "{}"));
                 if (fk.has("error")) return "{\"ok\":false,\"reason\":\"fkerror\"}";
                 if (!fk.optString("url").startsWith("https://") || fk.optString("password").isEmpty()) return "{\"ok\":false,\"reason\":\"nonc\"}";
-                JSONObject cfg = new JSONObject().put("url", fk.optString("url")).put("user", fk.optString("user")).put("folder", Store.folder(fk.optString("folder", "/Stoic Ranger/")) + "vault/");
+                // Vault folder (#28): Field Kit's own vault folder when its link shares it ("vaultFolder"), else the default
+                // <data folder>/vault/; a vault moved in Field Kit is then found through moved.json (page: vaultFolder()).
+                String vf = fk.optString("vaultFolder", "");
+                JSONObject cfg = new JSONObject().put("url", fk.optString("url")).put("user", fk.optString("user"))
+                    .put("folder", vf.isEmpty() ? Store.folder(fk.optString("folder", "/Stoic Ranger/")) + "vault/" : Store.folder(vf));
                 Store.ncSet(MainActivity.this, cfg, fk.optString("password"));
                 return "{\"ok\":true}";
             } catch (SecurityException e) {
@@ -501,8 +622,27 @@ public class MainActivity extends Activity {
         // offline maps (Field Kit format)
         @JavascriptInterface public String mapList() { return maps(); }
         @JavascriptInterface public String mapRead(String name, double off, int len) {
-            try { return Base64.encodeToString(MapFiles.read(MainActivity.this, name, (long) off, len), Base64.NO_WRAP); } catch (Exception e) { return null; }
+            try {
+                byte[] b = ReconMaps.has(name) ? ReconMaps.read(MainActivity.this, name, (long) off, len) : MapFiles.read(MainActivity.this, name, (long) off, len);
+                return Base64.encodeToString(b, Base64.NO_WRAP);
+            } catch (Exception e) { return null; }
         }
+        /** Where maps come from (0.5.0): ok = SR Recon shares its maps, no-consent, missing, error. */
+        @JavascriptInterface public String mapSource() { return ReconMaps.state; }
+        @JavascriptInterface public boolean openReconMaps() { return ReconMaps.openMaps(MainActivity.this); }
+        /** Deletes own copies of maps that SR Recon has too (same size and SHA-256), in the background. */
+        @JavascriptInterface public void mapDedupe(final String cb) {
+            final Context c = getApplicationContext();
+            new Thread(new Runnable() { @Override public void run() { answer(cb, ReconMaps.dedupe(c)); } }, "map-dedupe").start();
+        }
+        // ---- SR Recon link (0.5.0, #40) ----
+        @JavascriptInterface public String linkInfo() { return LinkProvider.info(MainActivity.this); }
+        @JavascriptInterface public void linkSet(boolean on) { LinkProvider.set(MainActivity.this, on); }
+        @JavascriptInterface public void linkAskSeen() { LinkProvider.clearAsked(MainActivity.this); }
+        @JavascriptInterface public void linkSetWhileLocked(boolean on) { LinkProvider.setWhileLocked(MainActivity.this, on); }
+        @JavascriptInterface public void linkCacheGroups(String json) { LinkProvider.cacheGroups(MainActivity.this, json); }
+        @JavascriptInterface public String linkTakeStops() { return LinkProvider.takeStops(MainActivity.this); }
+        @JavascriptInterface public String takeSighting() { String s = pendingSighting; pendingSighting = null; return s == null ? "" : s; }
         @JavascriptInterface public boolean mapDelete(String id) {
             boolean ok = true;
             for (String f : new String[]{id + ".pmtiles", id + "-terrain.pmtiles"}) ok &= MapFiles.delete(MainActivity.this, f);
@@ -517,8 +657,37 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void exitApp() { ui.post(new Runnable() { @Override public void run() { finish(); } }); }
     }
 
-    /** Own map files grouped into regions: <id>.pmtiles (map) and <id>-terrain.pmtiles (terrain). */
+    /** Map regions: SR Recon's (source "recon", when it shares them) and the own files grouped into regions:
+        <id>.pmtiles (map) and <id>-terrain.pmtiles (terrain). An own region whose files Recon has too is marked "dupe"
+        and not used for drawing (Recon's copy is). */
     private String maps() {
+        try {
+            JSONArray out = new JSONArray();
+            JSONObject rc = ReconMaps.list(this);
+            if (rc != null) {
+                JSONArray cat = rc.optJSONArray("maps");
+                if (cat != null) for (int i = 0; i < cat.length(); i++) {
+                    JSONObject m = cat.getJSONObject(i);
+                    JSONObject b = m.optJSONObject("base"), t = m.optJSONObject("terrain");
+                    String bf = b == null ? null : b.optString("file", null), tf = t == null ? null : t.optString("file", null);
+                    if (bf != null && !ReconMaps.has(bf)) bf = null;
+                    if (tf != null && !ReconMaps.has(tf)) tf = null;
+                    if (bf == null && tf == null) continue;
+                    JSONObject r = new JSONObject().put("id", "recon:" + m.optString("id", bf != null ? bf : tf)).put("name", m.optString("name", m.optString("id")))
+                        .put("bytes", (bf != null ? ReconMaps.bytes(bf) : 0) + (tf != null ? ReconMaps.bytes(tf) : 0)).put("source", "recon");
+                    if (bf != null) r.put("base", bf);
+                    if (tf != null) r.put("terrain", tf);
+                    out.put(r);
+                }
+            }
+            for (JSONObject r : ownRegions()) {
+                boolean dupe = rc != null && (!r.has("base") || ReconMaps.has(r.getString("base"))) && (!r.has("terrain") || ReconMaps.has(r.getString("terrain")));
+                out.put(r.put("dupe", dupe));
+            }
+            return out.toString();
+        } catch (Exception e) { return "[]"; }
+    }
+    private java.util.Collection<JSONObject> ownRegions() {
         try {
             JSONArray files = new JSONArray(MapFiles.list(this));
             Map<String, JSONObject> regions = new HashMap<String, JSONObject>();
@@ -532,10 +701,8 @@ public class MainActivity extends Activity {
                 if (r == null) { r = new JSONObject().put("id", id).put("name", names.getString(id, id)).put("bytes", 0L).put("source", "own"); regions.put(id, r); }
                 r.put(terr ? "terrain" : "base", n).put("bytes", r.getLong("bytes") + f.getLong("bytes"));
             }
-            JSONArray out = new JSONArray();
-            for (JSONObject r : regions.values()) out.put(r);
-            return out.toString();
-        } catch (Exception e) { return "[]"; }
+            return regions.values();
+        } catch (Exception e) { return new java.util.ArrayList<JSONObject>(); }
     }
 
     // ---------- the page: assets, the group's server, nothing else ----------

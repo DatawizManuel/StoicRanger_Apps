@@ -40,7 +40,7 @@ footer { margin-top: auto; font-size: 8pt; color: #666; display: flex; justify-c
 <h2>Einrichten (einmal, ca. 10 Minuten)</h2>
 <div class="step"><div class="n">1</div><div><p><b>Tailscale</b> installieren (Play Store), mit eigenem Konto anmelden und die <b>Einladung vom Admin annehmen</b>. Tailscale muss an sein, wenn du SR_Comms benutzt.</p></div></div>
 <div class="step"><div class="n">2</div><div><p><b>SR_Comms-App</b> (APK vom Admin) installieren. Android fragt einmal, ob Installationen aus dieser Quelle erlaubt sind: zulassen.</p></div></div>
-<div class="step"><div class="n">3</div><div><p><b>Einladungslink</b> antippen oder den Einladungs-QR mit der Kamera scannen: SR_Comms öffnet sich mit Server und Code. Benutzername, Anzeigename und ein Passwort (mind. 12 Zeichen) wählen › <b>Konto anlegen</b>.</p></div></div>
+<div class="step"><div class="n">3</div><div><p><b>Einladungslink</b> antippen oder den Einladungs-QR mit der Kamera scannen: SR_Comms öffnet sich mit Server und Code. Benutzername, Anzeigename und ein Passwort (mind. 12 Zeichen) wählen › <b>Konto anlegen</b>. Dann den <b>Wiederherstellungsschlüssel auf Papier abschreiben</b> und einen <b>Code für SR_Comms</b> festlegen (mind. 6 Zeichen, nicht mit 00 am Anfang).</p></div></div>
 <div class="step"><div class="n">4</div><div><p><b>Push:</b> App <b>ntfy</b> installieren, dort in den Einstellungen den Server vom Admin eintragen (endet auf <code>:9444</code>). In SR_Comms › Einstellungen › <b>Push über ntfy</b> antippen. Die Benachrichtigung zeigt nur „Neue Nachricht“.</p></div></div>
 <div class="step"><div class="n">5</div><div><p><b>Bestätigen lassen</b> (siehe rechts). Vorher bist du <b>Grau</b> und siehst noch nichts.</p></div></div>
 </div>
@@ -69,8 +69,10 @@ footer { margin-top: auto; font-size: 8pt; color: #666; display: flex; justify-c
 <h2>Im Alltag</h2>
 <ul>
 <li><b>Sichtbar</b> (Knopf links neben dem Textfeld): pro Nachricht <i>immer</i>, 1 Std, 1 Tag oder 1 Woche. Danach verschwindet sie bei allen.</li>
-<li><b>Büroklammer:</b> Foto/Datei bis 20 MB, Vault-Paket bis 100 MB, Standort einmal oder live (15 Min, 1 Std, 8 Std).</li>
-<li><b>Position kopieren</b> bei einem Standort: für jede Karten-App. Die Zwischenablage wird nach 60 s gelöscht.</li>
+<li><b>Büroklammer:</b> Foto/Datei bis 20 MB, Vault-Paket bis 100 MB, Standort einmal oder live (15 Min, 1 Std, 8 Std, <i>Dauerhaft</i> bis „Stopp“). Gilt nur in diesem Chat.</li>
+<li><b>Funk</b> (ab 0.4.0, Meshtastic-Gerät): Einstellungen › Kanäle › koppeln. Ohne Netz gehen Nachrichten, <b>Kacheln</b> und Positionen über Funk. Knopf <i>Weg</i>: Auto / Funk / Server.</li>
+<li><b>SOS</b> oben im Chat: Alarm mit Position an alle, über Server und Funk, bis zwei bestätigen. <b>Funkstille</b> (Kanäle): sendet nichts.</li>
+<li><b>Meldung</b> (Büroklammer, ab 0.5.0): 9-Liner oder Lagemeldung, Position schon drin, <i>Eilt</i> = lauter Alarm, Empfänger quittieren. Kein Notruf: zuerst 112.</li>
 <li><b>Schild</b> oben rechts: Vertrauen prüfen, neu bestätigen, von Hand auf Grau zurückstufen.</li>
 </ul>
 </div>
@@ -78,12 +80,13 @@ footer { margin-top: auto; font-size: 8pt; color: #666; display: flex; justify-c
 <h2>Sicherheit – bitte beachten</h2>
 <div class="box"><ul>
 <li>Symbole stimmen nicht? <b>„Stimmt nicht“</b> tippen und nicht weiterschreiben, dem Admin melden.</li>
-<li>App-Sperre (Fingerabdruck/PIN) eingeschaltet lassen, keine Screenshots möglich.</li>
-<li>Es gibt keine Sicherung der Schlüssel: <b>Handy weg = alte Nachrichten weg.</b> Sofort dem Admin melden.</li>
+<li><b>Fingerabdruck</b> öffnet SR_Comms (Standard), der <b>Code</b> ist der Ersatz; Fingerabdruck in den Einstellungen abschaltbar (dann nur der Code). <b>3 falsche Codes</b> → nur noch mit dem Wiederherstellungsschlüssel.</li>
+<li><b>Wiederherstellungsschlüssel</b> auf Papier, nicht im Handy: damit kommen auf einem neuen Handy oder nach dem Löschen Bestätigungen und Nachrichten zurück. Handy weg: sofort dem Admin melden.</li>
+<li><b>Notlöschung</b> (Einstellungen, freiwillig): <code>00</code> vor dem Code löscht SR_Comms auf dem Handy.</li>
 <li>Einladungscodes und APK nur vom Admin, nie weiterleiten.</li>
 </ul></div>
 </div>
 </div>
 
-<footer><span>SR_Comms · Kurzanleitung für Mitglieder · Version 0.2.0 · Stand 16.12.2026</span><span>Fragen: an den Admin der Gruppe</span></footer>
+<footer><span>SR_Comms · Kurzanleitung für Mitglieder · Version 0.6.0 · Stand 27.12.2026</span><span>Fragen: an den Admin der Gruppe</span></footer>
 </div></body></html>
