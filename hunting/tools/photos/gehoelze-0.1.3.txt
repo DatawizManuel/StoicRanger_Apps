@@ -1,0 +1,65 @@
+# key|Name|wiss. Name|Gruppe
+waldkiefer|Waldkiefer (Föhre)|Pinus sylvestris|Nadelbäume
+spirke|Spirke (Aufrechte Bergkiefer)|Pinus uncinata|Nadelbäume
+eibe|Eibe|Taxus baccata|Nadelbäume
+stieleiche|Stieleiche|Quercus robur|Laubbäume
+traubeneiche|Traubeneiche|Quercus petraea|Laubbäume
+hainbuche|Hainbuche|Carpinus betulus|Laubbäume
+spitzahorn|Spitzahorn|Acer platanoides|Laubbäume
+feldahorn|Feldahorn|Acer campestre|Laubbäume
+bergulme|Bergulme|Ulmus glabra|Laubbäume
+feldulme|Feldulme|Ulmus minor|Laubbäume
+sommerlinde|Sommerlinde|Tilia platyphyllos|Laubbäume
+winterlinde|Winterlinde|Tilia cordata|Laubbäume
+schwarzerle|Schwarzerle|Alnus glutinosa|Laubbäume
+grauerle|Grauerle|Alnus incana|Laubbäume
+haengebirke|Hängebirke|Betula pendula|Laubbäume
+moorbirke|Moorbirke|Betula pubescens|Laubbäume
+zitterpappel|Zitterpappel (Aspe)|Populus tremula|Laubbäume
+schwarzpappel|Schwarzpappel|Populus nigra|Laubbäume
+silberweide|Silberweide|Salix alba|Laubbäume
+salweide|Salweide|Salix caprea|Laubbäume
+vogelkirsche|Vogelkirsche|Prunus avium|Laubbäume
+traubenkirsche|Traubenkirsche|Prunus padus|Laubbäume
+mehlbeere|Mehlbeere|Sorbus aria|Laubbäume
+holzapfel|Holzapfel|Malus sylvestris|Laubbäume
+wildbirne|Wildbirne|Pyrus pyraster|Laubbäume
+stechpalme|Stechpalme|Ilex aquifolium|Laubbäume
+hasel|Hasel|Corylus avellana|Sträucher
+schlehe|Schlehe (Schwarzdorn)|Prunus spinosa|Sträucher
+weissdorn|Eingriffeliger Weißdorn|Crataegus monogyna|Sträucher
+hundsrose|Hundsrose|Rosa canina|Sträucher
+alpenhagrose|Alpen-Heckenrose|Rosa pendulina|Sträucher
+roterholunder|Roter Holunder|Sambucus racemosa|Sträucher
+pfaffenhuetchen|Pfaffenhütchen|Euonymus europaeus|Sträucher
+hartriegel|Roter Hartriegel|Cornus sanguinea|Sträucher
+schneeball|Gemeiner Schneeball|Viburnum opulus|Sträucher
+wollschneeball|Wolliger Schneeball|Viburnum lantana|Sträucher
+heckenkirsche|Rote Heckenkirsche|Lonicera xylosteum|Sträucher
+alpenheckenkirsche|Alpen-Heckenkirsche|Lonicera alpigena|Sträucher
+schwarzheckenkirsche|Schwarze Heckenkirsche|Lonicera nigra|Sträucher
+liguster|Liguster|Ligustrum vulgare|Sträucher
+faulbaum|Faulbaum|Frangula alnus|Sträucher
+kreuzdorn|Kreuzdorn|Rhamnus cathartica|Sträucher
+berberitze|Berberitze (Sauerdorn)|Berberis vulgaris|Sträucher
+seidelbast|Seidelbast|Daphne mezereum|Sträucher
+sanddorn|Sanddorn|Hippophae rhamnoides|Sträucher
+himbeere|Himbeere|Rubus idaeus|Sträucher
+alpenjohannisbeere|Alpen-Johannisbeere|Ribes alpinum|Sträucher
+stachelbeere|Stachelbeere|Ribes uva-crispa|Sträucher
+purpurweide|Purpurweide|Salix purpurea|Sträucher
+lavendelweide|Lavendelweide|Salix eleagnos|Sträucher
+grauweide|Grauweide|Salix cinerea|Sträucher
+felsenbirne|Felsenbirne|Amelanchier ovalis|Sträucher
+wacholder|Gemeiner Wacholder|Juniperus communis|Sträucher
+alpenrose|Rostblättrige Alpenrose|Rhododendron ferrugineum|Zwergsträucher und Kletterpflanzen
+almrausch|Bewimperte Alpenrose|Rhododendron hirsutum|Zwergsträucher und Kletterpflanzen
+besenheide|Besenheide|Calluna vulgaris|Zwergsträucher und Kletterpflanzen
+schneeheide|Schneeheide|Erica carnea|Zwergsträucher und Kletterpflanzen
+preiselbeere|Preiselbeere|Vaccinium vitis-idaea|Zwergsträucher und Kletterpflanzen
+rauschbeere|Rauschbeere|Vaccinium uliginosum|Zwergsträucher und Kletterpflanzen
+kraehenbeere|Krähenbeere|Empetrum nigrum|Zwergsträucher und Kletterpflanzen
+baerentraube|Echte Bärentraube|Arctostaphylos uva-ursi|Zwergsträucher und Kletterpflanzen
+silberwurz|Silberwurz|Dryas octopetala|Zwergsträucher und Kletterpflanzen
+efeu|Efeu|Hedera helix|Zwergsträucher und Kletterpflanzen
+waldrebe|Gewöhnliche Waldrebe|Clematis vitalba|Zwergsträucher und Kletterpflanzen
