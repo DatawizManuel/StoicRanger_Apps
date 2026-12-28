@@ -29,7 +29,7 @@
   // ------------------------------------------------------------------ data (add-only migrations)
   const TILE_IDS = H.TILES.map(t => t[0]);
   function defaults() {
-    return { v: 1, set: { bez: 'B', start: today(), goal: '2027-04-25', theme: 'system', tiles: TILE_IDS.slice(), hidden: [], pages: H.CH.map(c => c[1]) },
+    return { v: 1, set: { bez: 'B', start: today(), goal: '2027-04-25', theme: 'system', tiles: TILE_IDS.slice(), hidden: [], pages: H.CH.map(c => c[1]), off: [] },
       r1: H.CH.map(() => 0), r2: H.CH.map(() => null), log: [], time: [], timer: 0, srs: {}, own: [], checks: [false, false, false, false],
       shots: [], sims: [], favs: [], units: [], pphotos: {}, quiz: { ok: 0, n: 0 } };
   }
@@ -184,10 +184,18 @@
   function sollInfo() {
     const tp = totalPages(), ist = D.r1.reduce((s, v, i) => s + Math.min(pages(i), v || 0), 0);
     const start = D.set.start, goal = D.set.goal, t = today();
-    const span = Math.max(1, dd(start, goal) + 1), el = Math.max(0, Math.min(span, dd(start, t) + 1));
+    // #24: days entered as "ohne Lernzeit" do not count; the pages are spread over the other days
+    const off = offSet(), learn = (a, b) => { let n = 0; for (let d = a; d <= b; d = addD(d, 1)) if (!off.has(d)) n++; return n; };
+    const spanDays = learn(start, goal), span = Math.max(1, spanDays), el = t < start ? 0 : learn(start, t < goal ? t : goal);
     const perDay = tp / span, sollHeute = Math.round(perDay * el), diff = ist - sollHeute;
-    const remDays = Math.max(1, dd(t, goal) + 1), need = Math.max(0, (tp - ist) / remDays);
-    return { tp, ist, perDay, sollHeute, diff, need, remDays, done: ist >= tp, over: t > goal, started: t >= start };
+    const remDays = Math.max(1, t > goal ? 1 : learn(t, goal)), need = Math.max(0, (tp - ist) / remDays);
+    const offN = spanDays === 0 ? 0 : dd(start, goal) + 1 - spanDays;
+    return { tp, ist, perDay, sollHeute, diff, need, remDays, offN, offToday: off.has(t), done: ist >= tp, over: t > goal, started: t >= start };
+  }
+  function offSet() {
+    const s = new Set();
+    (D.set.off || []).forEach(o => { const b = o.to && o.to >= o.from ? o.to : o.from; for (let d = o.from; d <= b && s.size < 4000; d = addD(d, 1)) s.add(d); });
+    return s;
   }
   const minutesOn = day => D.time.filter(x => x.d === day).reduce((s, x) => s + x.m, 0);
   function streak() {
@@ -261,10 +269,10 @@
     const si = sollInfo();
     let head, sub, bg;
     if (si.done) { head = 'Alles einmal gelesen'; sub = 'Alle ' + si.tp + ' Seiten im ersten Durchgang.'; bg = '#2f5d2c'; }
-    else if (!si.started) { head = 'Lernplan startet am ' + de(D.set.start); sub = fmt1(si.perDay) + ' Seiten pro Tag bis ' + de(D.set.goal); bg = '#3E5B3C'; }
+    else if (!si.started) { head = 'Lernplan startet am ' + de(D.set.start); sub = fmt1(si.perDay) + ' Seiten pro Lerntag bis ' + de(D.set.goal); bg = '#3E5B3C'; }
     else {
       head = si.diff >= 0 ? si.diff + ' Seiten vor dem Soll' : (-si.diff) + ' Seiten hinter dem Soll';
-      sub = (si.diff >= 0 ? 'Vorsprung etwa ' : 'Rückstand etwa ') + fmt1(Math.abs(si.diff) / si.perDay) + ' Tage · ' + (si.over ? 'Zieldatum vorbei' : 'ab jetzt ' + fmt1(si.need) + ' Seiten pro Tag bis ' + de(D.set.goal));
+      sub = (si.diff >= 0 ? 'Vorsprung etwa ' : 'Rückstand etwa ') + fmt1(Math.abs(si.diff) / si.perDay) + ' Lerntage · ' + (si.over ? 'Zieldatum vorbei' : 'ab jetzt ' + fmt1(si.need) + ' Seiten pro Lerntag bis ' + de(D.set.goal)) + (si.offToday ? ' · heute ohne Lernzeit eingetragen' : '');
       bg = si.diff >= 0 ? '#2f5d2c' : '#8a2a1f';
     }
     let h = '<div class="soll" style="background:' + bg + '"><div class="h">' + head + '</div><div style="font-size:14px;margin-top:4px">' + sub + '</div></div>';
@@ -286,6 +294,14 @@
       else if (r1 >= p) h += '<button type="button" class="btn mid sm" style="margin-top:8px"' + A('start2', k) + '>2. Durchgang starten</button>';
       h += '</div>';
     });
+    // #24 days without study time
+    const offs = (D.set.off || []).slice().sort((a, b) => a.from < b.from ? -1 : 1);
+    h += h2('Tage ohne Lernzeit', si.offN ? si.offN + ' Tage nicht gerechnet' : 'Termine im Voraus');
+    h += '<p class="small mu">Tage, an denen du sicher nicht lernen kannst. Sie zählen nicht zum Soll, die Seiten verteilen sich auf die übrigen Tage bis zum Zieldatum.</p>';
+    offs.forEach(o => { const k = D.set.off.indexOf(o), n = o.to && o.to > o.from ? dd(o.from, o.to) + 1 : 1; h += '<div class="row" style="cursor:default;gap:8px"><span class="grow"><b class="mono">' + de(o.from) + (n > 1 ? ' – ' + de(o.to) : '') + '</b><span class="sub">' + (n > 1 ? n + ' Tage' : '1 Tag') + (o.note ? ' · ' + esc(o.note) : '') + '</span></span><button type="button" class="btn ghost sm"' + A('offDel', k) + ' aria-label="Eintrag löschen">Löschen</button></div>'; });
+    h += '<div class="grid2"><div class="field"><label for="ofF">Von</label><input id="ofF" class="inp" type="date" value="' + esc(V.offFrom || '') + '" data-i="offFrom"></div><div class="field"><label for="ofT">Bis (leer = nur ein Tag)</label><input id="ofT" class="inp" type="date" value="' + esc(V.offTo || '') + '" data-i="offTo"></div></div>';
+    h += '<div class="field"><label for="ofN">Grund (optional)</label><input id="ofN" class="inp" value="' + esc(V.offNote || '') + '" data-i="offNote" placeholder="zum Beispiel Urlaub, Dienstreise"></div>';
+    h += '<div class="btns"><button type="button" class="btn"' + A('offAdd') + '>Eintragen</button></div>';
     // stats
     const t = today(), mins = minutesOn(t), wk = [];
     for (let k = 6; k >= 0; k--) { const d = addD(t, -k); wk.push([d, minutesOn(d)]); }
@@ -686,6 +702,20 @@
     up: () => up(),
     // Lernfortschritt
     entryMode: v => { V.entryMode = v; render(); },
+    offAdd: () => {
+      const f = V.offFrom, t = V.offTo || '';
+      if (!f) return FK.toast('Bitte ein Datum bei „Von“ wählen.');
+      if (t && t < f) return FK.toast('„Bis“ muss nach „Von“ liegen.');
+      if (t && dd(f, t) > 366) return FK.toast('Höchstens ein Jahr am Stück.');
+      if (!D.set.off) D.set.off = [];
+      D.set.off.push({ from: f, to: t && t > f ? t : '', note: (V.offNote || '').trim().slice(0, 80) });
+      V.offFrom = V.offTo = V.offNote = ''; save(); render(); FK.toast('Eingetragen. Das Soll ist neu berechnet.');
+    },
+    offDel: async k => {
+      const o = D.set.off && D.set.off[Number(k)]; if (!o) return;
+      if (!await confirmDlg('Eintrag ' + de(o.from) + (o.to ? ' – ' + de(o.to) : '') + ' löschen?', 'Löschen', true)) return;
+      D.set.off.splice(Number(k), 1); save(); render();
+    },
     saveEntry: () => {
       const i = V.entryCh, p = pages(i), val = Math.max(0, Math.floor(Number(V.entryVal) || 0));
       if (V.entryVal === '' || isNaN(Number(V.entryVal))) return FK.toast('Bitte eine Zahl eingeben.');
@@ -766,6 +796,7 @@
   };
   const INP = {
     entryVal: v => { V.entryVal = v; },
+    offFrom: v => { V.offFrom = v; }, offTo: v => { V.offTo = v; }, offNote: v => { V.offNote = v; },
     q: v => { V.q = v; render(); }, wq: v => { V.wq = v; render(); }, sq: v => { V.sq = v; render(); },
     ceQ: v => { cur().f.q = v; }, ceP: v => { cur().f.pts = v; }, ceS: v => { cur().f.src = v; },
     ring: (v, el) => { const s = cur().shot, n = v === '' ? '' : String(Math.max(0, Math.min(10, Math.round(Number(v) || 0)))); s.r[+el.dataset.k] = n; clearTimeout(INP._t); INP._t = setTimeout(render, 400); },
@@ -797,6 +828,7 @@
     add('Lesen', [['Nr', 'Kapitel', 'Seiten', '1. Durchgang', '2. Durchgang']].concat(H.CH.map((c, i) => [i + 1, c[0], pages(i), D.r1[i] || 0, D.r2[i] === null || D.r2[i] === undefined ? '' : D.r2[i]])));
     add('Lesetagebuch', [['Datum', 'Kapitel', 'Durchgang', 'Von Seite', 'Bis Seite']].concat(D.log.map(e => [e.d, H.CH[e.ch][0], e.p, e.from, e.to])));
     add('Lernzeit', [['Datum', 'Minuten']].concat(D.time.map(t => [t.d, t.m])));
+    add('Ohne Lernzeit', [['Von', 'Bis', 'Grund']].concat((D.set.off || []).map(o => [o.from, o.to || o.from, o.note || ''])));
     add('Karten', [['ID', 'Sachgebiet', 'Frage', 'Kernpunkte', 'Quelle', 'Eigene', 'Stufe', 'Fällig']].concat(allCards().map(c => { const s = D.srs[c.id] || {}; return [c.id, AN(c.a), c.q, c.pts.join('\n'), c.src || '', c.own ? 'ja' : '', s.box == null ? '' : s.box, s.due || '']; })));
     add('Schießen', [['Datum', 'Büchse 1', 'Büchse 2', 'Büchse 3', 'Büchse 4', 'Büchse 5', 'Ringe', 'Flinte Treffer']].concat(D.shots.map(x => [x.d].concat(x.r, [x.r.reduce((a, b) => a + b, 0), x.f.filter(Boolean).length]))));
     add('Kurs', [['Datum', 'Zeit', 'Thema', 'Ort', 'Kapitel', 'Notizen']].concat(D.units.map(u => [u.d, u.time || '', u.t || '', u.info || '', u.ch === '' || u.ch == null ? '' : Number(u.ch) + 1, u.note || ''])));

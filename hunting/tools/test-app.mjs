@@ -75,6 +75,17 @@ async function run(android) {
   const si = await p.evaluate(() => window.__hu.sollInfo());
   ok(si.ist === 55 && si.tp === 773, tag + ': soll ist/total');
   ok(/vor dem Soll|hinter dem Soll/i.test(await txt()), tag + ': soll text');
+  // #24 days without study time: 10 days off -> higher pages per day, fewer remaining learning days
+  const before = await p.evaluate(() => window.__hu.sollInfo());
+  await p.fill('#ofF', '2027-02-01'); await p.fill('#ofT', '2027-02-10'); await p.fill('#ofN', 'Urlaub');
+  await p.click('[data-a=offAdd]');
+  const after = await p.evaluate(() => window.__hu.sollInfo());
+  D = await p.evaluate(() => window.__hu.D());
+  ok(D.set.off.length === 1 && D.set.off[0].to === '2027-02-10' && D.set.off[0].note === 'Urlaub', tag + ': off days saved');
+  ok(after.offN === 10 && after.remDays === before.remDays - 10 && after.perDay > before.perDay, tag + ': off days leave the soll');
+  ok(/Urlaub/.test(await txt()) && /10 Tage nicht gerechnet/i.test(await txt()), tag + ': off days listed');
+  await p.fill('#ofF', '2027-03-01'); await p.fill('#ofT', '2027-02-01'); await p.click('[data-a=offAdd]');
+  ok((await p.evaluate(() => window.__hu.D())).set.off.length === 1, tag + ': off range must go forward');
   // chapter done -> 2nd pass
   await p.selectOption('#enCh', '4');
   await p.click('[data-a=entryMode][data-v=seite]');
