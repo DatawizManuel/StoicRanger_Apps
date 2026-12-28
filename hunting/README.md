@@ -1,4 +1,4 @@
-# SR_Hunting 0.1.1 (Android, package at.stoicranger.hunting)
+# SR_Hunting 0.1.2 (Android, package at.stoicranger.hunting)
 
 Lern-App für die Jagdprüfung in Vorarlberg (Österreich). Oberfläche Deutsch. Gebaut am 2026-12-28 auf Manuels Wort
 ("baue die erste version", Name "SR_Hunting") aus Mockup v2 und den Anforderungen #1-#20 in
@@ -29,9 +29,15 @@ Wiederherstellungsschlüssel, "00" löscht alles), Excel-Export und -Import (Sic
 
 ## Fotos
 Freie Fotos von Wikimedia Commons (CC0, gemeinfrei, CC BY, CC BY-SA). Urheber und Lizenz stehen unter jedem Foto und
-gesammelt unter Einstellungen › Über. 63 der 64 Wildtiere haben ein Foto (die Wildkatze fehlt noch), alle 13 Pflanzen,
-dazu Detailfotos (Blätter, Blüten, Früchte, weitere Merkmale) für Fichte, Weißtanne, Lärche, Rotbuche und Bergahorn.
+gesammelt unter Einstellungen › Über. Alle 64 Wildtiere und alle 13 Pflanzen haben ein Foto, jede Pflanze dazu 4 Detailfotos (Blätter, Blüten, Früchte,
+weitere Merkmale).
 Ein eigenes Foto ersetzt das mitgelieferte im Steckbrief.
+
+## 0.1.2 (2026-12-28)
+- Steckbriefe für alle 64 Wildtiere und alle 13 Pflanzen (`js/profiles.js`, eigene Lerntexte, Richtwerte), Manuel:
+  "Bitte fehlende Steckbriefe erstellen und fehlende bilder ergänzen". Vögel: statt Zahnformel der Hinweis, dass Vögel
+  keine Zähne haben.
+- Foto der Wildkatze und Detailfotos für die übrigen 8 Pflanzen (33 Fotos, vom Laptop ausgewählt). Kein neues Datenformat.
 
 ## 0.1.1 (2026-12-28)
 - Alle Fotos, die Manuels Laptop ausgewählt hat (Manuel: "gibt es mit vollständigen bildern eine neue apk version?").
