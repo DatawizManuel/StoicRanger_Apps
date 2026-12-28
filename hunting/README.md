@@ -29,9 +29,16 @@ Wiederherstellungsschlüssel, "00" löscht alles), Excel-Export und -Import (Sic
 
 ## Fotos
 Freie Fotos von Wikimedia Commons (CC0, gemeinfrei, CC BY, CC BY-SA). Urheber und Lizenz stehen unter jedem Foto und
-gesammelt unter Einstellungen › Über. Alle 64 Wildtiere und alle 13 Pflanzen haben ein Foto, jede Pflanze dazu 4 Detailfotos (Blätter, Blüten, Früchte,
-weitere Merkmale).
+gesammelt unter Einstellungen › Über. Alle 64 Wildtiere und 76 der 77 Pflanzen haben ein Foto, dazu Detailfotos (Blätter, Blüten, Früchte, weitere
+Merkmale); für 29 Details gab es kein passendes freies Foto (grauer Platzhalter, eigenes Foto möglich).
 Ein eigenes Foto ersetzt das mitgelieferte im Steckbrief.
+
+## 0.1.3 (2026-12-28)
+- #23 Pflanzen: alle heimischen, wild wachsenden Bäume, Sträucher und Zwergsträucher (77 Arten in 4 Gruppen:
+  Nadelbäume, Laubbäume, Sträucher, Zwergsträucher und Kletterpflanzen; `js/gehoelze.js`), mit Steckbrief, Fotos und
+  Suche nach deutschem oder lateinischem Namen.
+- #24 Lernfortschritt: Tage ohne Lernzeit (Von, Bis, Grund) vorab eintragen; diese Tage zählen nicht für das Soll,
+  die Seiten pro Lerntag werden auf die übrigen Tage verteilt. Excel-Export mit Blatt "Ohne Lernzeit".
 
 ## 0.1.2 (2026-12-28)
 - Steckbriefe für alle 64 Wildtiere und alle 13 Pflanzen (`js/profiles.js`, eigene Lerntexte, Richtwerte), Manuel:

@@ -1,4 +1,4 @@
-/* SR_Hunting 0.1.2 — Jagdprüfung Vorarlberg. One page app: 8 tiles (Lernfortschritt, Prüfungsvorbereitung, Gesetze,
+/* SR_Hunting 0.1.3 — Jagdprüfung Vorarlberg. One page app: 8 tiles (Lernfortschritt, Prüfungsvorbereitung, Gesetze,
    Wildtiere, Pflanzen, Jägersprache, Jagdzeiten, Kurs) and the settings. Everything stays on the phone (FKStore: an
    encrypted file on Android, localStorage in the iPhone web app). Phone Back: FK.back (Stoic Ranger standard). */
 'use strict';
@@ -6,7 +6,7 @@
   const H = window.HU, N = window.FKNative && window.FKNative.loadDb ? window.FKNative : null, S = window.FKStore;
   const LAWS = window.HU_LAWS || [], PH = window.HU_PHOTOS || {};
   const ORIGIN = 'https://appassets.androidplatform.net';
-  const VERSION = '0.1.2';
+  const VERSION = '0.1.3';
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const FK = window.FK = window.FK || {};

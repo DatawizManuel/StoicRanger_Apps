@@ -902,5 +902,2035 @@ window.HU_PHOTOS = {
 "a": "W.carter",
 "l": "CC BY-SA 4.0",
 "u": "https://commons.wikimedia.org/wiki/File%3AThorns_on_a_blackberry_branch_in_Norrkila.jpg"
+},
+"pfl/waldkiefer": {
+"f": "img/pfl/waldkiefer.jpg",
+"t": "File:(202412) Fischtalpark 06.jpg",
+"a": "Roy Zuo",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28202412%29_Fischtalpark_06.jpg"
+},
+"pfl/waldkiefer-blatt": {
+"f": "img/pfl/waldkiefer-blatt.jpg",
+"t": "File:500px photo (127079297).jpeg",
+"a": "Adam Bengtsson",
+"l": "CC BY 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A500px_photo_%28127079297%29.jpeg"
+},
+"pfl/waldkiefer-bluete": {
+"f": "img/pfl/waldkiefer-bluete.jpg",
+"t": "File:Pine releasing pollen into the wind in Tuntorp 1.jpg",
+"a": "W.carter",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3APine_releasing_pollen_into_the_wind_in_Tuntorp_1.jpg"
+},
+"pfl/waldkiefer-frucht": {
+"f": "img/pfl/waldkiefer-frucht.jpg",
+"t": "File:20170926Pinus sylvestris2.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20170926Pinus_sylvestris2.jpg"
+},
+"pfl/waldkiefer-weitere": {
+"f": "img/pfl/waldkiefer-weitere.jpg",
+"t": "File:Inoculation between beech and pine.JPG",
+"a": "Hermann Hammer",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AInoculation_between_beech_and_pine.JPG"
+},
+"pfl/spirke": {
+"f": "img/pfl/spirke.jpg",
+"t": "File:Pinus mugo uncinata trees.jpg",
+"a": "Pastilletes",
+"l": "CC BY-SA 2.0",
+"u": "https://commons.wikimedia.org/wiki/File%3APinus_mugo_uncinata_trees.jpg"
+},
+"pfl/spirke-bluete": {
+"f": "img/pfl/spirke-bluete.jpg",
+"t": "File:Pinus mugo uncinata male flowers.JPG",
+"a": "MurielBendel",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3APinus_mugo_uncinata_male_flowers.JPG"
+},
+"pfl/spirke-weitere": {
+"f": "img/pfl/spirke-weitere.jpg",
+"t": "File:Pinus mugo subsp. uncinata Sosna hakowata 2013-08-11 01.jpg",
+"a": "Agnieszka Kwiecień (Nova)",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3APinus_mugo_subsp._uncinata_Sosna_hakowata_2013-08-11_01.jpg"
+},
+"pfl/eibe": {
+"f": "img/pfl/eibe.jpg",
+"t": "File:1130 Eibe.jpg",
+"a": "Dorbecci",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A1130_Eibe.jpg"
+},
+"pfl/eibe-blatt": {
+"f": "img/pfl/eibe-blatt.jpg",
+"t": "File:Taxus baccata Cis pospolity 2024-05-26 08.jpg",
+"a": "Agnieszka Kwiecień (Nova)",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ATaxus_baccata_Cis_pospolity_2024-05-26_08.jpg"
+},
+"pfl/eibe-bluete": {
+"f": "img/pfl/eibe-bluete.jpg",
+"t": "File:Yew (Taxus baccata) - geograph.org.uk - 7421466.jpg",
+"a": "Anne Burgess",
+"l": "CC BY-SA 2.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AYew_%28Taxus_baccata%29_-_geograph.org.uk_-_7421466.jpg"
+},
+"pfl/eibe-frucht": {
+"f": "img/pfl/eibe-frucht.jpg",
+"t": "File:Annecy (51025404081).jpg",
+"a": "Guilhem Vellut",
+"l": "CC BY 2.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAnnecy_%2851025404081%29.jpg"
+},
+"pfl/eibe-weitere": {
+"f": "img/pfl/eibe-weitere.jpg",
+"t": "File:20150909Taxus baccata3.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20150909Taxus_baccata3.jpg"
+},
+"pfl/stieleiche": {
+"f": "img/pfl/stieleiche.jpg",
+"t": "File:Efremov - 2026 - Quercus robur in City Grove.jpg",
+"a": "Юрий Д.К.",
+"l": "CC BY 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AEfremov_-_2026_-_Quercus_robur_in_City_Grove.jpg"
+},
+"pfl/stieleiche-blatt": {
+"f": "img/pfl/stieleiche-blatt.jpg",
+"t": "File:Atlas roslin pl Dąb szypułkowy 2880 7714.jpg",
+"a": "Joanna Boisse",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAtlas_roslin_pl_D%C4%85b_szypu%C5%82kowy_2880_7714.jpg"
+},
+"pfl/stieleiche-bluete": {
+"f": "img/pfl/stieleiche-bluete.jpg",
+"t": "File:20140410Quercus robur.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140410Quercus_robur.jpg"
+},
+"pfl/stieleiche-frucht": {
+"f": "img/pfl/stieleiche-frucht.jpg",
+"t": "File:20160718Quercus robur3.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20160718Quercus_robur3.jpg"
+},
+"pfl/stieleiche-weitere": {
+"f": "img/pfl/stieleiche-weitere.jpg",
+"t": "File:Atlas roslin pl Dąb szypułkowy 2899 7714.jpg",
+"a": "Joanna Boisse",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAtlas_roslin_pl_D%C4%85b_szypu%C5%82kowy_2899_7714.jpg"
+},
+"pfl/traubeneiche": {
+"f": "img/pfl/traubeneiche.jpg",
+"t": "File:20140525Quercus petraea1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140525Quercus_petraea1.jpg"
+},
+"pfl/traubeneiche-blatt": {
+"f": "img/pfl/traubeneiche-blatt.jpg",
+"t": "File:Atlas roslin pl Dąb bezszypułkowy 1256 7712.jpg",
+"a": "Joanna Boisse",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAtlas_roslin_pl_D%C4%85b_bezszypu%C5%82kowy_1256_7712.jpg"
+},
+"pfl/traubeneiche-bluete": {
+"f": "img/pfl/traubeneiche-bluete.jpg",
+"t": "File:Oak flowers.jpg",
+"a": "Kreuzschnabel",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AOak_flowers.jpg"
+},
+"pfl/traubeneiche-frucht": {
+"f": "img/pfl/traubeneiche-frucht.jpg",
+"t": "File:20150813Quercus petraea2.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20150813Quercus_petraea2.jpg"
+},
+"pfl/traubeneiche-weitere": {
+"f": "img/pfl/traubeneiche-weitere.jpg",
+"t": "File:Atlas roslin pl Dąb bezszypułkowy 1259 7712.jpg",
+"a": "Joanna Boisse",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAtlas_roslin_pl_D%C4%85b_bezszypu%C5%82kowy_1259_7712.jpg"
+},
+"pfl/hainbuche": {
+"f": "img/pfl/hainbuche.jpg",
+"t": "File:Dülmen, Börnste, Teiche in der Heubachniederung, Baum -- 2020 -- 3500-4.jpg",
+"a": "Dietmar Rabich",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AD%C3%BClmen%2C_B%C3%B6rnste%2C_Teiche_in_der_Heubachniederung%2C_Baum_--_2020_--_3500-4.jpg"
+},
+"pfl/hainbuche-blatt": {
+"f": "img/pfl/hainbuche-blatt.jpg",
+"t": "File:20130423Hainbuchenhecke Hockenheim1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20130423Hainbuchenhecke_Hockenheim1.jpg"
+},
+"pfl/hainbuche-bluete": {
+"f": "img/pfl/hainbuche-bluete.jpg",
+"t": "File:Carpinus betulus flower-001.jpg",
+"a": "Amada44",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ACarpinus_betulus_flower-001.jpg"
+},
+"pfl/hainbuche-frucht": {
+"f": "img/pfl/hainbuche-frucht.jpg",
+"t": "File:20130921Carpinus betulus2.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20130921Carpinus_betulus2.jpg"
+},
+"pfl/hainbuche-weitere": {
+"f": "img/pfl/hainbuche-weitere.jpg",
+"t": "File:20150131Carpinus betulus.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20150131Carpinus_betulus.jpg"
+},
+"pfl/spitzahorn": {
+"f": "img/pfl/spitzahorn.jpg",
+"t": "File:20120915Acer platanoides1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20120915Acer_platanoides1.jpg"
+},
+"pfl/spitzahorn-blatt": {
+"f": "img/pfl/spitzahorn-blatt.jpg",
+"t": "File:Acer platanoides - mleč, Serbia.jpg",
+"a": "Aporia.j",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAcer_platanoides_-_mle%C4%8D%2C_Serbia.jpg"
+},
+"pfl/spitzahorn-bluete": {
+"f": "img/pfl/spitzahorn-bluete.jpg",
+"t": "File:Acer platanoides spring 7.jpg",
+"a": "kallerna",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAcer_platanoides_spring_7.jpg"
+},
+"pfl/spitzahorn-frucht": {
+"f": "img/pfl/spitzahorn-frucht.jpg",
+"t": "File:20120828Acer platanoides2.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20120828Acer_platanoides2.jpg"
+},
+"pfl/spitzahorn-weitere": {
+"f": "img/pfl/spitzahorn-weitere.jpg",
+"t": "File:Acer platanoides bark Bgd.jpg",
+"a": "Gmihail",
+"l": "CC BY-SA 3.0 RS",
+"u": "https://commons.wikimedia.org/wiki/File%3AAcer_platanoides_bark_Bgd.jpg"
+},
+"pfl/feldahorn": {
+"f": "img/pfl/feldahorn.jpg",
+"t": "File:20160813Acer campestre3.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20160813Acer_campestre3.jpg"
+},
+"pfl/feldahorn-blatt": {
+"f": "img/pfl/feldahorn-blatt.jpg",
+"t": "File:Acer campestre 005.jpg",
+"a": "Willow",
+"l": "CC BY-SA 2.5",
+"u": "https://commons.wikimedia.org/wiki/File%3AAcer_campestre_005.jpg"
+},
+"pfl/feldahorn-bluete": {
+"f": "img/pfl/feldahorn-bluete.jpg",
+"t": "File:20150420Acer campestre.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20150420Acer_campestre.jpg"
+},
+"pfl/feldahorn-frucht": {
+"f": "img/pfl/feldahorn-frucht.jpg",
+"t": "File:20160830Acer campestre1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20160830Acer_campestre1.jpg"
+},
+"pfl/feldahorn-weitere": {
+"f": "img/pfl/feldahorn-weitere.jpg",
+"t": "File:20140212Acer campestre Walldorf2.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140212Acer_campestre_Walldorf2.jpg"
+},
+"pfl/bergulme-blatt": {
+"f": "img/pfl/bergulme-blatt.jpg",
+"t": "File:20140407Ulmus glabra2.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140407Ulmus_glabra2.jpg"
+},
+"pfl/bergulme-bluete": {
+"f": "img/pfl/bergulme-bluete.jpg",
+"t": "File:Ulmus glabra inflorescence.jpg",
+"a": "Gmihail",
+"l": "CC BY-SA 3.0 RS",
+"u": "https://commons.wikimedia.org/wiki/File%3AUlmus_glabra_inflorescence.jpg"
+},
+"pfl/bergulme-frucht": {
+"f": "img/pfl/bergulme-frucht.jpg",
+"t": "File:Bergulme, Früchte (Sonnenstraße, Neuendettelsau) 20250413 163758.jpg",
+"a": "Alexander Rahm",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ABergulme%2C_Fr%C3%BCchte_%28Sonnenstra%C3%9Fe%2C_Neuendettelsau%29_20250413_163758.jpg"
+},
+"pfl/bergulme-weitere": {
+"f": "img/pfl/bergulme-weitere.jpg",
+"t": "File:20140221Ulme Staden.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140221Ulme_Staden.jpg"
+},
+"pfl/feldulme": {
+"f": "img/pfl/feldulme.jpg",
+"t": "File:20140204Ulmus minor03.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140204Ulmus_minor03.jpg"
+},
+"pfl/feldulme-blatt": {
+"f": "img/pfl/feldulme-blatt.jpg",
+"t": "File:20140407Ulmus minor07.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140407Ulmus_minor07.jpg"
+},
+"pfl/feldulme-bluete": {
+"f": "img/pfl/feldulme-bluete.jpg",
+"t": "File:20151225Ulmus minor4.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20151225Ulmus_minor4.jpg"
+},
+"pfl/feldulme-frucht": {
+"f": "img/pfl/feldulme-frucht.jpg",
+"t": "File:20140323Ulmus minor Neulussheim01.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140323Ulmus_minor_Neulussheim01.jpg"
+},
+"pfl/feldulme-weitere": {
+"f": "img/pfl/feldulme-weitere.jpg",
+"t": "File:20150101Ulmus minor1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20150101Ulmus_minor1.jpg"
+},
+"pfl/sommerlinde": {
+"f": "img/pfl/sommerlinde.jpg",
+"t": "File:NÖ-Naturdenkmal KO-025 2 Sommerlinden sl1.jpg",
+"a": "Stefan.lefnaer",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AN%C3%96-Naturdenkmal_KO-025_2_Sommerlinden_sl1.jpg"
+},
+"pfl/sommerlinde-blatt": {
+"f": "img/pfl/sommerlinde-blatt.jpg",
+"t": "File:20180421Tilia platyphyllos2.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20180421Tilia_platyphyllos2.jpg"
+},
+"pfl/sommerlinde-bluete": {
+"f": "img/pfl/sommerlinde-bluete.jpg",
+"t": "File:Blüten der Sommerlinde.JPG",
+"a": "3268zauber",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ABl%C3%BCten_der_Sommerlinde.JPG"
+},
+"pfl/sommerlinde-frucht": {
+"f": "img/pfl/sommerlinde-frucht.jpg",
+"t": "File:Tilia platyphyllos fruits.jpg",
+"a": "Gmihail",
+"l": "CC BY-SA 3.0 RS",
+"u": "https://commons.wikimedia.org/wiki/File%3ATilia_platyphyllos_fruits.jpg"
+},
+"pfl/sommerlinde-weitere": {
+"f": "img/pfl/sommerlinde-weitere.jpg",
+"t": "File:Tilia platyphyllos in La Jaysinia (1).jpg",
+"a": "Krzysztof Golik",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ATilia_platyphyllos_in_La_Jaysinia_%281%29.jpg"
+},
+"pfl/winterlinde": {
+"f": "img/pfl/winterlinde.jpg",
+"t": "File:Braffe 070314 (7).JPG",
+"a": "Jean-Pol GRANDMONT",
+"l": "CC BY 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ABraffe_070314_%287%29.JPG"
+},
+"pfl/winterlinde-blatt": {
+"f": "img/pfl/winterlinde-blatt.jpg",
+"t": "File:20130604Linde Hockenheim1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20130604Linde_Hockenheim1.jpg"
+},
+"pfl/winterlinde-frucht": {
+"f": "img/pfl/winterlinde-frucht.jpg",
+"t": "File:20130524Linde Saarbruecken1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20130524Linde_Saarbruecken1.jpg"
+},
+"pfl/winterlinde-weitere": {
+"f": "img/pfl/winterlinde-weitere.jpg",
+"t": "File:20160114Tilia cordata1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20160114Tilia_cordata1.jpg"
+},
+"pfl/schwarzerle": {
+"f": "img/pfl/schwarzerle.jpg",
+"t": "File:Alar i Fjärestad-Gantofta naturreservat.jpg",
+"a": "Autom",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAlar_i_Fj%C3%A4restad-Gantofta_naturreservat.jpg"
+},
+"pfl/schwarzerle-blatt": {
+"f": "img/pfl/schwarzerle-blatt.jpg",
+"t": "File:(ms) Alnus glutinosa 2.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Alnus_glutinosa_2.jpg"
+},
+"pfl/schwarzerle-bluete": {
+"f": "img/pfl/schwarzerle-bluete.jpg",
+"t": "File:(ms) Alnus glutinosa 3.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Alnus_glutinosa_3.jpg"
+},
+"pfl/schwarzerle-frucht": {
+"f": "img/pfl/schwarzerle-frucht.jpg",
+"t": "File:(ms) Alnus glutinosa 8.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Alnus_glutinosa_8.jpg"
+},
+"pfl/schwarzerle-weitere": {
+"f": "img/pfl/schwarzerle-weitere.jpg",
+"t": "File:Alder tree bark, Chapeltoun, North Ayrshire.jpg",
+"a": "Rosser1954",
+"l": "CC BY 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAlder_tree_bark%2C_Chapeltoun%2C_North_Ayrshire.jpg"
+},
+"pfl/grauerle-blatt": {
+"f": "img/pfl/grauerle-blatt.jpg",
+"t": "File:(ms) Alnus incana 2.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Alnus_incana_2.jpg"
+},
+"pfl/grauerle-bluete": {
+"f": "img/pfl/grauerle-bluete.jpg",
+"t": "File:Alder Catkins (6786125042).jpg",
+"a": "Axel Kristinsson",
+"l": "CC BY 2.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAlder_Catkins_%286786125042%29.jpg"
+},
+"pfl/grauerle-frucht": {
+"f": "img/pfl/grauerle-frucht.jpg",
+"t": "File:(ms) Alnus incana 7.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Alnus_incana_7.jpg"
+},
+"pfl/grauerle-weitere": {
+"f": "img/pfl/grauerle-weitere.jpg",
+"t": "File:20150309Alnus incana3.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20150309Alnus_incana3.jpg"
+},
+"pfl/haengebirke": {
+"f": "img/pfl/haengebirke.jpg",
+"t": "File:20150224Betula pendula1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20150224Betula_pendula1.jpg"
+},
+"pfl/haengebirke-blatt": {
+"f": "img/pfl/haengebirke-blatt.jpg",
+"t": "File:2021-06-06 10 14 32 Birch leaf on a tree growing along Bridge Plaza North in Fort Lee, Bergen County, New Jersey.jpg",
+"a": "Famartin",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A2021-06-06_10_14_32_Birch_leaf_on_a_tree_growing_along_Bridge_Plaza_North_in_Fort_Lee%2C_Bergen_County%2C_New_Jersey.jpg"
+},
+"pfl/haengebirke-bluete": {
+"f": "img/pfl/haengebirke-bluete.jpg",
+"t": "File:Atlas roslin pl Brzoza brodawkowata 1399 6470.jpg",
+"a": "Joanna Boisse",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAtlas_roslin_pl_Brzoza_brodawkowata_1399_6470.jpg"
+},
+"pfl/haengebirke-frucht": {
+"f": "img/pfl/haengebirke-frucht.jpg",
+"t": "File:Ab plant 1926.jpg",
+"a": "Andrey Butko",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAb_plant_1926.jpg"
+},
+"pfl/haengebirke-weitere": {
+"f": "img/pfl/haengebirke-weitere.jpg",
+"t": "File:3 Birkenstämme.jpg",
+"a": "Metoc",
+"l": "CC BY-SA 2.5",
+"u": "https://commons.wikimedia.org/wiki/File%3A3_Birkenst%C3%A4mme.jpg"
+},
+"pfl/spirke-blatt": {
+"f": "img/pfl/spirke-blatt.jpg",
+"t": "File:Pinus uncinata (15265261298).jpg",
+"a": "Joan Simon",
+"l": "CC BY-SA 2.0",
+"u": "https://commons.wikimedia.org/wiki/File%3APinus_uncinata_%2815265261298%29.jpg"
+},
+"pfl/spirke-frucht": {
+"f": "img/pfl/spirke-frucht.jpg",
+"t": "File:Pinus uncinata (15265252158).jpg",
+"a": "Joan Simon",
+"l": "CC BY-SA 2.0",
+"u": "https://commons.wikimedia.org/wiki/File%3APinus_uncinata_%2815265252158%29.jpg"
+},
+"pfl/bergulme": {
+"f": "img/pfl/bergulme.jpg",
+"t": "File:Ulmus glabra in Golden Valley Tree Park, May 2022.jpg",
+"a": "Calistemon",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AUlmus_glabra_in_Golden_Valley_Tree_Park%2C_May_2022.jpg"
+},
+"pfl/grauerle": {
+"f": "img/pfl/grauerle.jpg",
+"t": "File:Alnus incana 001.jpg",
+"a": "Nikanos",
+"l": "CC BY-SA 2.5",
+"u": "https://commons.wikimedia.org/wiki/File%3AAlnus_incana_001.jpg"
+},
+"pfl/moorbirke-blatt": {
+"f": "img/pfl/moorbirke-blatt.jpg",
+"t": "File:Betula pubescens sl34.jpg",
+"a": "Stefan.lefnaer",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ABetula_pubescens_sl34.jpg"
+},
+"pfl/moorbirke-bluete": {
+"f": "img/pfl/moorbirke-bluete.jpg",
+"t": "File:Abisko naturvetenskapliga station Betula pubescens 2.jpg",
+"a": "Jojoo64",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAbisko_naturvetenskapliga_station_Betula_pubescens_2.jpg"
+},
+"pfl/moorbirke-frucht": {
+"f": "img/pfl/moorbirke-frucht.jpg",
+"t": "File:Frucht Bpub.jpg",
+"a": "Elke Freese",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AFrucht_Bpub.jpg"
+},
+"pfl/moorbirke-weitere": {
+"f": "img/pfl/moorbirke-weitere.jpg",
+"t": "File:Betula pubescens Brzoza omszona Łazy 2017-07-02 03.jpg",
+"a": "Agnieszka Kwiecień (Nova)",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ABetula_pubescens_Brzoza_omszona_%C5%81azy_2017-07-02_03.jpg"
+},
+"pfl/zitterpappel": {
+"f": "img/pfl/zitterpappel.jpg",
+"t": "File:20150309Populus tremula02.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20150309Populus_tremula02.jpg"
+},
+"pfl/zitterpappel-blatt": {
+"f": "img/pfl/zitterpappel-blatt.jpg",
+"t": "File:20130716Zitterpappel Schwetzinger Hardt3.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20130716Zitterpappel_Schwetzinger_Hardt3.jpg"
+},
+"pfl/zitterpappel-bluete": {
+"f": "img/pfl/zitterpappel-bluete.jpg",
+"t": "File:20150309Populus tremula08.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20150309Populus_tremula08.jpg"
+},
+"pfl/zitterpappel-weitere": {
+"f": "img/pfl/zitterpappel-weitere.jpg",
+"t": "File:20150317Populus tremula4.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20150317Populus_tremula4.jpg"
+},
+"pfl/schwarzpappel": {
+"f": "img/pfl/schwarzpappel.jpg",
+"t": "File:Populus nigra sl4.jpg",
+"a": "Stefan.lefnaer",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3APopulus_nigra_sl4.jpg"
+},
+"pfl/schwarzpappel-blatt": {
+"f": "img/pfl/schwarzpappel-blatt.jpg",
+"t": "File:PopulusNigra4c.jpg",
+"a": "Christian Fischer",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3APopulusNigra4c.jpg"
+},
+"pfl/schwarzpappel-bluete": {
+"f": "img/pfl/schwarzpappel-bluete.jpg",
+"t": "File:2015-4-13-Schwarzpappel- 474-k.jpg",
+"a": "Bodow",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A2015-4-13-Schwarzpappel-_474-k.jpg"
+},
+"pfl/schwarzpappel-frucht": {
+"f": "img/pfl/schwarzpappel-frucht.jpg",
+"t": "File:Gazi Baba 07.05 (105).jpg",
+"a": "Darko Nikolovski",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AGazi_Baba_07.05_%28105%29.jpg"
+},
+"pfl/schwarzpappel-weitere": {
+"f": "img/pfl/schwarzpappel-weitere.jpg",
+"t": "File:Schwarzpappel Rinde.jpg",
+"a": "AndersenAnders",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ASchwarzpappel_Rinde.jpg"
+},
+"pfl/silberweide": {
+"f": "img/pfl/silberweide.jpg",
+"t": "File:2026-03-06 Alte Silberweide im Auwald bei Neupotz (D500-97215M) by Achim Lammerts.jpg",
+"a": "Achim Lammerts",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A2026-03-06_Alte_Silberweide_im_Auwald_bei_Neupotz_%28D500-97215M%29_by_Achim_Lammerts.jpg"
+},
+"pfl/silberweide-blatt": {
+"f": "img/pfl/silberweide-blatt.jpg",
+"t": "File:20141108Salix alba8.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20141108Salix_alba8.jpg"
+},
+"pfl/silberweide-bluete": {
+"f": "img/pfl/silberweide-bluete.jpg",
+"t": "File:20130421Salix alba2.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20130421Salix_alba2.jpg"
+},
+"pfl/silberweide-frucht": {
+"f": "img/pfl/silberweide-frucht.jpg",
+"t": "File:Altrhein Kleiner Bodensee NSG BW KA Samen der Salix alba.JPG",
+"a": "Günter Josef Radig",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAltrhein_Kleiner_Bodensee_NSG_BW_KA_Samen_der_Salix_alba.JPG"
+},
+"pfl/salweide-blatt": {
+"f": "img/pfl/salweide-blatt.jpg",
+"t": "File:Salix caprea 024.jpg",
+"a": "Willow",
+"l": "CC BY-SA 2.5",
+"u": "https://commons.wikimedia.org/wiki/File%3ASalix_caprea_024.jpg"
+},
+"pfl/salweide-bluete": {
+"f": "img/pfl/salweide-bluete.jpg",
+"t": "File:Salix caprea 02.jpg",
+"a": "Bernie",
+"l": "Public domain",
+"u": "https://commons.wikimedia.org/wiki/File%3ASalix_caprea_02.jpg"
+},
+"pfl/salweide-frucht": {
+"f": "img/pfl/salweide-frucht.jpg",
+"t": "File:20140424Salix caprea1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140424Salix_caprea1.jpg"
+},
+"pfl/salweide-weitere": {
+"f": "img/pfl/salweide-weitere.jpg",
+"t": "File:20140124Salix caprea2.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140124Salix_caprea2.jpg"
+},
+"pfl/vogelkirsche": {
+"f": "img/pfl/vogelkirsche.jpg",
+"t": "File:Bořinka, bor II.jpg",
+"a": "Juandev",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ABo%C5%99inka%2C_bor_II.jpg"
+},
+"pfl/vogelkirsche-blatt": {
+"f": "img/pfl/vogelkirsche-blatt.jpg",
+"t": "File:Fulles de cirerer, Benimarfull.jpg",
+"a": "Joanbanjo",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AFulles_de_cirerer%2C_Benimarfull.jpg"
+},
+"pfl/vogelkirsche-bluete": {
+"f": "img/pfl/vogelkirsche-bluete.jpg",
+"t": "File:20260308Prunus avium1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20260308Prunus_avium1.jpg"
+},
+"pfl/vogelkirsche-frucht": {
+"f": "img/pfl/vogelkirsche-frucht.jpg",
+"t": "File:Atlas roslin pl Wiśnia ptasia 3753 7679.jpg",
+"a": "Joanna Boisse",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAtlas_roslin_pl_Wi%C5%9Bnia_ptasia_3753_7679.jpg"
+},
+"pfl/vogelkirsche-weitere": {
+"f": "img/pfl/vogelkirsche-weitere.jpg",
+"t": "File:Erp - 20111006 (1).jpg",
+"a": "Olybrius",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AErp_-_20111006_%281%29.jpg"
+},
+"pfl/traubenkirsche": {
+"f": "img/pfl/traubenkirsche.jpg",
+"t": "File:Kveten pp prameniste pohorskeho potoka 09.jpg",
+"a": "Atriplexmedia",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AKveten_pp_prameniste_pohorskeho_potoka_09.jpg"
+},
+"pfl/traubenkirsche-blatt": {
+"f": "img/pfl/traubenkirsche-blatt.jpg",
+"t": "File:Atlas roslin pl Czeremcha zwyczajna 3546 7687.jpg",
+"a": "Joanna Boisse",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAtlas_roslin_pl_Czeremcha_zwyczajna_3546_7687.jpg"
+},
+"pfl/traubenkirsche-bluete": {
+"f": "img/pfl/traubenkirsche-bluete.jpg",
+"t": "File:20150423Prunus padus6.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20150423Prunus_padus6.jpg"
+},
+"pfl/traubenkirsche-frucht": {
+"f": "img/pfl/traubenkirsche-frucht.jpg",
+"t": "File:Ab plant 1234.jpg",
+"a": "Andrey Butko",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAb_plant_1234.jpg"
+},
+"pfl/traubenkirsche-weitere": {
+"f": "img/pfl/traubenkirsche-weitere.jpg",
+"t": "File:Prunus padus subsp. padus sl20.jpg",
+"a": "Stefan.lefnaer",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3APrunus_padus_subsp._padus_sl20.jpg"
+},
+"pfl/mehlbeere": {
+"f": "img/pfl/mehlbeere.jpg",
+"t": "File:Sorbus aria JPG1f.jpg",
+"a": "Jean-Pol GRANDMONT",
+"l": "CC BY 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ASorbus_aria_JPG1f.jpg"
+},
+"pfl/mehlbeere-blatt": {
+"f": "img/pfl/mehlbeere-blatt.jpg",
+"t": "File:Sorbus aria sl8.jpg",
+"a": "Stefan.lefnaer",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ASorbus_aria_sl8.jpg"
+},
+"pfl/mehlbeere-bluete": {
+"f": "img/pfl/mehlbeere-bluete.jpg",
+"t": "File:Ropsley, Whitebeam 'Sorbus aria', a small part of a very large tree - geograph.org.uk - 8325288.jpg",
+"a": "Michael Garlick",
+"l": "CC BY-SA 2.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ARopsley%2C_Whitebeam_%27Sorbus_aria%27%2C_a_small_part_of_a_very_large_tree_-_geograph.org.uk_-_8325288.jpg"
+},
+"pfl/mehlbeere-frucht": {
+"f": "img/pfl/mehlbeere-frucht.jpg",
+"t": "File:Sorbus aria-3420.jpg",
+"a": "Julie Anne Workman",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ASorbus_aria-3420.jpg"
+},
+"pfl/holzapfel": {
+"f": "img/pfl/holzapfel.jpg",
+"t": "File:Abild.JPG",
+"a": "Sten",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAbild.JPG"
+},
+"pfl/holzapfel-bluete": {
+"f": "img/pfl/holzapfel-bluete.jpg",
+"t": "File:Flower from a Malus sylvestris (Crab apple) tree.jpg",
+"a": "Watercrate",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AFlower_from_a_Malus_sylvestris_%28Crab_apple%29_tree.jpg"
+},
+"pfl/holzapfel-frucht": {
+"f": "img/pfl/holzapfel-frucht.jpg",
+"t": "File:Abgefallene Holzäpfel.jpg",
+"a": "Konrad Lackerbeck",
+"l": "CC BY-SA 2.5",
+"u": "https://commons.wikimedia.org/wiki/File%3AAbgefallene_Holz%C3%A4pfel.jpg"
+},
+"pfl/wildbirne-bluete": {
+"f": "img/pfl/wildbirne-bluete.jpg",
+"t": "File:(ms) Pyrus pyraster 1.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Pyrus_pyraster_1.jpg"
+},
+"pfl/wildbirne-frucht": {
+"f": "img/pfl/wildbirne-frucht.jpg",
+"t": "File:Pyrus pyraster fruit TK 2023-09-16 1.jpg",
+"a": "T. Kebert",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3APyrus_pyraster_fruit_TK_2023-09-16_1.jpg"
+},
+"pfl/wildbirne-weitere": {
+"f": "img/pfl/wildbirne-weitere.jpg",
+"t": "File:(ms) Pyrus pyraster 12.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Pyrus_pyraster_12.jpg"
+},
+"pfl/stechpalme": {
+"f": "img/pfl/stechpalme.jpg",
+"t": "File:Ilex aquifolium - Close Up.jpg",
+"a": "Stephan Hense",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AIlex_aquifolium_-_Close_Up.jpg"
+},
+"pfl/stechpalme-blatt": {
+"f": "img/pfl/stechpalme-blatt.jpg",
+"t": "File:20180216Ilex aquifolium3.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20180216Ilex_aquifolium3.jpg"
+},
+"pfl/stechpalme-bluete": {
+"f": "img/pfl/stechpalme-bluete.jpg",
+"t": "File:20150503Ilex aquifolium3.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20150503Ilex_aquifolium3.jpg"
+},
+"pfl/stechpalme-frucht": {
+"f": "img/pfl/stechpalme-frucht.jpg",
+"t": "File:20170109Ilex aquifolium2.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20170109Ilex_aquifolium2.jpg"
+},
+"pfl/stechpalme-weitere": {
+"f": "img/pfl/stechpalme-weitere.jpg",
+"t": "File:20230311Ilex aquifolium3.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20230311Ilex_aquifolium3.jpg"
+},
+"pfl/hasel": {
+"f": "img/pfl/hasel.jpg",
+"t": "File:Aggarön, hasselskogen i sydöst.JPG",
+"a": "Dependability",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAggar%C3%B6n%2C_hasselskogen_i_syd%C3%B6st.JPG"
+},
+"pfl/hasel-blatt": {
+"f": "img/pfl/hasel-blatt.jpg",
+"t": "File:(ms) Corylus avellana 1.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Corylus_avellana_1.jpg"
+},
+"pfl/hasel-bluete": {
+"f": "img/pfl/hasel-bluete.jpg",
+"t": "File:20151208Corylus avellana2.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20151208Corylus_avellana2.jpg"
+},
+"pfl/hasel-frucht": {
+"f": "img/pfl/hasel-frucht.jpg",
+"t": "File:Corylus avellana 0005.JPG",
+"a": "H. Zell",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ACorylus_avellana_0005.JPG"
+},
+"pfl/hasel-weitere": {
+"f": "img/pfl/hasel-weitere.jpg",
+"t": "File:(ms) Corylus avellana 12.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Corylus_avellana_12.jpg"
+},
+"pfl/schlehe": {
+"f": "img/pfl/schlehe.jpg",
+"t": "File:Im NSG Buchenbachtal.jpg",
+"a": "Jedesto",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AIm_NSG_Buchenbachtal.jpg"
+},
+"pfl/schlehe-blatt": {
+"f": "img/pfl/schlehe-blatt.jpg",
+"t": "File:2020 10 19 roter Strauch1b.jpg",
+"a": "Slimguy",
+"l": "CC BY 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A2020_10_19_roter_Strauch1b.jpg"
+},
+"pfl/schlehe-bluete": {
+"f": "img/pfl/schlehe-bluete.jpg",
+"t": "File:Pflanzen 2011-04-17-6349.jpg",
+"a": "Slick",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3APflanzen_2011-04-17-6349.jpg"
+},
+"pfl/schlehe-frucht": {
+"f": "img/pfl/schlehe-frucht.jpg",
+"t": "File:20140722Prunus spinosa1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140722Prunus_spinosa1.jpg"
+},
+"pfl/schlehe-weitere": {
+"f": "img/pfl/schlehe-weitere.jpg",
+"t": "File:20150213Prunus spinosa1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20150213Prunus_spinosa1.jpg"
+},
+"pfl/weissdorn": {
+"f": "img/pfl/weissdorn.jpg",
+"t": "File:20140410Crataegus monogyna1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140410Crataegus_monogyna1.jpg"
+},
+"pfl/weissdorn-blatt": {
+"f": "img/pfl/weissdorn-blatt.jpg",
+"t": "File:(ms) Crataegus monogyna 2.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Crataegus_monogyna_2.jpg"
+},
+"pfl/weissdorn-bluete": {
+"f": "img/pfl/weissdorn-bluete.jpg",
+"t": "File:Cetonia aurata on Crataegus monogyna (head).jpg",
+"a": "Hans Hillewaert",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ACetonia_aurata_on_Crataegus_monogyna_%28head%29.jpg"
+},
+"pfl/weissdorn-frucht": {
+"f": "img/pfl/weissdorn-frucht.jpg",
+"t": "File:Atlas roslin pl Głóg jednoszyjkowy 10456 6783.jpg",
+"a": "Łukasz Tkaczyk",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAtlas_roslin_pl_G%C5%82%C3%B3g_jednoszyjkowy_10456_6783.jpg"
+},
+"pfl/weissdorn-weitere": {
+"f": "img/pfl/weissdorn-weitere.jpg",
+"t": "File:(ms) Crataegus monogyna 11.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Crataegus_monogyna_11.jpg"
+},
+"pfl/hundsrose": {
+"f": "img/pfl/hundsrose.jpg",
+"t": "File:Rosa canina 001.JPG",
+"a": "H. Zell",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ARosa_canina_001.JPG"
+},
+"pfl/hundsrose-blatt": {
+"f": "img/pfl/hundsrose-blatt.jpg",
+"t": "File:\"После утреннего дождя\".jpg",
+"a": "Stranger",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%22%D0%9F%D0%BE%D1%81%D0%BB%D0%B5_%D1%83%D1%82%D1%80%D0%B5%D0%BD%D0%BD%D0%B5%D0%B3%D0%BE_%D0%B4%D0%BE%D0%B6%D0%B4%D1%8F%22.jpg"
+},
+"pfl/hundsrose-bluete": {
+"f": "img/pfl/hundsrose-bluete.jpg",
+"t": "File:Rosa canina in Donetsk.jpg",
+"a": "Andrey Butko",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ARosa_canina_in_Donetsk.jpg"
+},
+"pfl/hundsrose-frucht": {
+"f": "img/pfl/hundsrose-frucht.jpg",
+"t": "File:2016-11-09 15-47-33 Nikon JH.jpg",
+"a": "Juhele_CZ",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A2016-11-09_15-47-33_Nikon_JH.jpg"
+},
+"pfl/hundsrose-weitere": {
+"f": "img/pfl/hundsrose-weitere.jpg",
+"t": "File:Prickles and bark - Rosa canina.JPG",
+"a": "Rosser1954",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3APrickles_and_bark_-_Rosa_canina.JPG"
+},
+"pfl/alpenhagrose": {
+"f": "img/pfl/alpenhagrose.jpg",
+"t": "File:Rosa pendulina - img 17733.jpg",
+"a": "Pmau",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ARosa_pendulina_-_img_17733.jpg"
+},
+"pfl/alpenhagrose-bluete": {
+"f": "img/pfl/alpenhagrose-bluete.jpg",
+"t": "File:Alpine Rose (Rosa pendulina) (30069471547).jpg",
+"a": "gailhampshire",
+"l": "CC BY 2.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAlpine_Rose_%28Rosa_pendulina%29_%2830069471547%29.jpg"
+},
+"pfl/alpenhagrose-frucht": {
+"f": "img/pfl/alpenhagrose-frucht.jpg",
+"t": "File:Rosa pendulina kz09.jpg",
+"a": "Krzysztof Ziarnek (Kenraiz)",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ARosa_pendulina_kz09.jpg"
+},
+"pfl/roterholunder": {
+"f": "img/pfl/roterholunder.jpg",
+"t": "File:20170610Sambucus racemosa6.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20170610Sambucus_racemosa6.jpg"
+},
+"pfl/roterholunder-blatt": {
+"f": "img/pfl/roterholunder-blatt.jpg",
+"t": "File:20170921Sambucus racemosa1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20170921Sambucus_racemosa1.jpg"
+},
+"pfl/roterholunder-bluete": {
+"f": "img/pfl/roterholunder-bluete.jpg",
+"t": "File:Bez červený - květ.JPG",
+"a": "Dendrofil",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ABez_%C4%8Derven%C3%BD_-_kv%C4%9Bt.JPG"
+},
+"pfl/roterholunder-frucht": {
+"f": "img/pfl/roterholunder-frucht.jpg",
+"t": "File:20160610Sambucus racemosa2.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20160610Sambucus_racemosa2.jpg"
+},
+"pfl/roterholunder-weitere": {
+"f": "img/pfl/roterholunder-weitere.jpg",
+"t": "File:Sambucus racemosa20100329 27.jpg",
+"a": "Bff",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ASambucus_racemosa20100329_27.jpg"
+},
+"pfl/pfaffenhuetchen": {
+"f": "img/pfl/pfaffenhuetchen.jpg",
+"t": "File:City of Vienna,Austria in 2019.34.jpg",
+"a": "CAPTAIN RAJU",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ACity_of_Vienna%2CAustria_in_2019.34.jpg"
+},
+"pfl/pfaffenhuetchen-blatt": {
+"f": "img/pfl/pfaffenhuetchen-blatt.jpg",
+"t": "File:(ms) Euonymus europaeus 2.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Euonymus_europaeus_2.jpg"
+},
+"pfl/pfaffenhuetchen-bluete": {
+"f": "img/pfl/pfaffenhuetchen-bluete.jpg",
+"t": "File:Euonymus europaeus JRVdH 05.jpg",
+"a": "Cephas",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AEuonymus_europaeus_JRVdH_05.jpg"
+},
+"pfl/pfaffenhuetchen-frucht": {
+"f": "img/pfl/pfaffenhuetchen-frucht.jpg",
+"t": "File:(ms) Euonymus europaeus 10.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Euonymus_europaeus_10.jpg"
+},
+"pfl/pfaffenhuetchen-weitere": {
+"f": "img/pfl/pfaffenhuetchen-weitere.jpg",
+"t": "File:(ms) Euonymus europaeus 13.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Euonymus_europaeus_13.jpg"
+},
+"pfl/hartriegel": {
+"f": "img/pfl/hartriegel.jpg",
+"t": "File:20140517Cornus sanguinea1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140517Cornus_sanguinea1.jpg"
+},
+"pfl/hartriegel-blatt": {
+"f": "img/pfl/hartriegel-blatt.jpg",
+"t": "File:20140407Cornus sanguinea2.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140407Cornus_sanguinea2.jpg"
+},
+"pfl/hartriegel-bluete": {
+"f": "img/pfl/hartriegel-bluete.jpg",
+"t": "File:20170522Cornus sanguinea1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20170522Cornus_sanguinea1.jpg"
+},
+"pfl/hartriegel-frucht": {
+"f": "img/pfl/hartriegel-frucht.jpg",
+"t": "File:20220726 Cornus sanguinea.jpg",
+"a": "Flocci Nivis",
+"l": "CC BY 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20220726_Cornus_sanguinea.jpg"
+},
+"pfl/hartriegel-weitere": {
+"f": "img/pfl/hartriegel-weitere.jpg",
+"t": "File:20140216Hartriegel Neulussheim3.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140216Hartriegel_Neulussheim3.jpg"
+},
+"pfl/schneeball": {
+"f": "img/pfl/schneeball.jpg",
+"t": "File:20130817Viburnum opulus1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20130817Viburnum_opulus1.jpg"
+},
+"pfl/schneeball-blatt": {
+"f": "img/pfl/schneeball-blatt.jpg",
+"t": "File:(ms) Viburnum opulus 2.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Viburnum_opulus_2.jpg"
+},
+"pfl/schneeball-bluete": {
+"f": "img/pfl/schneeball-bluete.jpg",
+"t": "File:(ms) Viburnum opulus 1.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Viburnum_opulus_1.jpg"
+},
+"pfl/schneeball-frucht": {
+"f": "img/pfl/schneeball-frucht.jpg",
+"t": "File:20160718Viburnum opulus1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20160718Viburnum_opulus1.jpg"
+},
+"pfl/schneeball-weitere": {
+"f": "img/pfl/schneeball-weitere.jpg",
+"t": "File:(ms) Viburnum opulus 10.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Viburnum_opulus_10.jpg"
+},
+"pfl/wollschneeball": {
+"f": "img/pfl/wollschneeball.jpg",
+"t": "File:(ms) Viburnum lantana 10.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Viburnum_lantana_10.jpg"
+},
+"pfl/wollschneeball-blatt": {
+"f": "img/pfl/wollschneeball-blatt.jpg",
+"t": "File:20140605Viburnum lantana1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140605Viburnum_lantana1.jpg"
+},
+"pfl/wollschneeball-bluete": {
+"f": "img/pfl/wollschneeball-bluete.jpg",
+"t": "File:20140405Viburnum lantana1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140405Viburnum_lantana1.jpg"
+},
+"pfl/wollschneeball-frucht": {
+"f": "img/pfl/wollschneeball-frucht.jpg",
+"t": "File:20140605Viburnum lantana2.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140605Viburnum_lantana2.jpg"
+},
+"pfl/wollschneeball-weitere": {
+"f": "img/pfl/wollschneeball-weitere.jpg",
+"t": "File:20140216Viburnum lantana2.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140216Viburnum_lantana2.jpg"
+},
+"pfl/heckenkirsche": {
+"f": "img/pfl/heckenkirsche.jpg",
+"t": "File:Arbuste caduque en forêt de pins sylvestres.jpg",
+"a": "74laprune",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AArbuste_caduque_en_for%C3%AAt_de_pins_sylvestres.jpg"
+},
+"pfl/alpenheckenkirsche-frucht": {
+"f": "img/pfl/alpenheckenkirsche-frucht.jpg",
+"t": "File:Alpen-Heckenkirsche (Lonicera alpigena).jpg",
+"a": "Heinz Staudacher",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAlpen-Heckenkirsche_%28Lonicera_alpigena%29.jpg"
+},
+"pfl/alpenheckenkirsche-bluete": {
+"f": "img/pfl/alpenheckenkirsche-bluete.jpg",
+"t": "File:Lonicera alpigena RF.jpg",
+"a": "Robert Flogaus-Faust",
+"l": "CC BY 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ALonicera_alpigena_RF.jpg"
+},
+"pfl/schwarzheckenkirsche-bluete": {
+"f": "img/pfl/schwarzheckenkirsche-bluete.jpg",
+"t": "File:1024 im Seebachtal-2919.jpg",
+"a": "Hedwig Storch",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A1024_im_Seebachtal-2919.jpg"
+},
+"pfl/liguster": {
+"f": "img/pfl/liguster.jpg",
+"t": "File:20200419Ligustrum vulgare.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20200419Ligustrum_vulgare.jpg"
+},
+"pfl/liguster-blatt": {
+"f": "img/pfl/liguster-blatt.jpg",
+"t": "File:(ms) Ligustrum vulgare 1.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Ligustrum_vulgare_1.jpg"
+},
+"pfl/liguster-bluete": {
+"f": "img/pfl/liguster-bluete.jpg",
+"t": "File:20170531Ligustrum vulgare1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20170531Ligustrum_vulgare1.jpg"
+},
+"pfl/liguster-frucht": {
+"f": "img/pfl/liguster-frucht.jpg",
+"t": "File:(ms) Ligustrum vulgare 10.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Ligustrum_vulgare_10.jpg"
+},
+"pfl/liguster-weitere": {
+"f": "img/pfl/liguster-weitere.jpg",
+"t": "File:Ligustrum vulgare sl2.jpg",
+"a": "Stefan.lefnaer",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ALigustrum_vulgare_sl2.jpg"
+},
+"pfl/faulbaum": {
+"f": "img/pfl/faulbaum.jpg",
+"t": "File:20180609Frangula alnus1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20180609Frangula_alnus1.jpg"
+},
+"pfl/faulbaum-blatt": {
+"f": "img/pfl/faulbaum-blatt.jpg",
+"t": "File:20150710Frangula alnus1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20150710Frangula_alnus1.jpg"
+},
+"pfl/faulbaum-bluete": {
+"f": "img/pfl/faulbaum-bluete.jpg",
+"t": "File:Frangula alnus (flowers).jpg",
+"a": "Hans Hillewaert",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AFrangula_alnus_%28flowers%29.jpg"
+},
+"pfl/faulbaum-frucht": {
+"f": "img/pfl/faulbaum-frucht.jpg",
+"t": "File:Frangula alnus (Alder buckthorn), ripening fruits-saatpilot.jpg",
+"a": "Steffen Bauer SaatPilot",
+"l": "CC BY 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AFrangula_alnus_%28Alder_buckthorn%29%2C_ripening_fruits-saatpilot.jpg"
+},
+"pfl/faulbaum-weitere": {
+"f": "img/pfl/faulbaum-weitere.jpg",
+"t": "File:Atlas roslin pl Kruszyna pospolita 4477 7007.jpg",
+"a": "Bob c",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAtlas_roslin_pl_Kruszyna_pospolita_4477_7007.jpg"
+},
+"pfl/kreuzdorn": {
+"f": "img/pfl/kreuzdorn.jpg",
+"t": "File:Common Buckthorn (Nerprun Cathartique) (Rhamnus cathartica) - Gatineau Park, Quebec 2026-09-01.jpg",
+"a": "Ryan Hodnett",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ACommon_Buckthorn_%28Nerprun_Cathartique%29_%28Rhamnus_cathartica%29_-_Gatineau_Park%2C_Quebec_2026-09-01.jpg"
+},
+"pfl/kreuzdorn-blatt": {
+"f": "img/pfl/kreuzdorn-blatt.jpg",
+"t": "File:Rhamnus cathartica 5456104.jpg",
+"a": "Leslie J. Mehrhoff (Bugwood.org)",
+"l": "CC BY 3.0 US",
+"u": "https://commons.wikimedia.org/wiki/File%3ARhamnus_cathartica_5456104.jpg"
+},
+"pfl/kreuzdorn-frucht": {
+"f": "img/pfl/kreuzdorn-frucht.jpg",
+"t": "File:Buckthorn (Rhamnus cathartica), fruit (19860624419) (cropped).jpg",
+"a": "AnemoneProjectors",
+"l": "CC BY-SA 2.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ABuckthorn_%28Rhamnus_cathartica%29%2C_fruit_%2819860624419%29_%28cropped%29.jpg"
+},
+"pfl/kreuzdorn-weitere": {
+"f": "img/pfl/kreuzdorn-weitere.jpg",
+"t": "File:Rhamnus cathartica 5456186.jpg",
+"a": "Leslie J. Mehrhoff (Bugwood.org)",
+"l": "CC BY 3.0 US",
+"u": "https://commons.wikimedia.org/wiki/File%3ARhamnus_cathartica_5456186.jpg"
+},
+"pfl/berberitze-blatt": {
+"f": "img/pfl/berberitze-blatt.jpg",
+"t": "File:Atlas roslin pl Berberys zwyczajny 7277 6463.jpg",
+"a": "Joanna Boisse",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAtlas_roslin_pl_Berberys_zwyczajny_7277_6463.jpg"
+},
+"pfl/berberitze-bluete": {
+"f": "img/pfl/berberitze-bluete.jpg",
+"t": "File:Berberis vulgaris 07.jpg",
+"a": "Roland.aprent",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ABerberis_vulgaris_07.jpg"
+},
+"pfl/berberitze-frucht": {
+"f": "img/pfl/berberitze-frucht.jpg",
+"t": "File:(ms) Berberis vulgaris 1.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Berberis_vulgaris_1.jpg"
+},
+"pfl/berberitze-weitere": {
+"f": "img/pfl/berberitze-weitere.jpg",
+"t": "File:Berberis vulgaris kz04.jpg",
+"a": "Krzysztof Ziarnek (Kenraiz)",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ABerberis_vulgaris_kz04.jpg"
+},
+"pfl/seidelbast": {
+"f": "img/pfl/seidelbast.jpg",
+"t": "File:Atlas roslin pl Wawrzynek wilczełyko 341 6832.jpg",
+"a": "Michał",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAtlas_roslin_pl_Wawrzynek_wilcze%C5%82yko_341_6832.jpg"
+},
+"pfl/seidelbast-blatt": {
+"f": "img/pfl/seidelbast-blatt.jpg",
+"t": "File:1024 Echter Seidelbast (Daphne mezereum)-2799.jpg",
+"a": "Hedwig Storch",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A1024_Echter_Seidelbast_%28Daphne_mezereum%29-2799.jpg"
+},
+"pfl/seidelbast-bluete": {
+"f": "img/pfl/seidelbast-bluete.jpg",
+"t": "File:Atlas roslin pl Wawrzynek wilczełyko 3462 6832.jpg",
+"a": "Joanna Boisse",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAtlas_roslin_pl_Wawrzynek_wilcze%C5%82yko_3462_6832.jpg"
+},
+"pfl/seidelbast-frucht": {
+"f": "img/pfl/seidelbast-frucht.jpg",
+"t": "File:Daphne mezereum o.JPG",
+"a": "Xemenendura",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ADaphne_mezereum_o.JPG"
+},
+"pfl/seidelbast-weitere": {
+"f": "img/pfl/seidelbast-weitere.jpg",
+"t": "File:Daphne mezereum sl23.jpg",
+"a": "Stefan.lefnaer",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ADaphne_mezereum_sl23.jpg"
+},
+"pfl/sanddorn": {
+"f": "img/pfl/sanddorn.jpg",
+"t": "File:DüneSanddorn.jpg",
+"a": "Denis Barthel",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AD%C3%BCneSanddorn.jpg"
+},
+"pfl/sanddorn-weitere": {
+"f": "img/pfl/sanddorn-weitere.jpg",
+"t": "File:20140216Hippophae rhamnoides04.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140216Hippophae_rhamnoides04.jpg"
+},
+"pfl/himbeere": {
+"f": "img/pfl/himbeere.jpg",
+"t": "File:20130710Rubus idaeus1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20130710Rubus_idaeus1.jpg"
+},
+"pfl/himbeere-bluete": {
+"f": "img/pfl/himbeere-bluete.jpg",
+"t": "File:Rubus idaeus 2 RF.jpg",
+"a": "Robert Flogaus-Faust",
+"l": "CC BY 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ARubus_idaeus_2_RF.jpg"
+},
+"pfl/alpenjohannisbeere": {
+"f": "img/pfl/alpenjohannisbeere.jpg",
+"t": "File:Ribes alpinum 2019-03-30 8384.jpg",
+"a": "Salicyna",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ARibes_alpinum_2019-03-30_8384.jpg"
+},
+"pfl/alpenjohannisbeere-bluete": {
+"f": "img/pfl/alpenjohannisbeere-bluete.jpg",
+"t": "File:Ribes alpinum 2016-04-19 7874.JPG",
+"a": "Salicyna",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ARibes_alpinum_2016-04-19_7874.JPG"
+},
+"pfl/alpenjohannisbeere-frucht": {
+"f": "img/pfl/alpenjohannisbeere-frucht.jpg",
+"t": "File:Ribes alpinum 2016-07-19 2766.jpg",
+"a": "Salicyna",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ARibes_alpinum_2016-07-19_2766.jpg"
+},
+"pfl/stachelbeere": {
+"f": "img/pfl/stachelbeere.jpg",
+"t": "File:20140326Ribes uva-crispa01.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140326Ribes_uva-crispa01.jpg"
+},
+"pfl/stachelbeere-blatt": {
+"f": "img/pfl/stachelbeere-blatt.jpg",
+"t": "File:Ribes uva-crispa in Cardaillac (5).jpg",
+"a": "Krzysztof Golik",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ARibes_uva-crispa_in_Cardaillac_%285%29.jpg"
+},
+"pfl/stachelbeere-bluete": {
+"f": "img/pfl/stachelbeere-bluete.jpg",
+"t": "File:20140326Ribes uva-crispa03.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140326Ribes_uva-crispa03.jpg"
+},
+"pfl/stachelbeere-frucht": {
+"f": "img/pfl/stachelbeere-frucht.jpg",
+"t": "File:Agrest - 2025.07.04.jpg",
+"a": "Aw58",
+"l": "CC BY 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAgrest_-_2025.07.04.jpg"
+},
+"pfl/winterlinde-bluete": {
+"f": "img/pfl/winterlinde-bluete.jpg",
+"t": "File:Lützschena, Lindenblüten.jpg",
+"a": "Dguendel",
+"l": "CC BY 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AL%C3%BCtzschena%2C_Lindenbl%C3%BCten.jpg"
+},
+"pfl/moorbirke": {
+"f": "img/pfl/moorbirke.jpg",
+"t": "File:Betula pubescens var. pubescens 2023-05-05 01.jpg",
+"a": "Agnieszka Kwiecień (Nova)",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ABetula_pubescens_var._pubescens_2023-05-05_01.jpg"
+},
+"pfl/salweide": {
+"f": "img/pfl/salweide.jpg",
+"t": "File:Ruhland, Birkenweg bei Rosa-Luxemburg-Str. 18, Sal-Weide, männliche Biüten am Zweig, Frühling, 02.jpg",
+"a": "Wilhelm Zimmerling PAR",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ARuhland%2C_Birkenweg_bei_Rosa-Luxemburg-Str._18%2C_Sal-Weide%2C_m%C3%A4nnliche_Bi%C3%BCten_am_Zweig%2C_Fr%C3%BChling%2C_02.jpg"
+},
+"pfl/wildbirne": {
+"f": "img/pfl/wildbirne.jpg",
+"t": "File:(ms) Pyrus pyraster 10.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Pyrus_pyraster_10.jpg"
+},
+"pfl/heckenkirsche-blatt": {
+"f": "img/pfl/heckenkirsche-blatt.jpg",
+"t": "File:20160322Lonicera xylosteum1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20160322Lonicera_xylosteum1.jpg"
+},
+"pfl/heckenkirsche-bluete": {
+"f": "img/pfl/heckenkirsche-bluete.jpg",
+"t": "File:(ms) Lonicera xylosteum 1.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Lonicera_xylosteum_1.jpg"
+},
+"pfl/heckenkirsche-frucht": {
+"f": "img/pfl/heckenkirsche-frucht.jpg",
+"t": "File:(ms) Lonicera xylosteum 5.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Lonicera_xylosteum_5.jpg"
+},
+"pfl/heckenkirsche-weitere": {
+"f": "img/pfl/heckenkirsche-weitere.jpg",
+"t": "File:20160112Lonicera xylosteum1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20160112Lonicera_xylosteum1.jpg"
+},
+"pfl/alpenheckenkirsche": {
+"f": "img/pfl/alpenheckenkirsche.jpg",
+"t": "File:Alpen-Heckenkirsche.jpg",
+"a": "Uwe Thobae",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAlpen-Heckenkirsche.jpg"
+},
+"pfl/alpenheckenkirsche-blatt": {
+"f": "img/pfl/alpenheckenkirsche-blatt.jpg",
+"t": "File:Lonicera alpigena 2015-07-28 5349.JPG",
+"a": "Salicyna",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ALonicera_alpigena_2015-07-28_5349.JPG"
+},
+"pfl/schwarzheckenkirsche": {
+"f": "img/pfl/schwarzheckenkirsche.jpg",
+"t": "File:Lonicera nigra (massif des Vosges).jpg",
+"a": "Florian Grossir",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ALonicera_nigra_%28massif_des_Vosges%29.jpg"
+},
+"pfl/schwarzheckenkirsche-blatt": {
+"f": "img/pfl/schwarzheckenkirsche-blatt.jpg",
+"t": "File:Lonicera nigra (Schwarz-Heckenkirsche) IMG 6308.JPG",
+"a": "HermannSchachner",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3ALonicera_nigra_%28Schwarz-Heckenkirsche%29_IMG_6308.JPG"
+},
+"pfl/schwarzheckenkirsche-frucht": {
+"f": "img/pfl/schwarzheckenkirsche-frucht.jpg",
+"t": "File:2018.06.21.-14-Weissensee-Alatsee-Fuessen--Schwarze Heckenkirsche.jpg",
+"a": "Andreas Eichler",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A2018.06.21.-14-Weissensee-Alatsee-Fuessen--Schwarze_Heckenkirsche.jpg"
+},
+"pfl/berberitze": {
+"f": "img/pfl/berberitze.jpg",
+"t": "File:Atlas roslin pl Berberys zwyczajny 10824 6463.jpg",
+"a": "Kuba Korn",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAtlas_roslin_pl_Berberys_zwyczajny_10824_6463.jpg"
+},
+"pfl/sanddorn-blatt": {
+"f": "img/pfl/sanddorn-blatt.jpg",
+"t": "File:20150420Hippophae rhamnoides2.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20150420Hippophae_rhamnoides2.jpg"
+},
+"pfl/sanddorn-bluete": {
+"f": "img/pfl/sanddorn-bluete.jpg",
+"t": "File:20140318Hippophae rhamnoides3.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140318Hippophae_rhamnoides3.jpg"
+},
+"pfl/sanddorn-frucht": {
+"f": "img/pfl/sanddorn-frucht.jpg",
+"t": "File:20140728Hippophae rhamnoides1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140728Hippophae_rhamnoides1.jpg"
+},
+"pfl/alpenjohannisbeere-blatt": {
+"f": "img/pfl/alpenjohannisbeere-blatt.jpg",
+"t": "File:Ribes alpinum 2019-03-30 8432.jpg",
+"a": "Salicyna",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ARibes_alpinum_2019-03-30_8432.jpg"
+},
+"pfl/alpenjohannisbeere-weitere": {
+"f": "img/pfl/alpenjohannisbeere-weitere.jpg",
+"t": "File:Ribes alpinum 2019-03-30 8429.jpg",
+"a": "Salicyna",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ARibes_alpinum_2019-03-30_8429.jpg"
+},
+"pfl/purpurweide": {
+"f": "img/pfl/purpurweide.jpg",
+"t": "File:20150309Salix purpurea1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20150309Salix_purpurea1.jpg"
+},
+"pfl/purpurweide-bluete": {
+"f": "img/pfl/purpurweide-bluete.jpg",
+"t": "File:20150317Salix purpurea2.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20150317Salix_purpurea2.jpg"
+},
+"pfl/purpurweide-weitere": {
+"f": "img/pfl/purpurweide-weitere.jpg",
+"t": "File:Salix purpurea buds1.jpg",
+"a": "MurielBendel",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ASalix_purpurea_buds1.jpg"
+},
+"pfl/lavendelweide": {
+"f": "img/pfl/lavendelweide.jpg",
+"t": "File:20190328 Salix eleagnos1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20190328_Salix_eleagnos1.jpg"
+},
+"pfl/lavendelweide-blatt": {
+"f": "img/pfl/lavendelweide-blatt.jpg",
+"t": "File:Salix eleagnos 01 by-dpc.jpg",
+"a": "David Perez",
+"l": "CC BY 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ASalix_eleagnos_01_by-dpc.jpg"
+},
+"pfl/lavendelweide-weitere": {
+"f": "img/pfl/lavendelweide-weitere.jpg",
+"t": "File:20190328 Salix eleagnos4.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20190328_Salix_eleagnos4.jpg"
+},
+"pfl/grauweide": {
+"f": "img/pfl/grauweide.jpg",
+"t": "File:20160219Salix cinerea1.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20160219Salix_cinerea1.jpg"
+},
+"pfl/grauweide-blatt": {
+"f": "img/pfl/grauweide-blatt.jpg",
+"t": "File:20160825Salix cinerea2.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20160825Salix_cinerea2.jpg"
+},
+"pfl/grauweide-bluete": {
+"f": "img/pfl/grauweide-bluete.jpg",
+"t": "File:20170314Salix cinerea3.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20170314Salix_cinerea3.jpg"
+},
+"pfl/grauweide-frucht": {
+"f": "img/pfl/grauweide-frucht.jpg",
+"t": "File:20150428Salix cinerea06.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20150428Salix_cinerea06.jpg"
+},
+"pfl/grauweide-weitere": {
+"f": "img/pfl/grauweide-weitere.jpg",
+"t": "File:20150312Salix cinerea02.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20150312Salix_cinerea02.jpg"
+},
+"pfl/felsenbirne": {
+"f": "img/pfl/felsenbirne.jpg",
+"t": "File:Amelanchier ovalis aux bourgeons débourrés.jpg",
+"a": "Adrien BENOIT à la GUILLAUME",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAmelanchier_ovalis_aux_bourgeons_d%C3%A9bourr%C3%A9s.jpg"
+},
+"pfl/felsenbirne-blatt": {
+"f": "img/pfl/felsenbirne-blatt.jpg",
+"t": "File:Amelanchier ovalis 2601.jpg",
+"a": "Balles2601",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAmelanchier_ovalis_2601.jpg"
+},
+"pfl/felsenbirne-bluete": {
+"f": "img/pfl/felsenbirne-bluete.jpg",
+"t": "File:Amelanchier ovalis (5650554609).jpg",
+"a": "Joan Simon",
+"l": "CC BY-SA 2.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAmelanchier_ovalis_%285650554609%29.jpg"
+},
+"pfl/felsenbirne-frucht": {
+"f": "img/pfl/felsenbirne-frucht.jpg",
+"t": "File:AMELANCHIER OVALIS - BÒFIA - IB-350 (Corner).JPG",
+"a": "Isidre blanc",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAMELANCHIER_OVALIS_-_B%C3%92FIA_-_IB-350_%28Corner%29.JPG"
+},
+"pfl/felsenbirne-weitere": {
+"f": "img/pfl/felsenbirne-weitere.jpg",
+"t": "File:Amelanchier ovalis (bourgeon fleur).jpg",
+"a": "Adrien BENOIT à la GUILLAUME",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAmelanchier_ovalis_%28bourgeon_fleur%29.jpg"
+},
+"pfl/wacholder": {
+"f": "img/pfl/wacholder.jpg",
+"t": "File:1 Belzec. Jałowiec pospolity o obw 92 cm. Pomnik przyrody.jpg",
+"a": "Komkomko",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A1_Belzec._Ja%C5%82owiec_pospolity_o_obw_92_cm._Pomnik_przyrody.jpg"
+},
+"pfl/wacholder-blatt": {
+"f": "img/pfl/wacholder-blatt.jpg",
+"t": "File:Atlas roslin pl Jałowiec pospolity 11475 7239.jpg",
+"a": "Joanna Boisse",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAtlas_roslin_pl_Ja%C5%82owiec_pospolity_11475_7239.jpg"
+},
+"pfl/wacholder-frucht": {
+"f": "img/pfl/wacholder-frucht.jpg",
+"t": "File:Common Juniper (Juniperus communis) - Sandnes, Norway 2021-08-02.jpg",
+"a": "Ryan Hodnett",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ACommon_Juniper_%28Juniperus_communis%29_-_Sandnes%2C_Norway_2021-08-02.jpg"
+},
+"pfl/wacholder-weitere": {
+"f": "img/pfl/wacholder-weitere.jpg",
+"t": "File:2017-07-15 (046) Juniperus communis subsp. alpina (Zwerg-Wacholder) at Matrei in Osttirol.jpg",
+"a": "GT1976",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A2017-07-15_%28046%29_Juniperus_communis_subsp._alpina_%28Zwerg-Wacholder%29_at_Matrei_in_Osttirol.jpg"
+},
+"pfl/alpenrose": {
+"f": "img/pfl/alpenrose.jpg",
+"t": "File:0 Rhododendron ferrugineum - Vallorcine (3).JPG",
+"a": "Jean-Pol GRANDMONT",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A0_Rhododendron_ferrugineum_-_Vallorcine_%283%29.JPG"
+},
+"pfl/alpenrose-blatt": {
+"f": "img/pfl/alpenrose-blatt.jpg",
+"t": "File:Rhododendron ferrugineum leaves.JPG",
+"a": "Der Messer",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ARhododendron_ferrugineum_leaves.JPG"
+},
+"pfl/alpenrose-bluete": {
+"f": "img/pfl/alpenrose-bluete.jpg",
+"t": "File:Alpenrose (Rhododendron ferrugineum) (8337455553).jpg",
+"a": "Bernard DUPONT",
+"l": "CC BY-SA 2.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAlpenrose_%28Rhododendron_ferrugineum%29_%288337455553%29.jpg"
+},
+"pfl/alpenrose-weitere": {
+"f": "img/pfl/alpenrose-weitere.jpg",
+"t": "File:Alpenrose (Rhododendron ferrugineum) (9137159818).jpg",
+"a": "Bernard DUPONT",
+"l": "CC BY-SA 2.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAlpenrose_%28Rhododendron_ferrugineum%29_%289137159818%29.jpg"
+},
+"pfl/almrausch": {
+"f": "img/pfl/almrausch.jpg",
+"t": "File:0 Rhododendron hirsutum - Samoëns (2).JPG",
+"a": "Jean-Pol GRANDMONT",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A0_Rhododendron_hirsutum_-_Samo%C3%ABns_%282%29.JPG"
+},
+"pfl/almrausch-bluete": {
+"f": "img/pfl/almrausch-bluete.jpg",
+"t": "File:2017-07-22 (16) Rhododendron hirsutum (Hairy Alpenrose) at Dürrenstein (Ybbstaler Alpen).jpg",
+"a": "GT1976",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A2017-07-22_%2816%29_Rhododendron_hirsutum_%28Hairy_Alpenrose%29_at_D%C3%BCrrenstein_%28Ybbstaler_Alpen%29.jpg"
+},
+"pfl/besenheide": {
+"f": "img/pfl/besenheide.jpg",
+"t": "File:Kempense Meren - Flore.JPG",
+"a": "Arnaud FRANOUX",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AKempense_Meren_-_Flore.JPG"
+},
+"pfl/besenheide-blatt": {
+"f": "img/pfl/besenheide-blatt.jpg",
+"t": "File:Calluna vulgaris kz3.JPG",
+"a": "Krzysztof Ziarnek (Kenraiz)",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ACalluna_vulgaris_kz3.JPG"
+},
+"pfl/besenheide-bluete": {
+"f": "img/pfl/besenheide-bluete.jpg",
+"t": "File:20140822Calluna vulgaris2.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140822Calluna_vulgaris2.jpg"
+},
+"pfl/besenheide-frucht": {
+"f": "img/pfl/besenheide-frucht.jpg",
+"t": "File:Calluna vulgaris 176041267.jpg",
+"a": "Michel Langeveld",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ACalluna_vulgaris_176041267.jpg"
+},
+"pfl/besenheide-weitere": {
+"f": "img/pfl/besenheide-weitere.jpg",
+"t": "File:Calluna vulgaris kz29.jpg",
+"a": "Krzysztof Ziarnek (Kenraiz)",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ACalluna_vulgaris_kz29.jpg"
+},
+"pfl/schneeheide": {
+"f": "img/pfl/schneeheide.jpg",
+"t": "File:0870Ga. Эрика румяная.jpg",
+"a": "Александровы АГ",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A0870Ga._%D0%AD%D1%80%D0%B8%D0%BA%D0%B0_%D1%80%D1%83%D0%BC%D1%8F%D0%BD%D0%B0%D1%8F.jpg"
+},
+"pfl/schneeheide-bluete": {
+"f": "img/pfl/schneeheide-bluete.jpg",
+"t": "File:20200207Erica carnea02.jpg",
+"a": "Flocci Nivis",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20200207Erica_carnea02.jpg"
+},
+"pfl/preiselbeere": {
+"f": "img/pfl/preiselbeere.jpg",
+"t": "File:2006-11-28Vaccinium 02-02.JPG",
+"a": "Wildfeuer",
+"l": "CC BY 2.5",
+"u": "https://commons.wikimedia.org/wiki/File%3A2006-11-28Vaccinium_02-02.JPG"
+},
+"pfl/preiselbeere-blatt": {
+"f": "img/pfl/preiselbeere-blatt.jpg",
+"t": "File:Vaccinium vitis-idaea 15-p.bot-vacci.vitida-07.jpg",
+"a": "Gilles Ayotte",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AVaccinium_vitis-idaea_15-p.bot-vacci.vitida-07.jpg"
+},
+"pfl/preiselbeere-bluete": {
+"f": "img/pfl/preiselbeere-bluete.jpg",
+"t": "File:Bergianska trädgården september 2021 DSCN7141.jpg",
+"a": "Zquid",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ABergianska_tr%C3%A4dg%C3%A5rden_september_2021_DSCN7141.jpg"
+},
+"pfl/preiselbeere-frucht": {
+"f": "img/pfl/preiselbeere-frucht.jpg",
+"t": "File:Cowberries in Switzerland.jpg",
+"a": "Tiia Monto",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ACowberries_in_Switzerland.jpg"
+},
+"pfl/rauschbeere": {
+"f": "img/pfl/rauschbeere.jpg",
+"t": "File:Atlas roslin pl Borówka bagienna 5062 8146.jpg",
+"a": "Joanna Boisse",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAtlas_roslin_pl_Bor%C3%B3wka_bagienna_5062_8146.jpg"
+},
+"pfl/rauschbeere-blatt": {
+"f": "img/pfl/rauschbeere-blatt.jpg",
+"t": "File:Vaccinium uliginosum - leaves.jpg",
+"a": "Bartosz Cuber",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AVaccinium_uliginosum_-_leaves.jpg"
+},
+"pfl/rauschbeere-bluete": {
+"f": "img/pfl/rauschbeere-bluete.jpg",
+"t": "File:Vaccinium uliginosum (flower).JPG",
+"a": "Alpsdake",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AVaccinium_uliginosum_%28flower%29.JPG"
+},
+"pfl/rauschbeere-frucht": {
+"f": "img/pfl/rauschbeere-frucht.jpg",
+"t": "File:Vaccinium uliginosum fruits 2pl.jpg",
+"a": "Pleple2000",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AVaccinium_uliginosum_fruits_2pl.jpg"
+},
+"pfl/kraehenbeere": {
+"f": "img/pfl/kraehenbeere.jpg",
+"t": "File:De associatie van kraaihei en gewone dophei (Empetro-Ericetum), met gewone dophei in bloei.jpg",
+"a": "Industrees",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3ADe_associatie_van_kraaihei_en_gewone_dophei_%28Empetro-Ericetum%29%2C_met_gewone_dophei_in_bloei.jpg"
+},
+"pfl/kraehenbeere-blatt": {
+"f": "img/pfl/kraehenbeere-blatt.jpg",
+"t": "File:Empetrum nigrum kz60.jpg",
+"a": "Krzysztof Ziarnek (Kenraiz)",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AEmpetrum_nigrum_kz60.jpg"
+},
+"pfl/kraehenbeere-bluete": {
+"f": "img/pfl/kraehenbeere-bluete.jpg",
+"t": "File:Empetrum nigrum kz63.jpg",
+"a": "Krzysztof Ziarnek (Kenraiz)",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AEmpetrum_nigrum_kz63.jpg"
+},
+"pfl/kraehenbeere-frucht": {
+"f": "img/pfl/kraehenbeere-frucht.jpg",
+"t": "File:Arctic blackberries (Empetrum nigrum) grow on stems that look a little like miniature evergreen trees. Crowberries are the (c50f3272-1dd8-b71c-07aa-5d34615fd37d).jpg",
+"a": "NPS Photo",
+"l": "Public domain",
+"u": "https://commons.wikimedia.org/wiki/File%3AArctic_blackberries_%28Empetrum_nigrum%29_grow_on_stems_that_look_a_little_like_miniature_evergreen_trees._Crowberries_are_the_%28c50f3272-1dd8-b71c-07aa-5d34615fd37d%29.jpg"
+},
+"pfl/baerentraube": {
+"f": "img/pfl/baerentraube.jpg",
+"t": "File:Alto Tajo 1974 25.jpg",
+"a": "LBM1948",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAlto_Tajo_1974_25.jpg"
+},
+"pfl/baerentraube-blatt": {
+"f": "img/pfl/baerentraube-blatt.jpg",
+"t": "File:Common bearberry (\"Kinnikinnick\", Arctostaphylos uva-ursi) - fruits and leaves.JPG",
+"a": "Jesse Taylor",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ACommon_bearberry_%28%22Kinnikinnick%22%2C_Arctostaphylos_uva-ursi%29_-_fruits_and_leaves.JPG"
+},
+"pfl/baerentraube-bluete": {
+"f": "img/pfl/baerentraube-bluete.jpg",
+"t": "File:Arctostaphylos uva-ursi 38450.JPG",
+"a": "Walter Siegmund",
+"l": "CC BY 2.5",
+"u": "https://commons.wikimedia.org/wiki/File%3AArctostaphylos_uva-ursi_38450.JPG"
+},
+"pfl/baerentraube-frucht": {
+"f": "img/pfl/baerentraube-frucht.jpg",
+"t": "File:ARCTOSTAPHYLOS UVA-URSI - CADINDELL - IB-414 (Boixerola).JPG",
+"a": "Isidre blanc",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AARCTOSTAPHYLOS_UVA-URSI_-_CADINDELL_-_IB-414_%28Boixerola%29.JPG"
+},
+"pfl/baerentraube-weitere": {
+"f": "img/pfl/baerentraube-weitere.jpg",
+"t": "File:ARCTOSTAPHYLOS UVA-URSI - BÒFIA - IB-957 (Boixerola).JPG",
+"a": "Isidre blanc",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AARCTOSTAPHYLOS_UVA-URSI_-_B%C3%92FIA_-_IB-957_%28Boixerola%29.JPG"
+},
+"pfl/silberwurz": {
+"f": "img/pfl/silberwurz.jpg",
+"t": "File:Dryade à 8 pétales (feuilles et fruits) dans le Dévoluy.jpg",
+"a": "Awkiku",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ADryade_%C3%A0_8_p%C3%A9tales_%28feuilles_et_fruits%29_dans_le_D%C3%A9voluy.jpg"
+},
+"pfl/silberwurz-blatt": {
+"f": "img/pfl/silberwurz-blatt.jpg",
+"t": "File:Dryas octopetala 2016-05-31 2118.jpg",
+"a": "Salicyna",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ADryas_octopetala_2016-05-31_2118.jpg"
+},
+"pfl/silberwurz-bluete": {
+"f": "img/pfl/silberwurz-bluete.jpg",
+"t": "File:2018.06.22.-05-Weissenbach am Lech--Weisse Silberwurz.jpg",
+"a": "Andreas Eichler",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A2018.06.22.-05-Weissenbach_am_Lech--Weisse_Silberwurz.jpg"
+},
+"pfl/silberwurz-frucht": {
+"f": "img/pfl/silberwurz-frucht.jpg",
+"t": "File:Arosa - plant 3.jpg",
+"a": "Tiia Monto",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AArosa_-_plant_3.jpg"
+},
+"pfl/silberwurz-weitere": {
+"f": "img/pfl/silberwurz-weitere.jpg",
+"t": "File:Dryas octopetala on solifluction leg P. Cikovac Mt Orjen Montenegro.jpg",
+"a": "P.Cikovac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ADryas_octopetala_on_solifluction_leg_P._Cikovac_Mt_Orjen_Montenegro.jpg"
+},
+"pfl/efeu": {
+"f": "img/pfl/efeu.jpg",
+"t": "File:(ms) Hedera helix 5.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Hedera_helix_5.jpg"
+},
+"pfl/efeu-blatt": {
+"f": "img/pfl/efeu-blatt.jpg",
+"t": "File:(ms) Hedera helix 1.jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Hedera_helix_1.jpg"
+},
+"pfl/efeu-bluete": {
+"f": "img/pfl/efeu-bluete.jpg",
+"t": "File:20121015Hedera helix3.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20121015Hedera_helix3.jpg"
+},
+"pfl/efeu-frucht": {
+"f": "img/pfl/efeu-frucht.jpg",
+"t": "File:(ms) Hedera helix 3 (cropped).jpg",
+"a": "Hladac",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%28ms%29_Hedera_helix_3_%28cropped%29.jpg"
+},
+"pfl/efeu-weitere": {
+"f": "img/pfl/efeu-weitere.jpg",
+"t": "File:20140227Hedera helix08.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20140227Hedera_helix08.jpg"
+},
+"pfl/waldrebe": {
+"f": "img/pfl/waldrebe.jpg",
+"t": "File:20130817Clematis Sambucus.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20130817Clematis_Sambucus.jpg"
+},
+"pfl/waldrebe-blatt": {
+"f": "img/pfl/waldrebe-blatt.jpg",
+"t": "File:Ranuncolaceae - Clematis vitalba-3.JPG",
+"a": "Hectonichus",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ARanuncolaceae_-_Clematis_vitalba-3.JPG"
+},
+"pfl/waldrebe-bluete": {
+"f": "img/pfl/waldrebe-bluete.jpg",
+"t": "File:20180725Clematis vitalba.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20180725Clematis_vitalba.jpg"
+},
+"pfl/waldrebe-frucht": {
+"f": "img/pfl/waldrebe-frucht.jpg",
+"t": "File:20180826Clematis vitalba3.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20180826Clematis_vitalba3.jpg"
+},
+"pfl/waldrebe-weitere": {
+"f": "img/pfl/waldrebe-weitere.jpg",
+"t": "File:20150104Clematis vitalba3.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20150104Clematis_vitalba3.jpg"
 }
 };

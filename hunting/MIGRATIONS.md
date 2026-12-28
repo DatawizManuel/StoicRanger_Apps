@@ -5,3 +5,5 @@
   Version öffnen nur lesend.
 - **0.1.1**: Format 1 unverändert, keine Migration.
 - **0.1.2**: Format 1 unverändert, keine Migration.
+- **0.1.3**: Format 1 unverändert. Neues Feld `set.off` (Liste von {from, to, note}); fehlt es, wird beim Laden eine
+  leere Liste ergänzt (nur hinzufügen, nichts gelöscht).
