@@ -538,7 +538,7 @@
       h += '<div class="chips">' + P.life.map(l => '<span class="chip" style="cursor:default">' + esc(l) + '</span>').join('') + '</div>';
     }
     h += h2('Merkmale', 'Foto antippen');
-    h += '<div class="feats">' + H.PLANT_FEATS.map(ft => { const pid = D.pphotos[it[0] + '-' + ft[0]]; return '<div class="feat"><button type="button" class="ph"' + A('plPhoto', it[0] + '-' + ft[0]) + '>' + (pid ? '<img src="' + esc(photoSrc(pid)) + '" alt="' + esc(ft[1]) + '">' : '+ eigenes Foto') + '</button><div class="tx"><b>' + ft[1] + '</b>' + (P ? esc(P[ft[0]]) : '') + '</div></div>'; }).join('') + '</div>';
+    h += '<div class="feats">' + H.PLANT_FEATS.map(ft => { const pid = D.pphotos[it[0] + '-' + ft[0]], fp = photoOf('pfl', it[0] + '-' + ft[0]); return '<div class="feat"><button type="button" class="ph"' + A('plPhoto', it[0] + '-' + ft[0]) + '>' + (pid ? '<img src="' + esc(photoSrc(pid)) + '" alt="' + esc(ft[1]) + '">' : fp ? '<img src="' + esc(fp.f) + '" alt="' + esc(ft[1]) + '">' : '+ eigenes Foto') + '</button><div class="tx"><b>' + ft[1] + '</b>' + (P ? esc(P[ft[0]]) : '') + (fp && !pid ? '<span class="tiny mu" style="display:block">Foto: ' + esc(fp.a) + ', ' + esc(fp.l) + '</span>' : '') + '</div></div>'; }).join('') + '</div>';
     if (P) { h += h2('Beschreibung') + '<p>' + esc(P.besch) + '</p>' + h2('Verbreitung') + '<p>' + esc(P.verb) + '</p>' + h2('Wild und Wildschaden') + '<p>' + esc(P.wild) + '</p>'; }
     else h += '<p class="mu">Der Steckbrief mit Wurzeltyp, Beschreibung und Verbreitung folgt in einer der nächsten Versionen.</p>';
     return h;
@@ -639,7 +639,7 @@
     h += '<p class="small">Gesetze: Rechtsinformationssystem des Bundes (ris.bka.gv.at), Fassung vom 28.12.2026: Vorarlberger Jagdgesetz, Jagdverordnung, Gesetz über Naturschutz und Landschaftsentwicklung, Waffengesetz 1996, Tierschutzgesetz. Gesetzestexte sind frei (§ 7 Urheberrechtsgesetz). Verbindlich ist nur das RIS.</p>';
     h += '<p class="small">Prüfungstermine und Schießnachweis: Vorarlberger Jägerschaft (vjagd.at). Karten, Steckbriefe und Kurzfassungen: eigene Texte als Lernhilfe, ohne Gewähr. Der Ordner „Wildes Vorarlberg“ ist nicht in der App; nur seine Kapitelnamen für deinen Leseplan.</p>';
     h += h2('Fotos', Object.keys(PH).length + ' von Wikimedia Commons');
-    Object.keys(PH).forEach(k => { const p = PH[k], it = (findSpecies(k.split('/')[1]) || findPlant(k.split('/')[1]) || { it: [0, k] }).it; h += '<p class="tiny"><b>' + esc(it[1]) + '</b>: ' + esc(p.a) + ', ' + esc(p.l) + ', <a href="' + esc(p.u) + '">' + esc(p.t) + '</a></p>'; });
+    Object.keys(PH).forEach(k => { const p = PH[k], kk = k.split('/')[1].split('-'), it = (findSpecies(kk[0]) || findPlant(kk[0]) || { it: [0, k] }).it, ft = kk[1] ? H.PLANT_FEATS.find(x => x[0] === kk[1]) : null; h += '<p class="tiny"><b>' + esc(it[1]) + (ft ? ' (' + ft[1] + ')' : '') + '</b>: ' + esc(p.a) + ', ' + esc(p.l) + ', <a href="' + esc(p.u) + '">' + esc(p.t) + '</a></p>'; });
     h += h2('Schriften') + '<p class="tiny">Barlow und JetBrains Mono, SIL Open Font License. Excel: SheetJS Community Edition, Apache 2.0.</p>';
     if (N && N.backLog) h += h2('Zurück-Taste (Fehlersuche)') + '<pre class="tiny mono" style="white-space:pre-wrap">' + esc(N.backLog()) + '</pre>';
     return h;

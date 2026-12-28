@@ -1,17 +1,482 @@
 {
- "wild/rot": ["File:Red Deer Cervus Elaphus in Richmond Park 2024 02.jpg", "Julian Herzog", "CC BY 4.0"],
- "wild/gams": ["File:20170401 kozica Kończysty Wierch 5522.jpg", "Jakub Hałun", "CC BY-SA 4.0"],
- "wild/reh": ["File:Roe deer in woodland, France.jpg", "Clément Bardot", "CC BY-SA 4.0"],
- "wild/stein": ["File:Steinbock 14962940265.jpg", "Bernd Thaller", "CC BY-SA 3.0 AT"],
- "wild/schwarz": ["File:Bachyně.jpg", "Klara.vic", "CC BY-SA 4.0"],
- "wild/murmel": ["File:La sentinella della montagna 04.jpg", "Mairate eleonora", "CC BY-SA 4.0"],
- "wild/fuchs": ["File:Red fox (Vulpes vulpes crucigera) Skalnate Pleso 2.jpg", "Charles J. Sharp", "CC BY-SA 4.0"],
- "wild/dachs": ["File:European badger (Meles meles taxus) Drenthe.jpg", "Charles J. Sharp", "CC BY-SA 4.0"],
- "wild/feldhase": ["File:Lepus europaeus (Uitkerke).jpg", "Hans Hillewaert", "CC BY-SA 4.0"],
- "wild/schneehase": ["File:Lepus timidus 01.JPG", "H. Zell", "CC BY-SA 3.0"],
- "wild/marder": ["File:Stone marten (Martes foina) Drenthe.jpg", "Charles J. Sharp", "CC BY-SA 4.0"],
- "wild/auer": ["File:Auerhahn in den Heidelbeeren.jpg", "Zwerger-r-leben", "CC BY-SA 4.0"],
- "wild/birk": ["File:Black Grouse - Finland 050068 (15357063249) A.jpg", "Francesco Veronesi", "CC BY-SA 2.0"],
- "wild/schneehuhn": ["File:Alpenschneehuhn, Lagopus muta 1.JPG", "böhringer friedrich", "CC BY-SA 2.5"],
- "wild/ente": ["File:20130602 Anas platyrhynchos male 7466.jpg", "Jakub Hałun", "CC BY-SA 3.0"]
+ "wild/rot": [
+  "File:Red Deer Cervus Elaphus in Richmond Park 2024 02.jpg",
+  "Julian Herzog",
+  "CC BY 4.0"
+ ],
+ "wild/gams": [
+  "File:20170401 kozica Kończysty Wierch 5522.jpg",
+  "Jakub Hałun",
+  "CC BY-SA 4.0"
+ ],
+ "wild/reh": [
+  "File:Roe deer in woodland, France.jpg",
+  "Clément Bardot",
+  "CC BY-SA 4.0"
+ ],
+ "wild/stein": [
+  "File:Steinbock 14962940265.jpg",
+  "Bernd Thaller",
+  "CC BY-SA 3.0 AT"
+ ],
+ "wild/schwarz": [
+  "File:Bachyně.jpg",
+  "Klara.vic",
+  "CC BY-SA 4.0"
+ ],
+ "wild/murmel": [
+  "File:La sentinella della montagna 04.jpg",
+  "Mairate eleonora",
+  "CC BY-SA 4.0"
+ ],
+ "wild/fuchs": [
+  "File:Red fox (Vulpes vulpes crucigera) Skalnate Pleso 2.jpg",
+  "Charles J. Sharp",
+  "CC BY-SA 4.0"
+ ],
+ "wild/dachs": [
+  "File:European badger (Meles meles taxus) Drenthe.jpg",
+  "Charles J. Sharp",
+  "CC BY-SA 4.0"
+ ],
+ "wild/feldhase": [
+  "File:Lepus europaeus (Uitkerke).jpg",
+  "Hans Hillewaert",
+  "CC BY-SA 4.0"
+ ],
+ "wild/schneehase": [
+  "File:Lepus timidus 01.JPG",
+  "H. Zell",
+  "CC BY-SA 3.0"
+ ],
+ "wild/marder": [
+  "File:Stone marten (Martes foina) Drenthe.jpg",
+  "Charles J. Sharp",
+  "CC BY-SA 4.0"
+ ],
+ "wild/auer": [
+  "File:Auerhahn in den Heidelbeeren.jpg",
+  "Zwerger-r-leben",
+  "CC BY-SA 4.0"
+ ],
+ "wild/birk": [
+  "File:Black Grouse - Finland 050068 (15357063249) A.jpg",
+  "Francesco Veronesi",
+  "CC BY-SA 2.0"
+ ],
+ "wild/schneehuhn": [
+  "File:Alpenschneehuhn, Lagopus muta 1.JPG",
+  "böhringer friedrich",
+  "CC BY-SA 2.5"
+ ],
+ "wild/ente": [
+  "File:20130602 Anas platyrhynchos male 7466.jpg",
+  "Jakub Hałun",
+  "CC BY-SA 3.0"
+ ],
+ "wild/wolf": [
+  "File:Canis lupus lupus in Alpenzoo, Innsbruck.jpg",
+  "Wilfredo Rodríguez (Wilfredor)",
+  "CC0"
+ ],
+ "wild/luchs": [
+  "File:Lynx lynx in Bogazici Zoo 01155 Nevit.jpg",
+  "Nevit Dilmen",
+  "CC BY-SA 3.0"
+ ],
+ "wild/baer": [
+  "File:Ursus arctos Ähtäri.jpg",
+  "kallerna",
+  "CC BY-SA 3.0"
+ ],
+ "wild/schakal": [
+  "File:033 Golden jackal in Keoladeo National Park Photo by Giles Laurent.jpg",
+  "Giles Laurent",
+  "CC BY-SA 4.0"
+ ],
+ "wild/baummarder": [
+  "File:European pine marten (Martes martes) Drenthe 2.jpg",
+  "Charles J. Sharp",
+  "CC BY-SA 4.0"
+ ],
+ "wild/iltis": [
+  "File:Тхір лісовий.jpg",
+  "Byrdyak",
+  "CC BY-SA 4.0"
+ ],
+ "wild/hermelin": [
+  "File:Røyskatt (Mustela erminea erminea), Lista, Norway.jpg",
+  "Marton Berntsen",
+  "CC BY-SA 4.0"
+ ],
+ "wild/wiesel": [
+  "File:Mustela nivalis 190378205.jpg",
+  "Михаил Голомысов",
+  "CC BY 4.0"
+ ],
+ "wild/otter": [
+  "File:European otter 02.jpg",
+  "Alexander Leisser",
+  "CC BY-SA 4.0"
+ ],
+ "wild/marderhund": [
+  "File:Nyctereutes procyonoides 1 (Piotr Kuczynski).jpg",
+  "Pkuczynski",
+  "CC BY-SA 3.0"
+ ],
+ "wild/waschbaer": [
+  "File:Procyon lotor - 04.jpg",
+  "Carlos Delgado",
+  "CC BY-SA 3.0"
+ ],
+ "wild/biber": [
+  "File:Castoridae Castor fiber 1.jpg",
+  "NasserHalaweh",
+  "CC BY-SA 4.0"
+ ],
+ "wild/bisam": [
+  "File:Ondatra zibethicus.jpg",
+  "Sebastián Saiter V.",
+  "CC BY 4.0"
+ ],
+ "wild/hasel": [
+  "File:Tetrastes bonasia 2.jpg",
+  "MichaelHaeckel",
+  "CC BY-SA 3.0"
+ ],
+ "wild/steinhuhn": [
+  "File:Steinhuhn Alectoris graeca (cropped).jpg",
+  "Richard Bartz",
+  "CC BY-SA 2.5"
+ ],
+ "wild/rebhuhn": [
+  "File:Grey partridge (Perdix perdix) 2020.jpg",
+  "TRinaud",
+  "CC BY 4.0"
+ ],
+ "wild/wachtel": [
+  "File:Coturnix coturnix, Somerset East District, Eastern Cape, South Africa 1.jpg",
+  "baldcoot",
+  "CC0"
+ ],
+ "wild/fasan": [
+  "File:Common pheasant (Phasianus colchicus) cock 2.jpg",
+  "Charles J. Sharp",
+  "CC BY-SA 4.0"
+ ],
+ "wild/steinadler": [
+  "File:016 Wild Golden Eagle in flight at Pfyn-Finges (Switzerland) Photo by Giles Laurent.jpg",
+  "Giles Laurent",
+  "CC BY-SA 4.0"
+ ],
+ "wild/bartgeier": [
+  "File:010a Wild Bearded Vulture in flight at Pfyn-Finges (Switzerland) Photo by Giles Laurent.jpg",
+  "Giles Laurent",
+  "CC BY-SA 4.0"
+ ],
+ "wild/bussard": [
+  "File:Buizerd-rh 20091021 002 (cropped).jpg",
+  "RonaldHuijssen",
+  "CC BY-SA 3.0 NL"
+ ],
+ "wild/habicht": [
+  "File:Accipiter gentilis by Iosto Doneddu.jpg",
+  "Iosto Doneddu",
+  "CC BY-SA 2.0"
+ ],
+ "wild/sperber": [
+  "File:Epervier d europe haouaria002.jpg",
+  "El Golli Mohamed",
+  "CC BY-SA 4.0"
+ ],
+ "wild/rotmilan": [
+  "File:Milvus milvus (2011-04-17 Switzerland Kanton Schaffhausen Gennersbrunn 2).jpg",
+  "Hansueli Krapf",
+  "CC BY-SA 3.0"
+ ],
+ "wild/wanderfalke": [
+  "File:Falco peregrinus - 01.jpg",
+  "Carlos Delgado",
+  "CC BY-SA 4.0"
+ ],
+ "wild/turmfalke": [
+  "File:078 Wild Common kestrel in flight at Pfyn-Finges Photo by Giles Laurent.jpg",
+  "Giles Laurent",
+  "CC BY-SA 4.0"
+ ],
+ "wild/uhu": [
+  "File:Bubo September 2014-1.jpg",
+  "Alvesgaspar",
+  "CC BY-SA 4.0"
+ ],
+ "wild/waldkauz": [
+  "File:Waldkauz-Strix aluco.jpg",
+  "Andreas Trepte",
+  "CC BY-SA 2.5"
+ ],
+ "wild/raufusskauz": [
+  "File:Aegolius funereus funereus (Tengmalm's Owl), Lindberg, Germany 1.jpg",
+  "Christoph Moning",
+  "CC BY 4.0"
+ ],
+ "wild/sperlingskauz": [
+  "File:Glaucidium passerinum 266487182.jpg",
+  "Tomas Broucek",
+  "CC BY 4.0"
+ ],
+ "wild/krickente": [
+  "File:2015 Cyraneczka zwyczajna (samiec).jpg",
+  "Jacek Halicki",
+  "CC BY-SA 4.0"
+ ],
+ "wild/tafelente": [
+  "File:Common Pochard 2026 04 06 04.jpg",
+  "Alexis Lours",
+  "CC BY 4.0"
+ ],
+ "wild/reiherente": [
+  "File:Aythya fuligula Hires.jpg",
+  "Richard Bartz",
+  "CC BY-SA 2.5"
+ ],
+ "wild/saeger": [
+  "File:Goosander, Lake Windermere, England 07.jpg",
+  "Michal Klajban",
+  "CC BY-SA 4.0"
+ ],
+ "wild/schwan": [
+  "File:Mute Swan Emsworth2.JPG",
+  "Geni",
+  "CC BY-SA 4.0"
+ ],
+ "wild/blesshuhn": [
+  "File:Auslikon - Strandbad - Fulica atra 2010-10-20 16-35-08.JPG",
+  "Roland zh",
+  "CC BY-SA 3.0"
+ ],
+ "wild/reiher": [
+  "File:20200402 Saar in Saarbrücken 03.jpg",
+  "Flocci Nivis",
+  "CC BY 4.0"
+ ],
+ "wild/kormoran": [
+  "File:2024-11-02 Germany, Berlin, Great cormorant DSC 9408 DxO 1.jpg",
+  "Laurens R. Krol",
+  "CC BY 4.0"
+ ],
+ "wild/moewe": [
+  "File:20200529 Mewy śmieszki nad Wisłą pod Krakowem 1645 2094.jpg",
+  "Jakub Hałun",
+  "CC BY-SA 4.0"
+ ],
+ "wild/ringeltaube": [
+  "File:Wood pigeon (Columba palumbus) near Yakhroma (IMGP6113).jpg",
+  "Alexey V. Kurochkin",
+  "CC BY-SA 4.0"
+ ],
+ "wild/tuerkentaube": [
+  "File:Streptopelia decaocto, Hărman, România (34881606270).jpg",
+  "xulescu_g",
+  "CC BY-SA 2.0"
+ ],
+ "wild/schnepfe": [
+  "File:Woodcock (Scolopax rusticola), Haroldswick - geograph.org.uk - 6758230.jpg",
+  "Mike Pennington",
+  "CC BY-SA 2.0"
+ ],
+ "wild/kolkrabe": [
+  "File:Corvus corax clarionensis, Point Reyes National Seashore.jpg",
+  "Frank Schulenburg",
+  "CC BY-SA 4.0"
+ ],
+ "wild/kraehe": [
+  "File:Carrion crow (74574).jpg",
+  "Rhododendrites",
+  "CC BY-SA 4.0"
+ ],
+ "wild/elster": [
+  "File:Eurasian magpie 2024 03 03 02.jpg",
+  "Alexis Lours",
+  "CC BY 4.0"
+ ],
+ "wild/haeher": [
+  "File:Eichelhäher mit Eichel im Schnabel im Geo-Naturpark Bergstraße-Odenwald.jpg",
+  "Hwbund",
+  "CC BY-SA 4.0"
+ ],
+ "wild/tannenhaeher": [
+  "File:Nucifraga caryocatactes Davos 1.jpg",
+  "kuhnmi",
+  "CC BY 2.0"
+ ],
+ "wild/dohle": [
+  "File:Alpendohle, Pyrrhocorax graculus 2.JPG",
+  "Böhringer Friedrich",
+  "CC BY-SA 2.5"
+ ],
+ "pfl/fichte": [
+  "File:Kuusk Keila-Paldiski rdt ääres.jpg",
+  "Ivar Leidus",
+  "CC BY-SA 3.0 EE"
+ ],
+ "pfl/tanne": [
+  "File:Tanne am Erzstieg.jpg",
+  "Nasenbär",
+  "CC BY-SA 3.0 DE"
+ ],
+ "pfl/laerche": [
+  "File:Mélèze en Automne.JPG",
+  "Antony.sorrento",
+  "CC BY-SA 3.0"
+ ],
+ "pfl/zirbe": [
+  "File:Pinus cembra tree (11).jpeg",
+  "Roberto Cirio",
+  "CC BY 4.0"
+ ],
+ "pfl/latsche": [
+  "File:2018-08-29 (156) Pinus mugo subsp. mugo at Rax, Austria.jpg",
+  "GT1976",
+  "CC BY-SA 4.0"
+ ],
+ "pfl/buche": [
+  "File:Fagus sylvatica TK 2023-05-06 1.jpg",
+  "T. Kebert",
+  "CC BY-SA 4.0"
+ ],
+ "pfl/ahorn": [
+  "File:2018-06-07 Sycamore Gap Tree (Acer pseudoplatanus), next to Hadrian’s Wall UK.jpg",
+  "Gordon Leggett",
+  "CC BY-SA 4.0"
+ ],
+ "pfl/esche": [
+  "File:Beloeil AR5aJPG.jpg",
+  "Jean-Pol GRANDMONT",
+  "CC BY-SA 3.0"
+ ],
+ "pfl/vogelbeere": [
+  "File:Sorbus aucuparia on Red Square - Efremov, Russia.jpg",
+  "Юрий Д.К.",
+  "CC BY 4.0"
+ ],
+ "pfl/gruenerle": [
+  "File:Alnus alnobetula suaveolens, the endemic green alder of Corsica.jpg",
+  "Cardioceras",
+  "CC BY-SA 4.0"
+ ],
+ "pfl/heidelbeere": [
+  "File:Czarna jagoda - Vaccinium myrtillus (2).JPG",
+  "Alina Zienowicz (Ala z)",
+  "Public domain"
+ ],
+ "pfl/holunder": [
+  "File:Sambucus nigra 004.jpg",
+  "Willow",
+  "CC BY 2.5"
+ ],
+ "pfl/brombeere": [
+  "File:2018-08-12 Blackberry fruits (Rubus fruticosus), Paston way footpath, Gimingham.JPG",
+  "Kolforn",
+  "CC BY-SA 4.0"
+ ],
+ "pfl/fichte-blatt": [
+  "File:Gemeine Fichte (Picea abies) 1.JPG",
+  "Steinsplitter",
+  "CC BY-SA 3.0"
+ ],
+ "pfl/fichte-bluete": [
+  "File:Picea Abies female cone.JPG",
+  "Tilo Podner",
+  "CC BY-SA 3.0"
+ ],
+ "pfl/fichte-frucht": [
+  "File:Norway Spruce cones (Picea abies).jpg",
+  "MrPanyGoff",
+  "CC BY-SA 3.0"
+ ],
+ "pfl/fichte-weitere": [
+  "File:Picea abies bark.jpg",
+  "Agnieszka Kwiecień (Nova)",
+  "CC BY-SA 3.0"
+ ],
+ "pfl/tanne-blatt": [
+  "File:Gros plan aiguilles sapin pectiné.jpg",
+  "Moinats",
+  "CC BY-SA 4.0"
+ ],
+ "pfl/tanne-bluete": [
+  "File:Abies alba Jodła pospolita 2023-05-05 04.jpg",
+  "Agnieszka Kwiecień (Nova)",
+  "CC BY-SA 4.0"
+ ],
+ "pfl/tanne-frucht": [
+  "File:Abies-alba Zapfen-1526.jpg",
+  "Mars 2002",
+  "CC BY-SA 3.0"
+ ],
+ "pfl/tanne-weitere": [
+  "File:Abies alba bark TK 2021-05-15 1.jpg",
+  "T. Kebert",
+  "CC BY-SA 4.0"
+ ],
+ "pfl/laerche-blatt": [
+  "File:Larch young needles (31068823903).jpg",
+  "Gilles San Martin",
+  "CC BY-SA 2.0"
+ ],
+ "pfl/laerche-bluete": [
+  "File:Larix-decidua-female-flowers.JPG",
+  "Sten Porse",
+  "CC BY-SA 3.0"
+ ],
+ "pfl/laerche-frucht": [
+  "File:Larix decidua cone Wiesbaden.jpg",
+  "Martin Fisch",
+  "CC BY-SA 2.0"
+ ],
+ "pfl/laerche-weitere": [
+  "File:European Larch (Larix decidua) bark detail.jpg",
+  "MONGO",
+  "Public domain"
+ ],
+ "pfl/buche-blatt": [
+  "File:20130530Hain Rotbuche.jpg",
+  "AnRo0002",
+  "CC0"
+ ],
+ "pfl/buche-bluete": [
+  "File:20150424Fagus sylvatica3.jpg",
+  "AnRo0002",
+  "CC0"
+ ],
+ "pfl/buche-frucht": [
+  "File:Opengebarsten vrucht van beuk (Fagus sylvatica) (d.j.b.) 03 alt.jpg",
+  "Dominicus Bergsma",
+  "CC BY-SA 4.0"
+ ],
+ "pfl/buche-weitere": [
+  "File:Bark of Fagus sylvatica with white spots.jpg",
+  "Jugrü",
+  "Public domain"
+ ],
+ "pfl/ahorn-blatt": [
+  "File:Sycamore maple leaf Acer pseudoplatanus Panewniki Poland 02.jpg",
+  "Abraham",
+  "CC BY-SA 4.0"
+ ],
+ "pfl/ahorn-bluete": [
+  "File:Acer pseudoplatanus kz05.jpg",
+  "Krzysztof Ziarnek (Kenraiz)",
+  "CC BY-SA 4.0"
+ ],
+ "pfl/ahorn-frucht": [
+  "File:Auró Acer pseudoplatanus samaras 2.JPG",
+  "Auró",
+  "CC BY-SA 3.0"
+ ],
+ "pfl/ahorn-weitere": [
+  "File:Acer pseudoplatanus bark Siemianowice.jpg",
+  "Adrian Tync",
+  "CC BY-SA 4.0"
+ ]
 }
