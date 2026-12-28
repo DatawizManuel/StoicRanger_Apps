@@ -142,6 +142,8 @@ async function run(android) {
   // Wildtiere
   await p.click('[data-a=go][data-v=wild]');
   ok(await p.locator('[data-a=sp]').count() === 64, tag + ': 64 species');
+  ok(await p.evaluate(() => { const H = window.HU; let n = 0; H.WILD.forEach(g => g.items.forEach(x => { if (H.SPECIES[x[0]] && H.SPECIES[x[0]].secs.length === 6) n++; })); H.PFL.forEach(g => g.items.forEach(x => { if (H.PLANTS[x[0]] && H.PLANTS[x[0]].besch) n++; })); return n; }) === 77, tag + ': all 64 animals and 13 plants have a profile');
+  ok(await p.locator('text=Steckbrief folgt').count() === 0, tag + ': no "Steckbrief folgt" left');
   await p.click('[data-a=wf][data-v=sz]');
   const nsz = await p.locator('[data-a=sp]').count();
   ok(nsz > 20 && nsz < 64, tag + ': filter Schusszeit ' + nsz);

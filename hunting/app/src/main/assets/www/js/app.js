@@ -1,4 +1,4 @@
-/* SR_Hunting 0.1.1 — Jagdprüfung Vorarlberg. One page app: 8 tiles (Lernfortschritt, Prüfungsvorbereitung, Gesetze,
+/* SR_Hunting 0.1.2 — Jagdprüfung Vorarlberg. One page app: 8 tiles (Lernfortschritt, Prüfungsvorbereitung, Gesetze,
    Wildtiere, Pflanzen, Jägersprache, Jagdzeiten, Kurs) and the settings. Everything stays on the phone (FKStore: an
    encrypted file on Android, localStorage in the iPhone web app). Phone Back: FK.back (Stoic Ranger standard). */
 'use strict';
@@ -6,7 +6,7 @@
   const H = window.HU, N = window.FKNative && window.FKNative.loadDb ? window.FKNative : null, S = window.FKStore;
   const LAWS = window.HU_LAWS || [], PH = window.HU_PHOTOS || {};
   const ORIGIN = 'https://appassets.androidplatform.net';
-  const VERSION = '0.1.1';
+  const VERSION = '0.1.2';
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const FK = window.FK = window.FK || {};
@@ -506,8 +506,10 @@
       h += h2('Bezeichnung');
       h += '<dl class="kv"><dt>Männlich</dt><dd>' + esc(S2.m) + '</dd><dt>Weiblich</dt><dd>' + esc(S2.w) + '</dd><dt>Jungtier</dt><dd>' + esc(S2.j) + '</dd></dl>';
       S2.secs.forEach(s => { h += h2(esc(s[0])) + '<p>' + esc(s[1]) + '</p>'; });
-      h += h2('Zahnformel', 'Oberkiefer über Unterkiefer');
-      h += '<div style="display:flex;gap:14px;align-items:center"><div class="zahn"><span class="o">' + esc(S2.zahn[0]) + '</span><span>' + esc(S2.zahn[1]) + '</span></div><span class="small mu">Schneidezähne · Eckzähne · Vorbackenzähne · Backenzähne<br>' + esc(S2.zahn[2]) + '</span></div>';
+      if (S2.zahn) {
+        h += h2('Zahnformel', 'Oberkiefer über Unterkiefer');
+        h += '<div style="display:flex;gap:14px;align-items:center"><div class="zahn"><span class="o">' + esc(S2.zahn[0]) + '</span><span>' + esc(S2.zahn[1]) + '</span></div><span class="small mu">Schneidezähne · Eckzähne · Vorbackenzähne · Backenzähne<br>' + esc(S2.zahn[2]) + '</span></div>';
+      } else h += h2('Zahnformel') + '<p class="mu">Vögel haben keine Zähne.</p>';
     } else h += '<p class="mu" style="margin-top:12px">Der ausführliche Steckbrief (Bezeichnung, Merkmale, Lebensraum, Verhalten, Fortpflanzung, Nahrung, Zahnformel) folgt in einer der nächsten Versionen.</p>';
     h += h2('Jagd', 'Jagdverordnung §§ 26, 27');
     h += '<p><b>' + esc(H.STATUS[it[3]]) + '</b></p>';
