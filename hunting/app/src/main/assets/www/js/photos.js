@@ -35,6 +35,13 @@ window.HU_PHOTOS = {
 "l": "CC BY-SA 4.0",
 "u": "https://commons.wikimedia.org/wiki/File%3ABachyn%C4%9B.jpg"
 },
+"wild/murmel": {
+"f": "img/wild/murmel.jpg",
+"t": "File:La sentinella della montagna 04.jpg",
+"a": "Mairate eleonora",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ALa_sentinella_della_montagna_04.jpg"
+},
 "wild/fuchs": {
 "f": "img/wild/fuchs.jpg",
 "t": "File:Red fox (Vulpes vulpes crucigera) Skalnate Pleso 2.jpg",
@@ -70,6 +77,13 @@ window.HU_PHOTOS = {
 "l": "CC BY-SA 4.0",
 "u": "https://commons.wikimedia.org/wiki/File%3AStone_marten_%28Martes_foina%29_Drenthe.jpg"
 },
+"wild/auer": {
+"f": "img/wild/auer.jpg",
+"t": "File:Auerhahn in den Heidelbeeren.jpg",
+"a": "Zwerger-r-leben",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAuerhahn_in_den_Heidelbeeren.jpg"
+},
 "wild/birk": {
 "f": "img/wild/birk.jpg",
 "t": "File:Black Grouse - Finland 050068 (15357063249) A.jpg",
@@ -77,11 +91,585 @@ window.HU_PHOTOS = {
 "l": "CC BY-SA 2.0",
 "u": "https://commons.wikimedia.org/wiki/File%3ABlack_Grouse_-_Finland_050068_%2815357063249%29_A.jpg"
 },
+"wild/schneehuhn": {
+"f": "img/wild/schneehuhn.jpg",
+"t": "File:Alpenschneehuhn, Lagopus muta 1.JPG",
+"a": "böhringer friedrich",
+"l": "CC BY-SA 2.5",
+"u": "https://commons.wikimedia.org/wiki/File%3AAlpenschneehuhn%2C_Lagopus_muta_1.JPG"
+},
 "wild/ente": {
 "f": "img/wild/ente.jpg",
 "t": "File:20130602 Anas platyrhynchos male 7466.jpg",
 "a": "Jakub Hałun",
 "l": "CC BY-SA 3.0",
 "u": "https://commons.wikimedia.org/wiki/File%3A20130602_Anas_platyrhynchos_male_7466.jpg"
+},
+"wild/wolf": {
+"f": "img/wild/wolf.jpg",
+"t": "File:Canis lupus lupus in Alpenzoo, Innsbruck.jpg",
+"a": "Wilfredo Rodríguez (Wilfredor)",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3ACanis_lupus_lupus_in_Alpenzoo%2C_Innsbruck.jpg"
+},
+"wild/luchs": {
+"f": "img/wild/luchs.jpg",
+"t": "File:Lynx lynx in Bogazici Zoo 01155 Nevit.jpg",
+"a": "Nevit Dilmen",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ALynx_lynx_in_Bogazici_Zoo_01155_Nevit.jpg"
+},
+"wild/baer": {
+"f": "img/wild/baer.jpg",
+"t": "File:Ursus arctos Ähtäri.jpg",
+"a": "kallerna",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AUrsus_arctos_%C3%84ht%C3%A4ri.jpg"
+},
+"wild/schakal": {
+"f": "img/wild/schakal.jpg",
+"t": "File:033 Golden jackal in Keoladeo National Park Photo by Giles Laurent.jpg",
+"a": "Giles Laurent",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A033_Golden_jackal_in_Keoladeo_National_Park_Photo_by_Giles_Laurent.jpg"
+},
+"wild/baummarder": {
+"f": "img/wild/baummarder.jpg",
+"t": "File:European pine marten (Martes martes) Drenthe 2.jpg",
+"a": "Charles J. Sharp",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AEuropean_pine_marten_%28Martes_martes%29_Drenthe_2.jpg"
+},
+"wild/iltis": {
+"f": "img/wild/iltis.jpg",
+"t": "File:Тхір лісовий.jpg",
+"a": "Byrdyak",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A%D0%A2%D1%85%D1%96%D1%80_%D0%BB%D1%96%D1%81%D0%BE%D0%B2%D0%B8%D0%B9.jpg"
+},
+"wild/hermelin": {
+"f": "img/wild/hermelin.jpg",
+"t": "File:Røyskatt (Mustela erminea erminea), Lista, Norway.jpg",
+"a": "Marton Berntsen",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AR%C3%B8yskatt_%28Mustela_erminea_erminea%29%2C_Lista%2C_Norway.jpg"
+},
+"wild/wiesel": {
+"f": "img/wild/wiesel.jpg",
+"t": "File:Mustela nivalis 190378205.jpg",
+"a": "Михаил Голомысов",
+"l": "CC BY 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AMustela_nivalis_190378205.jpg"
+},
+"wild/otter": {
+"f": "img/wild/otter.jpg",
+"t": "File:European otter 02.jpg",
+"a": "Alexander Leisser",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AEuropean_otter_02.jpg"
+},
+"wild/marderhund": {
+"f": "img/wild/marderhund.jpg",
+"t": "File:Nyctereutes procyonoides 1 (Piotr Kuczynski).jpg",
+"a": "Pkuczynski",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ANyctereutes_procyonoides_1_%28Piotr_Kuczynski%29.jpg"
+},
+"wild/waschbaer": {
+"f": "img/wild/waschbaer.jpg",
+"t": "File:Procyon lotor - 04.jpg",
+"a": "Carlos Delgado",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AProcyon_lotor_-_04.jpg"
+},
+"wild/biber": {
+"f": "img/wild/biber.jpg",
+"t": "File:Castoridae Castor fiber 1.jpg",
+"a": "NasserHalaweh",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ACastoridae_Castor_fiber_1.jpg"
+},
+"wild/bisam": {
+"f": "img/wild/bisam.jpg",
+"t": "File:Ondatra zibethicus.jpg",
+"a": "Sebastián Saiter V.",
+"l": "CC BY 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AOndatra_zibethicus.jpg"
+},
+"wild/hasel": {
+"f": "img/wild/hasel.jpg",
+"t": "File:Tetrastes bonasia 2.jpg",
+"a": "MichaelHaeckel",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ATetrastes_bonasia_2.jpg"
+},
+"wild/steinhuhn": {
+"f": "img/wild/steinhuhn.jpg",
+"t": "File:Steinhuhn Alectoris graeca (cropped).jpg",
+"a": "Richard Bartz",
+"l": "CC BY-SA 2.5",
+"u": "https://commons.wikimedia.org/wiki/File%3ASteinhuhn_Alectoris_graeca_%28cropped%29.jpg"
+},
+"wild/rebhuhn": {
+"f": "img/wild/rebhuhn.jpg",
+"t": "File:Grey partridge (Perdix perdix) 2020.jpg",
+"a": "TRinaud",
+"l": "CC BY 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AGrey_partridge_%28Perdix_perdix%29_2020.jpg"
+},
+"wild/wachtel": {
+"f": "img/wild/wachtel.jpg",
+"t": "File:Coturnix coturnix, Somerset East District, Eastern Cape, South Africa 1.jpg",
+"a": "baldcoot",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3ACoturnix_coturnix%2C_Somerset_East_District%2C_Eastern_Cape%2C_South_Africa_1.jpg"
+},
+"wild/fasan": {
+"f": "img/wild/fasan.jpg",
+"t": "File:Common pheasant (Phasianus colchicus) cock 2.jpg",
+"a": "Charles J. Sharp",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ACommon_pheasant_%28Phasianus_colchicus%29_cock_2.jpg"
+},
+"wild/steinadler": {
+"f": "img/wild/steinadler.jpg",
+"t": "File:016 Wild Golden Eagle in flight at Pfyn-Finges (Switzerland) Photo by Giles Laurent.jpg",
+"a": "Giles Laurent",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A016_Wild_Golden_Eagle_in_flight_at_Pfyn-Finges_%28Switzerland%29_Photo_by_Giles_Laurent.jpg"
+},
+"wild/bartgeier": {
+"f": "img/wild/bartgeier.jpg",
+"t": "File:010a Wild Bearded Vulture in flight at Pfyn-Finges (Switzerland) Photo by Giles Laurent.jpg",
+"a": "Giles Laurent",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A010a_Wild_Bearded_Vulture_in_flight_at_Pfyn-Finges_%28Switzerland%29_Photo_by_Giles_Laurent.jpg"
+},
+"wild/bussard": {
+"f": "img/wild/bussard.jpg",
+"t": "File:Buizerd-rh 20091021 002 (cropped).jpg",
+"a": "RonaldHuijssen",
+"l": "CC BY-SA 3.0 NL",
+"u": "https://commons.wikimedia.org/wiki/File%3ABuizerd-rh_20091021_002_%28cropped%29.jpg"
+},
+"wild/habicht": {
+"f": "img/wild/habicht.jpg",
+"t": "File:Accipiter gentilis by Iosto Doneddu.jpg",
+"a": "Iosto Doneddu",
+"l": "CC BY-SA 2.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAccipiter_gentilis_by_Iosto_Doneddu.jpg"
+},
+"wild/sperber": {
+"f": "img/wild/sperber.jpg",
+"t": "File:Epervier d europe haouaria002.jpg",
+"a": "El Golli Mohamed",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AEpervier_d_europe_haouaria002.jpg"
+},
+"wild/rotmilan": {
+"f": "img/wild/rotmilan.jpg",
+"t": "File:Milvus milvus (2011-04-17 Switzerland Kanton Schaffhausen Gennersbrunn 2).jpg",
+"a": "Hansueli Krapf",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AMilvus_milvus_%282011-04-17_Switzerland_Kanton_Schaffhausen_Gennersbrunn_2%29.jpg"
+},
+"wild/wanderfalke": {
+"f": "img/wild/wanderfalke.jpg",
+"t": "File:Falco peregrinus - 01.jpg",
+"a": "Carlos Delgado",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AFalco_peregrinus_-_01.jpg"
+},
+"wild/turmfalke": {
+"f": "img/wild/turmfalke.jpg",
+"t": "File:078 Wild Common kestrel in flight at Pfyn-Finges Photo by Giles Laurent.jpg",
+"a": "Giles Laurent",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A078_Wild_Common_kestrel_in_flight_at_Pfyn-Finges_Photo_by_Giles_Laurent.jpg"
+},
+"wild/uhu": {
+"f": "img/wild/uhu.jpg",
+"t": "File:Bubo September 2014-1.jpg",
+"a": "Alvesgaspar",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ABubo_September_2014-1.jpg"
+},
+"wild/waldkauz": {
+"f": "img/wild/waldkauz.jpg",
+"t": "File:Waldkauz-Strix aluco.jpg",
+"a": "Andreas Trepte",
+"l": "CC BY-SA 2.5",
+"u": "https://commons.wikimedia.org/wiki/File%3AWaldkauz-Strix_aluco.jpg"
+},
+"wild/raufusskauz": {
+"f": "img/wild/raufusskauz.jpg",
+"t": "File:Aegolius funereus funereus (Tengmalm's Owl), Lindberg, Germany 1.jpg",
+"a": "Christoph Moning",
+"l": "CC BY 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAegolius_funereus_funereus_%28Tengmalm%27s_Owl%29%2C_Lindberg%2C_Germany_1.jpg"
+},
+"wild/sperlingskauz": {
+"f": "img/wild/sperlingskauz.jpg",
+"t": "File:Glaucidium passerinum 266487182.jpg",
+"a": "Tomas Broucek",
+"l": "CC BY 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AGlaucidium_passerinum_266487182.jpg"
+},
+"wild/krickente": {
+"f": "img/wild/krickente.jpg",
+"t": "File:2015 Cyraneczka zwyczajna (samiec).jpg",
+"a": "Jacek Halicki",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A2015_Cyraneczka_zwyczajna_%28samiec%29.jpg"
+},
+"wild/tafelente": {
+"f": "img/wild/tafelente.jpg",
+"t": "File:Common Pochard 2026 04 06 04.jpg",
+"a": "Alexis Lours",
+"l": "CC BY 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ACommon_Pochard_2026_04_06_04.jpg"
+},
+"wild/reiherente": {
+"f": "img/wild/reiherente.jpg",
+"t": "File:Aythya fuligula Hires.jpg",
+"a": "Richard Bartz",
+"l": "CC BY-SA 2.5",
+"u": "https://commons.wikimedia.org/wiki/File%3AAythya_fuligula_Hires.jpg"
+},
+"wild/saeger": {
+"f": "img/wild/saeger.jpg",
+"t": "File:Goosander, Lake Windermere, England 07.jpg",
+"a": "Michal Klajban",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AGoosander%2C_Lake_Windermere%2C_England_07.jpg"
+},
+"wild/schwan": {
+"f": "img/wild/schwan.jpg",
+"t": "File:Mute Swan Emsworth2.JPG",
+"a": "Geni",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AMute_Swan_Emsworth2.JPG"
+},
+"wild/blesshuhn": {
+"f": "img/wild/blesshuhn.jpg",
+"t": "File:Auslikon - Strandbad - Fulica atra 2010-10-20 16-35-08.JPG",
+"a": "Roland zh",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAuslikon_-_Strandbad_-_Fulica_atra_2010-10-20_16-35-08.JPG"
+},
+"wild/reiher": {
+"f": "img/wild/reiher.jpg",
+"t": "File:20200402 Saar in Saarbrücken 03.jpg",
+"a": "Flocci Nivis",
+"l": "CC BY 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20200402_Saar_in_Saarbr%C3%BCcken_03.jpg"
+},
+"wild/kormoran": {
+"f": "img/wild/kormoran.jpg",
+"t": "File:2024-11-02 Germany, Berlin, Great cormorant DSC 9408 DxO 1.jpg",
+"a": "Laurens R. Krol",
+"l": "CC BY 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A2024-11-02_Germany%2C_Berlin%2C_Great_cormorant_DSC_9408_DxO_1.jpg"
+},
+"wild/moewe": {
+"f": "img/wild/moewe.jpg",
+"t": "File:20200529 Mewy śmieszki nad Wisłą pod Krakowem 1645 2094.jpg",
+"a": "Jakub Hałun",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20200529_Mewy_%C5%9Bmieszki_nad_Wis%C5%82%C4%85_pod_Krakowem_1645_2094.jpg"
+},
+"wild/ringeltaube": {
+"f": "img/wild/ringeltaube.jpg",
+"t": "File:Wood pigeon (Columba palumbus) near Yakhroma (IMGP6113).jpg",
+"a": "Alexey V. Kurochkin",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AWood_pigeon_%28Columba_palumbus%29_near_Yakhroma_%28IMGP6113%29.jpg"
+},
+"wild/tuerkentaube": {
+"f": "img/wild/tuerkentaube.jpg",
+"t": "File:Streptopelia decaocto, Hărman, România (34881606270).jpg",
+"a": "xulescu_g",
+"l": "CC BY-SA 2.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AStreptopelia_decaocto%2C_H%C4%83rman%2C_Rom%C3%A2nia_%2834881606270%29.jpg"
+},
+"wild/schnepfe": {
+"f": "img/wild/schnepfe.jpg",
+"t": "File:Woodcock (Scolopax rusticola), Haroldswick - geograph.org.uk - 6758230.jpg",
+"a": "Mike Pennington",
+"l": "CC BY-SA 2.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AWoodcock_%28Scolopax_rusticola%29%2C_Haroldswick_-_geograph.org.uk_-_6758230.jpg"
+},
+"wild/kolkrabe": {
+"f": "img/wild/kolkrabe.jpg",
+"t": "File:Corvus corax clarionensis, Point Reyes National Seashore.jpg",
+"a": "Frank Schulenburg",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ACorvus_corax_clarionensis%2C_Point_Reyes_National_Seashore.jpg"
+},
+"wild/kraehe": {
+"f": "img/wild/kraehe.jpg",
+"t": "File:Carrion crow (74574).jpg",
+"a": "Rhododendrites",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ACarrion_crow_%2874574%29.jpg"
+},
+"wild/elster": {
+"f": "img/wild/elster.jpg",
+"t": "File:Eurasian magpie 2024 03 03 02.jpg",
+"a": "Alexis Lours",
+"l": "CC BY 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AEurasian_magpie_2024_03_03_02.jpg"
+},
+"wild/haeher": {
+"f": "img/wild/haeher.jpg",
+"t": "File:Eichelhäher mit Eichel im Schnabel im Geo-Naturpark Bergstraße-Odenwald.jpg",
+"a": "Hwbund",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AEichelh%C3%A4her_mit_Eichel_im_Schnabel_im_Geo-Naturpark_Bergstra%C3%9Fe-Odenwald.jpg"
+},
+"wild/tannenhaeher": {
+"f": "img/wild/tannenhaeher.jpg",
+"t": "File:Nucifraga caryocatactes Davos 1.jpg",
+"a": "kuhnmi",
+"l": "CC BY 2.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ANucifraga_caryocatactes_Davos_1.jpg"
+},
+"wild/dohle": {
+"f": "img/wild/dohle.jpg",
+"t": "File:Alpendohle, Pyrrhocorax graculus 2.JPG",
+"a": "Böhringer Friedrich",
+"l": "CC BY-SA 2.5",
+"u": "https://commons.wikimedia.org/wiki/File%3AAlpendohle%2C_Pyrrhocorax_graculus_2.JPG"
+},
+"pfl/fichte": {
+"f": "img/pfl/fichte.jpg",
+"t": "File:Kuusk Keila-Paldiski rdt ääres.jpg",
+"a": "Ivar Leidus",
+"l": "CC BY-SA 3.0 EE",
+"u": "https://commons.wikimedia.org/wiki/File%3AKuusk_Keila-Paldiski_rdt_%C3%A4%C3%A4res.jpg"
+},
+"pfl/tanne": {
+"f": "img/pfl/tanne.jpg",
+"t": "File:Tanne am Erzstieg.jpg",
+"a": "Nasenbär",
+"l": "CC BY-SA 3.0 DE",
+"u": "https://commons.wikimedia.org/wiki/File%3ATanne_am_Erzstieg.jpg"
+},
+"pfl/laerche": {
+"f": "img/pfl/laerche.jpg",
+"t": "File:Mélèze en Automne.JPG",
+"a": "Antony.sorrento",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AM%C3%A9l%C3%A8ze_en_Automne.JPG"
+},
+"pfl/zirbe": {
+"f": "img/pfl/zirbe.jpg",
+"t": "File:Pinus cembra tree (11).jpeg",
+"a": "Roberto Cirio",
+"l": "CC BY 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3APinus_cembra_tree_%2811%29.jpeg"
+},
+"pfl/latsche": {
+"f": "img/pfl/latsche.jpg",
+"t": "File:2018-08-29 (156) Pinus mugo subsp. mugo at Rax, Austria.jpg",
+"a": "GT1976",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A2018-08-29_%28156%29_Pinus_mugo_subsp._mugo_at_Rax%2C_Austria.jpg"
+},
+"pfl/buche": {
+"f": "img/pfl/buche.jpg",
+"t": "File:Fagus sylvatica TK 2023-05-06 1.jpg",
+"a": "T. Kebert",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AFagus_sylvatica_TK_2023-05-06_1.jpg"
+},
+"pfl/ahorn": {
+"f": "img/pfl/ahorn.jpg",
+"t": "File:2018-06-07 Sycamore Gap Tree (Acer pseudoplatanus), next to Hadrian’s Wall UK.jpg",
+"a": "Gordon Leggett",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A2018-06-07_Sycamore_Gap_Tree_%28Acer_pseudoplatanus%29%2C_next_to_Hadrian%E2%80%99s_Wall_UK.jpg"
+},
+"pfl/esche": {
+"f": "img/pfl/esche.jpg",
+"t": "File:Beloeil AR5aJPG.jpg",
+"a": "Jean-Pol GRANDMONT",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ABeloeil_AR5aJPG.jpg"
+},
+"pfl/vogelbeere": {
+"f": "img/pfl/vogelbeere.jpg",
+"t": "File:Sorbus aucuparia on Red Square - Efremov, Russia.jpg",
+"a": "Юрий Д.К.",
+"l": "CC BY 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ASorbus_aucuparia_on_Red_Square_-_Efremov%2C_Russia.jpg"
+},
+"pfl/gruenerle": {
+"f": "img/pfl/gruenerle.jpg",
+"t": "File:Alnus alnobetula suaveolens, the endemic green alder of Corsica.jpg",
+"a": "Cardioceras",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAlnus_alnobetula_suaveolens%2C_the_endemic_green_alder_of_Corsica.jpg"
+},
+"pfl/heidelbeere": {
+"f": "img/pfl/heidelbeere.jpg",
+"t": "File:Czarna jagoda - Vaccinium myrtillus (2).JPG",
+"a": "Alina Zienowicz (Ala z)",
+"l": "Public domain",
+"u": "https://commons.wikimedia.org/wiki/File%3ACzarna_jagoda_-_Vaccinium_myrtillus_%282%29.JPG"
+},
+"pfl/holunder": {
+"f": "img/pfl/holunder.jpg",
+"t": "File:Sambucus nigra 004.jpg",
+"a": "Willow",
+"l": "CC BY 2.5",
+"u": "https://commons.wikimedia.org/wiki/File%3ASambucus_nigra_004.jpg"
+},
+"pfl/brombeere": {
+"f": "img/pfl/brombeere.jpg",
+"t": "File:2018-08-12 Blackberry fruits (Rubus fruticosus), Paston way footpath, Gimingham.JPG",
+"a": "Kolforn",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3A2018-08-12_Blackberry_fruits_%28Rubus_fruticosus%29%2C_Paston_way_footpath%2C_Gimingham.JPG"
+},
+"pfl/fichte-blatt": {
+"f": "img/pfl/fichte-blatt.jpg",
+"t": "File:Gemeine Fichte (Picea abies) 1.JPG",
+"a": "Steinsplitter",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AGemeine_Fichte_%28Picea_abies%29_1.JPG"
+},
+"pfl/fichte-bluete": {
+"f": "img/pfl/fichte-bluete.jpg",
+"t": "File:Picea Abies female cone.JPG",
+"a": "Tilo Podner",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3APicea_Abies_female_cone.JPG"
+},
+"pfl/fichte-frucht": {
+"f": "img/pfl/fichte-frucht.jpg",
+"t": "File:Norway Spruce cones (Picea abies).jpg",
+"a": "MrPanyGoff",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ANorway_Spruce_cones_%28Picea_abies%29.jpg"
+},
+"pfl/fichte-weitere": {
+"f": "img/pfl/fichte-weitere.jpg",
+"t": "File:Picea abies bark.jpg",
+"a": "Agnieszka Kwiecień (Nova)",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3APicea_abies_bark.jpg"
+},
+"pfl/tanne-blatt": {
+"f": "img/pfl/tanne-blatt.jpg",
+"t": "File:Gros plan aiguilles sapin pectiné.jpg",
+"a": "Moinats",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AGros_plan_aiguilles_sapin_pectin%C3%A9.jpg"
+},
+"pfl/tanne-bluete": {
+"f": "img/pfl/tanne-bluete.jpg",
+"t": "File:Abies alba Jodła pospolita 2023-05-05 04.jpg",
+"a": "Agnieszka Kwiecień (Nova)",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAbies_alba_Jod%C5%82a_pospolita_2023-05-05_04.jpg"
+},
+"pfl/tanne-frucht": {
+"f": "img/pfl/tanne-frucht.jpg",
+"t": "File:Abies-alba Zapfen-1526.jpg",
+"a": "Mars 2002",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAbies-alba_Zapfen-1526.jpg"
+},
+"pfl/tanne-weitere": {
+"f": "img/pfl/tanne-weitere.jpg",
+"t": "File:Abies alba bark TK 2021-05-15 1.jpg",
+"a": "T. Kebert",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAbies_alba_bark_TK_2021-05-15_1.jpg"
+},
+"pfl/laerche-blatt": {
+"f": "img/pfl/laerche-blatt.jpg",
+"t": "File:Larch young needles (31068823903).jpg",
+"a": "Gilles San Martin",
+"l": "CC BY-SA 2.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ALarch_young_needles_%2831068823903%29.jpg"
+},
+"pfl/laerche-bluete": {
+"f": "img/pfl/laerche-bluete.jpg",
+"t": "File:Larix-decidua-female-flowers.JPG",
+"a": "Sten Porse",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ALarix-decidua-female-flowers.JPG"
+},
+"pfl/laerche-frucht": {
+"f": "img/pfl/laerche-frucht.jpg",
+"t": "File:Larix decidua cone Wiesbaden.jpg",
+"a": "Martin Fisch",
+"l": "CC BY-SA 2.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ALarix_decidua_cone_Wiesbaden.jpg"
+},
+"pfl/laerche-weitere": {
+"f": "img/pfl/laerche-weitere.jpg",
+"t": "File:European Larch (Larix decidua) bark detail.jpg",
+"a": "MONGO",
+"l": "Public domain",
+"u": "https://commons.wikimedia.org/wiki/File%3AEuropean_Larch_%28Larix_decidua%29_bark_detail.jpg"
+},
+"pfl/buche-blatt": {
+"f": "img/pfl/buche-blatt.jpg",
+"t": "File:20130530Hain Rotbuche.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20130530Hain_Rotbuche.jpg"
+},
+"pfl/buche-bluete": {
+"f": "img/pfl/buche-bluete.jpg",
+"t": "File:20150424Fagus sylvatica3.jpg",
+"a": "AnRo0002",
+"l": "CC0",
+"u": "https://commons.wikimedia.org/wiki/File%3A20150424Fagus_sylvatica3.jpg"
+},
+"pfl/buche-frucht": {
+"f": "img/pfl/buche-frucht.jpg",
+"t": "File:Opengebarsten vrucht van beuk (Fagus sylvatica) (d.j.b.) 03 alt.jpg",
+"a": "Dominicus Bergsma",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AOpengebarsten_vrucht_van_beuk_%28Fagus_sylvatica%29_%28d.j.b.%29_03_alt.jpg"
+},
+"pfl/buche-weitere": {
+"f": "img/pfl/buche-weitere.jpg",
+"t": "File:Bark of Fagus sylvatica with white spots.jpg",
+"a": "Jugrü",
+"l": "Public domain",
+"u": "https://commons.wikimedia.org/wiki/File%3ABark_of_Fagus_sylvatica_with_white_spots.jpg"
+},
+"pfl/ahorn-blatt": {
+"f": "img/pfl/ahorn-blatt.jpg",
+"t": "File:Sycamore maple leaf Acer pseudoplatanus Panewniki Poland 02.jpg",
+"a": "Abraham",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3ASycamore_maple_leaf_Acer_pseudoplatanus_Panewniki_Poland_02.jpg"
+},
+"pfl/ahorn-bluete": {
+"f": "img/pfl/ahorn-bluete.jpg",
+"t": "File:Acer pseudoplatanus kz05.jpg",
+"a": "Krzysztof Ziarnek (Kenraiz)",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAcer_pseudoplatanus_kz05.jpg"
+},
+"pfl/ahorn-frucht": {
+"f": "img/pfl/ahorn-frucht.jpg",
+"t": "File:Auró Acer pseudoplatanus samaras 2.JPG",
+"a": "Auró",
+"l": "CC BY-SA 3.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAur%C3%B3_Acer_pseudoplatanus_samaras_2.JPG"
+},
+"pfl/ahorn-weitere": {
+"f": "img/pfl/ahorn-weitere.jpg",
+"t": "File:Acer pseudoplatanus bark Siemianowice.jpg",
+"a": "Adrian Tync",
+"l": "CC BY-SA 4.0",
+"u": "https://commons.wikimedia.org/wiki/File%3AAcer_pseudoplatanus_bark_Siemianowice.jpg"
 }
 };
