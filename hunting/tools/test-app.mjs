@@ -153,7 +153,7 @@ async function run(android) {
   // Wildtiere
   await p.click('[data-a=go][data-v=wild]');
   ok(await p.locator('[data-a=sp]').count() === 64, tag + ': 64 species');
-  ok(await p.evaluate(() => { const H = window.HU; let n = 0; H.WILD.forEach(g => g.items.forEach(x => { if (H.SPECIES[x[0]] && H.SPECIES[x[0]].secs.length === 6) n++; })); H.PFL.forEach(g => g.items.forEach(x => { if (H.PLANTS[x[0]] && H.PLANTS[x[0]].besch) n++; })); return n; }) === 77, tag + ': all 64 animals and 13 plants have a profile');
+  ok(await p.evaluate(() => { const H = window.HU; let n = 0; H.WILD.forEach(g => g.items.forEach(x => { if (H.SPECIES[x[0]] && H.SPECIES[x[0]].secs.length === 6) n++; })); H.PFL.forEach(g => g.items.forEach(x => { if (H.PLANTS[x[0]] && H.PLANTS[x[0]].besch) n++; })); return n; }) === 141, tag + ': all 64 animals and 77 plants have a profile');
   ok(await p.locator('text=Steckbrief folgt').count() === 0, tag + ': no "Steckbrief folgt" left');
   await p.click('[data-a=wf][data-v=sz]');
   const nsz = await p.locator('[data-a=sp]').count();
@@ -168,6 +168,10 @@ async function run(android) {
   await back(); await back();
   // Pflanzen
   await p.click('[data-a=go][data-v=pflanzen]');
+  ok(await p.locator('[data-a=pl]').count() === 77, tag + ': 77 plants');
+  await p.fill('[data-i=pq]', 'weide');
+  ok(await p.locator('[data-a=pl]').count() === 5, tag + ': plant search');
+  await p.fill('[data-i=pq]', '');
   await p.click('[data-a=pl][data-v=tanne]');
   ok(/Pfahlwurzler/.test(await txt()) && await p.locator('.roots .on').innerText() === 'Pfahlwurzler', tag + ': tanne root');
   await back(); await back();

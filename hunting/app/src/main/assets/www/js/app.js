@@ -58,7 +58,7 @@
   const tc = c => dark() ? (H.DK[c] || c) : c;
 
   // ------------------------------------------------------------------ navigation and UI state
-  const V = { nav: [{ s: 'home' }], scroll: {}, q: '', wq: '', wf: 'alle', sq: '', zAll: false, entryCh: 0, entryMode: 'seite', entryVal: '', toast: '' };
+  const V = { nav: [{ s: 'home' }], scroll: {}, q: '', wq: '', pq: '', wf: 'alle', sq: '', zAll: false, entryCh: 0, entryMode: 'seite', entryVal: '', toast: '' };
   const cur = () => V.nav[V.nav.length - 1];
   function go(v) {
     V.scroll[V.nav.length] = $('scr').scrollTop;
@@ -539,10 +539,13 @@
 
   // ---------------------------------------------------------------- 5 Pflanzen
   function screenPfl() {
-    let h = '';
+    let h = '<div class="field" style="margin-top:14px"><input class="inp" type="search" placeholder="Pflanze suchen" aria-label="Pflanze suchen" value="' + esc(V.pq) + '" data-i="pq"></div>';
+    const q = V.pq.trim().toLowerCase();
     H.PFL.forEach(g => {
-      h += h2(esc(g.name), g.items.length + '');
-      g.items.forEach(it => { const ph = photoOf('pfl', it[0]); h += '<button type="button" class="row" style="min-height:62px;padding:6px 10px"' + A('pl', it[0]) + '>' + (ph ? '<img src="' + esc(ph.f) + '" alt="" loading="lazy">' : '<span style="width:48px;height:48px;background:var(--hr);flex:none"></span>') + '<span class="grow"><b>' + esc(it[1]) + '</b><span class="sub"><i>' + esc(it[2]) + '</i>' + (H.PLANTS[it[0]] ? '' : ' · Steckbrief folgt') + '</span></span>' + chev + '</button>'; });
+      const items = g.items.filter(it => !q || (it[1] + ' ' + it[2]).toLowerCase().indexOf(q) >= 0);
+      if (!items.length) return;
+      h += h2(esc(g.name), items.length + '');
+      items.forEach(it => { const ph = photoOf('pfl', it[0]); h += '<button type="button" class="row" style="min-height:62px;padding:6px 10px"' + A('pl', it[0]) + '>' + (ph ? '<img src="' + esc(ph.f) + '" alt="" loading="lazy">' : '<span style="width:48px;height:48px;background:var(--hr);flex:none"></span>') + '<span class="grow"><b>' + esc(it[1]) + '</b><span class="sub"><i>' + esc(it[2]) + '</i>' + (H.PLANTS[it[0]] ? '' : ' · Steckbrief folgt') + '</span></span>' + chev + '</button>'; });
     });
     return h + '<p class="small mu">Zu jedem Merkmal kannst du eigene Fotos machen, zum Beispiel beim Waldbegang im Kurs.</p>';
   }
@@ -797,7 +800,7 @@
   const INP = {
     entryVal: v => { V.entryVal = v; },
     offFrom: v => { V.offFrom = v; }, offTo: v => { V.offTo = v; }, offNote: v => { V.offNote = v; },
-    q: v => { V.q = v; render(); }, wq: v => { V.wq = v; render(); }, sq: v => { V.sq = v; render(); },
+    q: v => { V.q = v; render(); }, wq: v => { V.wq = v; render(); }, pq: v => { V.pq = v; render(); }, sq: v => { V.sq = v; render(); },
     ceQ: v => { cur().f.q = v; }, ceP: v => { cur().f.pts = v; }, ceS: v => { cur().f.src = v; },
     ring: (v, el) => { const s = cur().shot, n = v === '' ? '' : String(Math.max(0, Math.min(10, Math.round(Number(v) || 0)))); s.r[+el.dataset.k] = n; clearTimeout(INP._t); INP._t = setTimeout(render, 400); },
     uT: v => unitSet('time', v), uTt: v => unitSet('t', v), uI: v => unitSet('info', v), uN: v => unitSet('note', v)
