@@ -4,7 +4,7 @@
      tool works offline, and nothing leaves the phone unless the user sets up their Nextcloud. Network state: for
      "download maps on Wi-Fi only". Since 0.5.0 map files are fetched by Android's download service (no extra
      permission), so a download keeps running with the app closed or the phone in standby. The flashlight (signal light) needs no camera permission.
-     Location only when the user taps "Use my position". The Stoic Ranger signature permission is declared in every
+     Location only when the user taps Start in Pace count (0.13.0; "Use my position" went with Navigate in 0.12.0). The Stoic Ranger signature permission is declared in every
      Stoic Ranger app (same signing key), so the install order does not matter; Field Kit uses it to read guns and
      ammunition from Stoic Ranger, read-only and only after the user allowed it. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -13,6 +13,10 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- 0.13.0 Pace count: GPS recording keeps running with the screen off (foreground service, notification shown) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- 0.8.0: vault fingerprint unlock (only when the user turns it on in the vault settings) -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.USE_FINGERPRINT" />
@@ -56,6 +60,8 @@
                 <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
             </intent-filter>
         </receiver>
+
+        <service android:name=".PaceRec" android:exported="false" android:foregroundServiceType="location" />
 
         <provider
             android:name=".SharedFileProvider"

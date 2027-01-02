@@ -8,7 +8,7 @@
   const fmtN = (x,d=0) => isFinite(x) ? (Math.abs(x) < 0.5*Math.pow(10,-d) ? 0 : x).toLocaleString("en",{maximumFractionDigits:d,minimumFractionDigits:d}) : "–";
 
   // ---------- routing ----------
-  const views = ["home","breathe","shoot","cards","print","night","vault"];
+  const views = ["home","breathe","shoot","pace","cards","print","night","vault"];
   let onShow = {};
   function route(){
     let h = (location.hash || "#home").slice(1); if (!views.includes(h)) h = "home"; const v = h;
@@ -556,6 +556,9 @@ window.__solve = solve;
       b:() => { const r = solve({bc:.505,mv:790,sh:4.5,zero:100,wind:10,clock:3,alt:400,temp:10,max:800,step:100,mass:11.3});
         return `<h4>Drift for 10 km/h full value</h4><p class="tiny">.308 Win 175 gr, 790 m/s, 400 m, 10 °C. Scale: 20 km/h = ×2, half value = ×0.5.</p>` + T(["Range m"].concat(r.map(x => x.R)), [["cm"].concat(r.map(x => fmtN(x.drift,0))), ["MIL"].concat(r.map(x => fmtN(x.drift*10/x.R,1)))], 1) +
           `<h4>Wind in practice</h4><ul><li>Read the wind at the target and halfway; the middle matters most</li><li>Hold for the average, shoot in the lulls if you can</li><li>Bracket: first hold on the edge you're sure of, correct from impact</li><li>Write your observed drift on the DOPE card</li></ul>`; } },
+    { p:"Survival", t:"My pace numbers", d:"Your paces per 100 m by terrain and tempo, from the Pace count tool.",
+      f:() => window.FKPace ? FKPace.cardFace("f") : "<p>Open Pace count first.</p>",
+      b:() => window.FKPace ? FKPace.cardFace("b") : "" },
     { p:"Shooting", t:"DOPE card", d:"Your come-ups from the calculator; a log to fill in on the range.",
       f:() => { if (!lastBall) return "<p>Open Shooting → Drop &amp; wind first.</p>";
         const {o,res,load} = lastBall, I = o.imp, D = I ? 0.9144 : 1, rr = R => Math.round(R / D), rows = res.filter(r => rr(r.R) % 100 === 0 || res.length <= 12), cf = o.clock ? Math.abs(Math.sin(o.clock*Math.PI/6)) : 0;
@@ -649,8 +652,8 @@ window.__solve = solve;
 
   // ================= SAVE PRINTABLES =================
   // A4 portrait, 2 × 5 cards per page. Backs follow each fronts page, columns swapped, so a long-edge duplex print lines up.
-  function buildPrint(){
-    const list = CARDS.map((c,i) => [c,i]).filter(([c]) => filter === "all" || c.p === filter), P = $("printout");
+  function buildPrint(only){
+    const list = only != null ? [[CARDS[only], only]] : CARDS.map((c,i) => [c,i]).filter(([c]) => filter === "all" || c.p === filter), P = $("printout");
     P.innerHTML = "";
     for (let s = 0; s < list.length; s += 10){
       const chunk = list.slice(s, s+10);
@@ -675,6 +678,23 @@ window.__solve = solve;
     });
   });
   window.addEventListener("afterprint", () => { document.title = oldTitle; $("printout").innerHTML = ""; });
+  /** 0.13.0: print one card alone (Pace count › "Print field card"), same layout as the set. */
+  window.__printCard = title => {
+    const i = CARDS.findIndex(c => c.t === title); if (i < 0) return false;
+    (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => {
+      buildPrint(i); const job = "SR field card - " + title;
+      if (window.FKNative && FKNative.print){ FKNative.print(window.FK.printDoc($("printout").outerHTML), job); setTimeout(() => { $("printout").innerHTML = ""; }, 3000); return; }
+      oldTitle = document.title; document.title = job; setTimeout(() => window.print(), 60);
+    });
+    return true;
+  };
+  /** Show one card in the viewer (Pace count › "Show field card"). */
+  window.__showCard = title => {
+    const i = CARDS.findIndex(c => c.t === title); if (i < 0) return;
+    location.hash = "#cards";
+    setTimeout(() => { sel = i; filter = "all"; document.querySelectorAll("[data-f]").forEach(x => x.setAttribute("aria-pressed", x.dataset.f === "all")); renderCards(); syncPrintLabel();
+      $("preview").classList.add("open"); $("preview").classList.remove("showb"); renderPreview(); }, 80);
+  };
   const syncPrintLabel = () => { const n = CARDS.filter(c => filter === "all" || c.p === filter).length; $("printCount").textContent = n + (n === 1 ? " card" : " cards") + (filter === "all" ? "" : " (" + filter + ")"); };
   $("cardFilters").addEventListener("click", syncPrintLabel); syncPrintLabel();
 

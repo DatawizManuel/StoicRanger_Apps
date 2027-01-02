@@ -64,14 +64,14 @@ async function page(opts, hash = '') {
 // 1. routes, header, no errors
 {
   const p = await page({ db: '', installed: false, srJson: '{"error":"no-provider"}' });
-  for (const [h, t] of [['home', 'SR Field Kit'], ['shoot', 'Shooting helpers'], ['breathe', 'Breathe'], ['cards', 'Field cards'], ['print', 'Printables']]) {
+  for (const [h, t] of [['home', 'SR Field Kit'], ['shoot', 'Shooting helpers'], ['pace', 'Pace count'], ['breathe', 'Breathe'], ['cards', 'Field cards'], ['print', 'Printables']]) {
     await p.evaluate(h => { location.hash = '#' + h; }, h); await p.waitForTimeout(80);
     ok(await p.$eval('#hTitle', e => e.textContent) === t && await p.$eval('#v-' + h, e => !e.hidden), 'route #' + h);
   }
   await p.evaluate(() => { location.hash = '#nav'; }); await p.waitForTimeout(80);
   ok(await p.$eval('#v-home', e => !e.hidden) && !(await p.$('#v-nav')) && !(await p.$('a.choice[href="#nav"]')), '0.12.0 (#36): no Navigate page or home row; #nav opens home');
   ok(await p.$eval('#reconAsk', e => e.hidden), 'no hand-over card without Navigate data');
-  ok(await p.evaluate(() => document.querySelectorAll('#cardGrid .fcard').length) === 30, '30 field cards (incl. DOPE)');
+  ok(await p.evaluate(() => document.querySelectorAll('#cardGrid .fcard').length) === 31, '31 field cards (incl. DOPE and My pace numbers)');
   ok(await p.$eval('#srLink', e => e.hidden), 'no link box without Stoic Ranger');
   // phone Back (remark #1): last page, then home, then "press again" before closing
   await p.evaluate(() => { location.hash = '#home'; }); await p.waitForTimeout(50);

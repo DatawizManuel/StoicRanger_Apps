@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
     /** Stoic Ranger (one app since 1.0; package kept from SR_Database) and its link provider. */
     static final String SR_PACKAGE = "at.rangebook.app";
     static final String SR_LINK = "content://at.rangebook.app.link";
-    private static final int REQ_CREATE = 12, REQ_LOCATION = 14, REQ_OPEN = 15;
+    private static final int REQ_CREATE = 12, REQ_LOCATION = 14, REQ_OPEN = 15, REQ_PACE = 16;
 
     private WebView web;
     private String pendingCb;
@@ -151,6 +151,7 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
         super.onRequestPermissionsResult(req, perms, res);
+        if (req == REQ_PACE && web != null) web.evaluateJavascript("window.FKPace && FKPace.render()", null);
         if (req == REQ_LOCATION && geoCallback != null) {
             geoCallback.invoke(geoOrigin, hasLocation(), false);
             geoCallback = null; geoOrigin = null;
@@ -509,6 +510,34 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean hasLocation() { return MainActivity.this.hasLocation(); }
+
+        // ---------- 0.13.0 Pace count (remark #38): GPS recording in a foreground service (PaceRec) ----------
+        /** → {ok, msg}: msg "permission" (Android asks now; tap Start again), "gps-off", or an error. */
+        @JavascriptInterface
+        public String paceStart(final String tempo) {
+            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    String[] p = Build.VERSION.SDK_INT >= 33
+                        ? new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, "android.permission.POST_NOTIFICATIONS"}
+                        : new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION};
+                    requestPermissions(p, REQ_PACE);
+                }});
+                return Lock.res(false, "permission");
+            }
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED
+                    && !getSharedPreferences(PaceRec.P, MODE_PRIVATE).getBoolean("askedNote", false)) {
+                getSharedPreferences(PaceRec.P, MODE_PRIVATE).edit().putBoolean("askedNote", true).commit();   // asked once; recording works without it
+                runOnUiThread(new Runnable() { @Override public void run() { requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_PACE); } });
+            }
+            String err = PaceRec.start(MainActivity.this, tempo);
+            return Lock.res(err.isEmpty(), err);
+        }
+        @JavascriptInterface
+        public String paceStop() { PaceRec.stop(MainActivity.this); return PaceRec.track(MainActivity.this, 0); }
+        @JavascriptInterface
+        public String paceTrack(int from) { return PaceRec.track(MainActivity.this, from); }
+        @JavascriptInterface
+        public void paceClear() { PaceRec.clear(MainActivity.this); }
 
         /** After the user refused location: open this app's page in the Android settings. */
         @JavascriptInterface

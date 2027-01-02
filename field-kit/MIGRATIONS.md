@@ -19,11 +19,15 @@ app version opens read-only and is never written.
 | `settings` | `{units: "metric"|"imp", theme: ""|"light"|"dark"}` |
 | `link` | Stoic Ranger link `{linked, dismissed, w, m}`; since 0.6.0 also `mode`: `"db"` (From my database, default) or `"own"` (Own load) |
 | `sr-vault` | since 0.7.0: vault settings `{lockMin: 1|5|15, page: decrypt page address}`; since 0.8.0 also `folder` (vault folder on Nextcloud, `""` = default `<data folder>/vault/`) (nothing secret; vault keys and files live only on Nextcloud, encrypted) |
+| `sr-pace` | since 0.13.0: Pace count runs (see Changes) |
 | `dw-paper` | since 0.6.0: paper size last used for the Drop & wind PDF, `"A4"`, `"A5"` or `"A6"` |
 
 Unknown keys are kept unchanged.
 
 ## Changes
+- 0.13.0 (format 1, add-only): new key `sr-pace` = `{runs: [{id, t, m, paces, slope, ground, tempo, src: "gps"|"hand",
+  use, track?, q?}]}` (Pace count; this phone only). New prefs `fk-pace` and file `files/pace-track.csv` (a recording
+  in progress; removed after the run is saved or discarded). Nothing converted.
 - 0.12.0 (format 1, nothing converted or removed): Navigate is gone from the screen, but its keys stay in db.json
   (`sr-points`, `sr-routes`, `sr-route-cur`, `sr-decl`, `sr-pos`, `sr-maps-cfg`, `sr-map-view`, `sr-maps`,
   `sr-nav-moved`) and its map files stay until SR Recon's take-over and the size + SHA-256 check (unchanged since

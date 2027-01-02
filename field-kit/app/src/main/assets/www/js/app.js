@@ -6,7 +6,7 @@
   const store = window.FKStore, N = window.FKNative || null;
   const root = document.documentElement;
   const parse = t => { try { return JSON.parse(t); } catch(e){ return null; } };
-  const TITLES = { home: "SR Field Kit", breathe: "Breathe", cards: "Field cards", shoot: "Shooting helpers", print: "Printables", night: "Night & signal", vault: "Vault" };
+  const TITLES = { home: "SR Field Kit", breathe: "Breathe", cards: "Field cards", pace: "Pace count", shoot: "Shooting helpers", print: "Printables", night: "Night & signal", vault: "Vault" };
   const settings = Object.assign({ units: "metric", theme: "" }, store.get("settings", {}));
   const saveSettings = () => store.set("settings", settings);
 

@@ -233,7 +233,8 @@ final class Lock {
         File dir = c.getFilesDir();
         for (String n : new String[]{"db.json", "db.bak.json", "db.tmp", "back-log.txt"}) overwriteDelete(new File(dir, n));
         deleteTree(new File(dir, "backups"), true);
-        for (String n : new String[]{"fk-sync", "fk-mapdl", "fk-links", P}) c.getSharedPreferences(n, Context.MODE_PRIVATE).edit().clear().commit();
+        PaceRec.stop(c); overwriteDelete(PaceRec.file(c));       // 0.13.0: a pace track being recorded (the runs are in db.json)
+        for (String n : new String[]{"fk-sync", "fk-mapdl", "fk-links", PaceRec.P, P}) c.getSharedPreferences(n, Context.MODE_PRIVATE).edit().clear().commit();
         SyncStore.forgetKey();
         Bio.forget(c, Bio.LOCK);
         Bio.forget(c, Bio.VAULT);

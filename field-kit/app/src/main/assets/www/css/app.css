@@ -285,3 +285,17 @@ html.fklocked .phone { visibility: hidden; }
 .reconask { margin: 0 0 12px; }
 .reconask h3 { margin-top: 0; }
 .linkstate { border: 1px solid var(--hair); padding: 10px 12px; margin: 8px 0; background: var(--raised); }
+
+/* 0.13.0 Pace count (remark #38): olive like the old Navigate row */
+.srpart.pc { border-left-color: var(--s-nv); } .srpart.pc .ic { color: var(--s-nv); }
+.appbar[data-sec="pace"] { border-bottom-color: var(--s-nv); }
+.pclive { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 8px; }
+.pclive div { border: 1px solid var(--hair); background: var(--raised); padding: 8px; }
+.pclive small { display: block; color: var(--muted, inherit); font-size: 12px; }
+.pclive b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.pctrack { display: block; width: 100%; max-width: 420px; height: auto; margin: 8px 0; border: 1px solid var(--hair); background: var(--raised); color: var(--s-nv); }
+.pctrack .pcstart { fill: #3f8f4a; } .pctrack .pcend { fill: #a23b2a; }
+.pctable tr.pcrow { cursor: pointer; } .pctable tr.pcrow.open td { background: var(--raised); }
+.pctable td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.pcrun { border-top: 1px solid var(--hair); padding: 8px 0; } .pcrun.out { opacity: .7; }
+.pcrun .actions { margin-top: 6px; } .pcrun .button { padding: 4px 10px; font-size: 13px; }

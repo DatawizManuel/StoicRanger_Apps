@@ -26,6 +26,8 @@
     <span hidden><small id="offState"></small><button id="offBtn" type="button"></button></span><div id="offHelp" hidden></div>
     <a class="choice srpart sh" href="#shoot"><div class="ic"><svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="12"/><path d="M17 2v9M17 23v9M2 17h9M23 17h9"/></svg></div><div><h3>Shooting helpers</h3>
       <p>Drop and wind table, MIL/MOA, scope clicks, range, angle, par timer for dry fire</p><p class="mono" id="hSh"></p></div></a>
+    <a class="choice srpart pc" href="#pace"><div class="ic"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M11 29c-3 0-4-3-3-6l2-5c1-2 4-2 5 0l1 5c1 3-2 6-5 6z"/><path d="M21 17c-3 0-4-3-3-6l2-5c1-2 4-2 5 0l1 5c1 3-2 6-5 6z"/></svg></div><div><h3>Pace count</h3>
+      <p>Your pace number per terrain and tempo, from GPS runs or typed in; printable field card</p><p class="mono" id="hPc"></p></div></a>
     <a class="choice srpart br" href="#breathe"><div class="ic"><svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="13"/><circle cx="17" cy="17" r="6"/><circle cx="17" cy="4" r="2" fill="currentColor"/></svg></div><div><h3>Breathe</h3>
       <p>Six breathing patterns with sound cues, minutes and day streak</p><p class="mono" id="hBr"></p></div></a>
     <a class="choice srpart fc" href="#cards"><div class="ic"><svg viewBox="0 0 34 34" aria-hidden="true"><rect x="6" y="4" width="22" height="27"/><path d="M10 10h14M10 15h14M10 20h9"/></svg></div><div><h3>Field cards</h3>
@@ -211,6 +213,20 @@
     <div class="panel" data-pane="level" hidden></div>
   </section>
 
+  <!-- PACE COUNT (0.13.0, remark #38) -->
+  <section id="v-pace" hidden>
+    <h2>Pace count</h2>
+    <p class="lede">Find your pace number: how many paces (every second step) you need for 100 m, for each kind of terrain and march tempo. Every run is kept; your number is the average.</p>
+    <div class="seg" role="group" aria-label="Pace count">
+      <button type="button" data-ptab="rec" aria-pressed="true">Record with GPS</button>
+      <button type="button" data-ptab="hand" aria-pressed="false">Add by hand</button>
+      <button type="button" data-ptab="list" aria-pressed="false">My pace numbers</button>
+    </div>
+    <div class="panel" data-ppane="rec" id="pcRec"></div>
+    <div class="panel" data-ppane="hand" id="pcHand" hidden></div>
+    <div class="panel" data-ppane="list" id="pcList" hidden></div>
+  </section>
+
   <!-- NIGHT & SIGNAL -->
   <section id="v-night" hidden></section>
   <section id="v-vault" hidden></section>
@@ -321,6 +337,7 @@
 <script src="js/sync.js"></script>
 <script src="js/app.js"></script>
 <script src="js/handover.js"></script>
+<script src="js/pace.js"></script>
 <script src="js/tools3.js"></script>
 <script src="js/vault.js"></script>
 </body>

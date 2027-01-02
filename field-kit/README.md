@@ -1,4 +1,4 @@
-# SR Field Kit (Android) — 0.12.1
+# SR Field Kit (Android) — 0.13.0
 
 "Stoic Ranger - Field Kit", launcher name **SR_Field Kit**, package `at.stoicranger.fieldkit`.
 Android port of the web Field Kit (stoic-ranger.com, Release 1.5) plus the Shooting helpers spec, in the
@@ -8,6 +8,25 @@ WebView itself stays offline (other web requests are blocked, only the Java side
 
 ## Versions
 
+- **0.13.0** (versionCode 19, 2027-01-02; Manuel: "perfect - build it"): remark #38 Pace count, a new home row.
+  - Pace number = paces (every second step, one foot) per 100 m of map (horizontal) distance, per terrain
+    (slope × ground) and march tempo (slow/careful, normal march, fast march, running).
+  - Runs typed in by hand, or recorded with GPS: Start → walk → End, then paces, slope and ground. Recording is a
+    foreground service (PaceRec.java, GPS_PROVIDER every second, raw fixes in files/pace-track.csv), so it keeps going
+    with the screen off; Android shows a notification. New permissions: FOREGROUND_SERVICE,
+    FOREGROUND_SERVICE_LOCATION, POST_NOTIFICATIONS (asked once; recording works without it). An ended but unsaved
+    run is offered again after the app was closed.
+  - js/pace.js measures the zig-zag path: drops fixes worse than 25 m and impossible jumps, Kalman filter + backward
+    (RTS) smoothing weighted by accuracy, sums legs of 4 m or more. Simulated 500 m zig-zag walks with ± 4-7 m noise:
+    within 3 % (raw GPS sum ≈ 6× too long). Track outline drawn without a map (Manuel asked whether a map is needed:
+    no). Not yet tried on a real walk.
+  - Every run is kept; the number is the average of the runs in use. A run more than 10 % or 2 paces/100 m from
+    the average asks "Use it for the average?"; kept either way, can be switched later; runs can be deleted (asks).
+  - Field card "My pace numbers" (Survival, 85 × 55 mm, front: numbers with runs count, back: more rows + how to use),
+    "Show field card" and "Print field card" (prints only this card).
+  - db.json key `sr-pace` (this phone only, not synced). "00" wipe also removes a track being recorded.
+  - Remark #37 (keep the map light in dark mode) does not apply to Field Kit any more: it shows no map since 0.12.0.
+  - Tests: new tools/test-pace.mjs; test-app.mjs 31 field cards.
 - **0.12.1** (versionCode 18, 2026-12-27): ready for SR Recon 0.1.4, which reports a take-over one map file per
   `navTaken` call (same fp, smallest file first, so big maps fit on a nearly full phone). NavLink now adds these calls
   up (deleted = every file checked and deleted so far; kept = files whose latest check failed); a repeated call for a
@@ -268,6 +287,7 @@ version opens read-only; a damaged file is backed up and the previous copy is us
 ```
 node field-kit/tools/test-app.mjs          # web layer (routes, solver, MGRS, units, link, data, maps)
 node field-kit/tools/test-handover.mjs     # 0.12.0 hand-over card to SR Recon, Navigate gone, data kept
+node field-kit/tools/test-pace.mjs         # 0.13.0 Pace count: zig-zag track filter, runs, averages, outlier question, field card
 node field-kit/tools/test-lock-ui.mjs      # 0.10.0 app lock screens with a fake lock bridge
 bash field-kit/tools/test-lock.sh          # 0.10.0 app lock logic on the JVM (LockCore: PBKDF2, 3 attempts, 00 wipe)
 node field-kit/tools/test-sync.mjs         # 20 checks against a fake Nextcloud (contract v1) in Chromium: routes, solver, MGRS, units, link, data safety
