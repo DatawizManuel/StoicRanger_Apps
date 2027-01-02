@@ -143,7 +143,8 @@
     <div class="viewbar"><button type="button" class="vback" id="aboutClose">‹ Back</button></div>
     <h2>Settings and about</h2>
     <h3>Look</h3>
-    <div class="setrow2"><span>Light / dark</span><div class="seg" role="group" aria-label="Look"><button type="button" data-th="" aria-pressed="true">Phone</button><button type="button" data-th="light" aria-pressed="false">Light</button><button type="button" data-th="dark" aria-pressed="false">Dark</button></div></div>
+    <div class="setrow2"><span>Look</span><div class="seg" role="group" aria-label="Look"><button type="button" data-th="" aria-pressed="true">Phone</button><button type="button" data-th="light" aria-pressed="false">Light</button><button type="button" data-th="dark" aria-pressed="false">Dark</button><button type="button" data-th="red" aria-pressed="false">Red</button></div></div>
+    <label class="check setrow"><input type="checkbox" id="mapLight"> <span>Keep the map light in dark mode<br><small>Easier to read in daylight. In red-light mode the map is always dark red.</small></span></label>
     <div class="setunits"><span>Units</span><div class="seg" role="group" aria-label="Units"><button type="button" data-u="metric" aria-pressed="true">Metric</button><button type="button" data-u="imp" aria-pressed="false">Imperial</button></div></div>
     <p class="note">Imperial only changes how distances are shown. Grids, bearings and mils stay as they are.</p>
     <h3>App lock</h3>
@@ -169,7 +170,7 @@
     <p class="note" id="wipeMsg" aria-live="polite"></p>
     <h3>About</h3>
     <p>SR Recon: your position, routes and an offline map together with a field notebook for sightings. Works fully offline. No accounts and no tracking. Sending goes through SR_Comms.</p>
-    <dl class="kv"><dt>Version</dt><dd id="aboutVer">0.1.4</dd><dt>Data</dt><dd id="aboutData">On this phone, encrypted</dd><dt>Permissions</dt><dd>Location, only when you ask for a position, follow a route or mark a sighting. Internet, only for your own Nextcloud. Camera through the phone's camera app, only when you take a photo.</dd></dl>
+    <dl class="kv"><dt>Version</dt><dd id="aboutVer">0.1.5</dd><dt>Data</dt><dd id="aboutData">On this phone, encrypted</dd><dt>Permissions</dt><dd>Location, only when you ask for a position, follow a route or mark a sighting. Internet, only for your own Nextcloud. Camera through the phone's camera app, only when you take a photo.</dd></dl>
     <details class="backlog" id="backLogBox" hidden><summary>Back button log (for fixing problems)</summary><pre id="backLog"></pre></details>
   </div>
 </div>

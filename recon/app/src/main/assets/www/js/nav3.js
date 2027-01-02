@@ -74,7 +74,9 @@
   box.innerHTML = `
       <div class="fkmap" id="fkMap"></div>
       <div class="mapmsg" id="mapMsg" hidden></div>
-      <div class="mapbtns"><button type="button" id="mMe" aria-label="My position">◎</button><button type="button" id="mFull" aria-label="Full screen">⤢</button></div>
+      <div class="mapbtns"><button type="button" id="mMe" aria-label="My position">◎</button><button type="button" id="mFull" aria-label="Full screen">⤢</button><button type="button" id="mNav" aria-label="Navigate view" hidden>➤</button><button type="button" id="mRed" aria-label="Red light">R</button><button type="button" id="mDots" aria-label="Position marks" hidden></button></div>
+      <div class="navov" id="navOv" hidden></div>
+      <div class="navbar" id="navBar" hidden><button type="button" class="button" id="nvTick">✓ Passed</button><button type="button" class="button ghost" id="nvDel">Delete next</button><button type="button" class="button ghost" id="nvIns">+ Waypoint</button><button type="button" class="button ghost" id="nvExit">✕</button></div>
       <div class="maphint" id="mapHint" hidden></div>`;
   $("slotMap").appendChild(box);
   $("routeBox").innerHTML = `
@@ -84,6 +86,7 @@
       <div id="rtBody">
         <div class="navbox" id="rtNav" aria-live="polite"></div>
         <div class="actions start wrap"><button class="button" id="rtTick" type="button">✓ Passed</button><button class="button ghost" id="rtUndo" type="button">Undo</button><button class="button ghost" id="rtGps" type="button" aria-pressed="false">Follow GPS</button></div>
+        <div class="actions start wrap"><button class="button ghost" id="rtSkip" type="button">Delete next</button><button class="button ghost" id="rtIns" type="button">+ Waypoint</button><button class="button" id="rtNavV" type="button">➤ Navigate view</button><button class="button ghost" id="rtFinish" type="button">Finish route</button></div>
         <label class="check"><input type="checkbox" id="rtAuto"> With GPS: tick off a waypoint automatically within 25 m</label>
         <div class="subhead"><h3 class="m0">Waypoints</h3><span class="note" id="rtTotal"></span></div>
         <label class="check"><input type="checkbox" id="rtEdit"> Edit the route: tap the map to add waypoints</label>
@@ -134,7 +137,8 @@
   // ---------- map (lazy) ----------
   const loadScript = src => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error("could not load " + src)); document.head.appendChild(s); });
   let map = null, mapP = null, mode = "route", pickFor = -1, gps = null, watch = null, pin = null;
-  const dark = () => document.documentElement.dataset.theme === "dark";
+  // 0.1.5: red-light mode draws the map dark (then tinted red); "Keep the map light in dark mode" (#22, default on)
+  const dark = () => { const h = document.documentElement; if (h.dataset.red === "1") return true; return h.dataset.theme === "dark" && h.dataset.maplight !== "1"; };
   function mapMsg(t){ $("mapMsg").innerHTML = t || ""; $("mapMsg").hidden = !t; }
   function hint(t){ $("mapHint").textContent = t || ""; $("mapHint").hidden = !t; }
   function ensureMap(){
@@ -150,7 +154,7 @@
         map.on("click", e => onMapTap({ lat: e.lngLat.lat, lon: e.lngLat.lng }));
         map.on("zoom", () => drawMe());
         map.on("load", () => { drawAll(); });
-        new MutationObserver(() => { if (map && map.fkDark !== dark()){ FKMap.restyle(map, dark()); map.once("styledata", drawAll); } }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+        new MutationObserver(() => { if (map && map.fkDark !== dark()){ FKMap.restyle(map, dark()); map.once("styledata", drawAll); } }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-red", "data-maplight"] });
         window.dispatchEvent(new CustomEvent("rc-map", { detail: map }));
         return map;
       } catch (e){
@@ -205,19 +209,33 @@
   function showPin(p){ pin = { lat: p.lat, lon: p.lon, name: "⌖" }; drawPoints(); }
   nav.onPoints = () => { drawPoints(); fillPointSelects(); };
 
-  $("mMe").onclick = () => {
+  // 0.1.5 (#19): every tap asks the GPS again (0.1.0-0.1.4 only flew back to the first fix); (#20) each fix leaves a
+  // numbered dot that can be saved as a point of interest later.
+  let fixing = false;
+  function freshFix(){
+    return new Promise(res => {
+      if (!("geolocation" in navigator)) return res(null);
+      navigator.geolocation.getCurrentPosition(p => { gps = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, t: Date.now() }; drawMe(); renderNav(); res(gps); },
+        () => res(null), { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    });
+  }
+  $("mMe").onclick = async () => {
     const go = p => { ensureMap().then(m => { if (m) m.flyTo({ center: [p.lon, p.lat], zoom: Math.max(m.getZoom(), 14) }); }); };
-    if (gps) return go(gps);
+    if (fixing) return;
+    if (gps) go(gps);
     if (!("geolocation" in navigator)) return toast("No position available");
-    toast("Getting a fix…");
-    navigator.geolocation.getCurrentPosition(p => { gps = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, t: Date.now() }; drawMe(); renderNav(); go(gps); },
-      () => toast("No fix. Allow location, or try again in the open."), { enableHighAccuracy: true, timeout: 20000, maximumAge: 10000 });
+    fixing = true; $("mMe").classList.add("busy"); toast(gps ? "Getting a new fix…" : "Getting a fix…");
+    const p = await freshFix();
+    fixing = false; $("mMe").classList.remove("busy");
+    if (!p) return toast("No fix. Allow location, or try again in the open.");
+    addDot(p); go(p); toast("Position marked (± " + Math.round(p.acc || 0) + " m)");
   };
   function setFull(on){ box.classList.toggle("full", on); box.classList.toggle("fkover", on); $("mFull").textContent = on ? "✕" : "⤢"; setTimeout(() => map && map.resize(), 50); }
-  box.fkClose = () => setFull(false);
-  $("mFull").onclick = () => setFull(!box.classList.contains("full"));
+  box.fkClose = () => { setFull(false); navView(false); };
+  $("mFull").onclick = () => { const on = !box.classList.contains("full"); setFull(on); if (!on) navView(false); };
 
   function onMapTap(p){
+    if (insPending){ insPending = false; hint(""); insertWp(p, ""); return; }
     if (mode === "fix" && pickFor >= 0){ fx.lm[pickFor] = { lat: p.lat, lon: p.lon, name: "" }; pickFor = -1; hint(""); fixCalc(); return; }
     if (mode === "route" && $("rtEdit").checked){ let r = cur(); if (!r) r = newRoute(); r.wps.push({ lat: p.lat, lon: p.lon, name: "WP" + (r.wps.length + 1) }); saveRoutes(); renderRoute(); }
   }
@@ -261,7 +279,7 @@
     if (!r || !r.wps.length){ el.innerHTML = `<p class="note">${r ? "No waypoints yet. Switch on Edit and tap the map, or add coordinates." : "Make a new route, import a GPX file or load one from Nextcloud."}</p>`; $("rtTick").disabled = $("rtUndo").disabled = true; return; }
     const t = Math.min(r.ticked || 0, r.wps.length), L = legs(r), next = r.wps[t];
     $("rtUndo").disabled = t === 0; $("rtTick").disabled = t >= r.wps.length;
-    if (t >= r.wps.length){ el.innerHTML = `<div class="navnext done"><small>Route done</small><b>All ${r.wps.length} waypoints passed</b></div>`; $("rtTick").textContent = "✓ Passed"; return; }
+    if (t >= r.wps.length){ navOverlay(r, t, null, 0); el.innerHTML = `<div class="navnext done"><small>Route done</small><b>All ${r.wps.length} waypoints passed</b></div>`; $("rtTick").textContent = "✓ Passed"; return; }
     $("rtTick").textContent = "✓ Passed " + (t + 1);
     const left = L.slice(t).reduce((a, x) => a + x.d, 0);
     let from = "";
@@ -269,6 +287,7 @@
     else from = `<div class="navleg"><small>Start</small><span>Go to waypoint 1 and tap "Passed" there. Then the bearing to waypoint 2 shows here.</span></div>`;
     let me = "";
     if (gps){ const d = geoDist(gps, next), b = geoBrg(gps, next); me = `<div class="navleg gps"><small>From you (GPS ± ${Math.round(gps.acc || 0)} m)</small><b>${brgTxt(b)}</b><span>${fmtD(d)}</span></div>`; }
+    navOverlay(r, t, next, left);
     el.innerHTML = `<div class="navnext"><small>Next: waypoint ${t + 1} of ${r.wps.length}</small><b>${esc(next.name || "WP" + (t + 1))}</b><span class="mono">${esc(mgrs(next.lat, next.lon, 4))}</span></div>${from}${me}<p class="note">Still to go: ${fmtD(left + (t > 0 ? geoDist(r.wps[t - 1], next) : 0))} (straight lines)</p>`;
   }
   function renderList(){
@@ -281,13 +300,14 @@
       + (L[i] ? `<div class="wpleg">${fmtD(L[i].d)} · ${brgTxt(L[i].b)}</div>` : "")).join("");
     if (edit) $("rtName").value = r.name;
   }
-  function renderRoute(){ renderPick(); renderNav(); renderList(); drawRoute(); const r = cur(); ["rtExport", "rtNcUp", "rtRev", "rtDel"].forEach(id => $(id).disabled = !r || (!r.wps.length && id !== "rtDel")); }
+  function renderRoute(){ renderPick(); renderNav(); renderList(); drawRoute(); navUi(); const r = cur(); ["rtExport", "rtNcUp", "rtRev", "rtDel"].forEach(id => $(id).disabled = !r || (!r.wps.length && id !== "rtDel")); }
   $("rtPick").onchange = () => { store.set("sr-route-cur", $("rtPick").value); $("rtDelAsk").hidden = true; renderRoute(); fitRoute(); };
   $("rtNew").onclick = () => { newRoute(); $("rtEdit").checked = true; hint("Tap the map to add a waypoint"); renderRoute(); };
   $("rtEdit").onchange = () => { hint($("rtEdit").checked && mode === "route" ? "Tap the map to add a waypoint" : ""); renderList(); };
   $("rtTick").onclick = () => tick(+1);
   $("rtUndo").onclick = () => tick(-1);
-  function tick(d){ const r = cur(); if (!r) return; r.ticked = Math.max(0, Math.min(r.wps.length, (r.ticked || 0) + d)); saveRoutes(); store.flush(); renderRoute(); if (d > 0 && navigator.vibrate) navigator.vibrate(60); }
+  function tick(d){ const r = cur(); if (!r) return; const was = r.ticked || 0; r.ticked = Math.max(0, Math.min(r.wps.length, was + d)); saveRoutes(); store.flush(); renderRoute(); if (d > 0 && navigator.vibrate) navigator.vibrate(60);
+    if (d > 0 && was < r.wps.length && r.ticked >= r.wps.length){ toast("Route done"); if (dotsOf(r).length) setTimeout(() => dotsSheet(r, true), 400); } }
   $("rtList").addEventListener("click", e => {
     const r = cur(); if (!r) return; const b = e.target.closest("button"); if (!b) return;
     const i = +(b.dataset.wpup || b.dataset.wpdn || b.dataset.wpdel);
@@ -381,6 +401,144 @@
   $("rtAuto").onchange = () => store.set("sr-route-auto", $("rtAuto").checked);
   const prevPause = window.FK && FK.pause;
   if (window.FK) FK.pause = () => { stopGps(); if (prevPause) prevPause(); };
+
+
+  // ================= 0.1.5: routes on the fly (#18), position dots (#20), Navigate view (#21) =================
+  const dlg = (h, b) => window.__dialog ? window.__dialog(h, b) : Promise.resolve(null);   // sightings.js loads after this file
+  let insPending = false;
+  /** New waypoint just before the next one, so the passed count stays right. */
+  function insertWp(p, name){
+    let r = cur(); if (!r) r = newRoute();
+    const t = Math.min(r.ticked || 0, r.wps.length);
+    r.wps.splice(t, 0, { lat: +p.lat, lon: +p.lon, name: String(name || "WP " + (t + 1) + "+").slice(0, 60) });
+    saveRoutes(); store.flush(); renderRoute(); toast("Waypoint added before the next one");
+  }
+  async function deleteNext(){
+    const r = cur(); if (!r) return; const t = r.ticked || 0; if (t >= r.wps.length) return;
+    const w = r.wps[t];
+    if (!await dlg(`<h3>Delete waypoint ${t + 1}?</h3><p>${esc(w.name || "WP" + (t + 1))} · <span class="mono">${esc(mgrs(w.lat, w.lon, 4))}</span><br>The route then goes on to the waypoint after it.</p>`, [{ t: "Delete", v: 1 }, { t: "Keep", v: 0, ghost: true }])) return;
+    r.wps.splice(t, 1); saveRoutes(); store.flush(); renderRoute(); toast("Waypoint deleted");
+  }
+  async function askInsert(){
+    const r = cur(); if (!r) return toast("Pick or make a route first");
+    const ptOpts = nav.points.map((q, i) => `<option value="${i}">${esc(q.name)}</option>`).join("");
+    const d = document.createElement("div"); d.className = "dlg fkover";
+    d.innerHTML = `<div class="dlgbox" role="dialog" aria-modal="true"><h3>Add a waypoint before the next one</h3>
+      <div class="actions" style="flex-direction:column"><button type="button" class="button" id="inMe">My position (new GPS fix)</button><button type="button" class="button ghost" id="inTap">Tap on the map</button></div>
+      <div class="savebar"><div class="field grow"><label for="inCo">Coordinates</label><input id="inCo" type="text" autocomplete="off" spellcheck="false" placeholder="32T PT 8046 3593 or 47.26, 11.39"></div><button type="button" class="button ghost" id="inCoB">Add</button></div><p class="note bad" id="inErr"></p>
+      ${ptOpts ? `<div class="field"><label for="inPt">A saved point</label><select id="inPt"><option value="">–</option>${ptOpts}</select></div>` : ""}
+      <div class="actions"><button type="button" class="button ghost" id="inNo">Cancel</button></div></div>`;
+    const close = () => d.remove(); d.fkClose = close;
+    document.body.appendChild(d);
+    d.querySelector("#inNo").onclick = close;
+    d.querySelector("#inMe").onclick = async () => { close(); toast("Getting a fix…"); const p = await freshFix(); if (!p) return toast("No fix. Try again in the open."); insertWp(p, "My position"); };
+    d.querySelector("#inTap").onclick = () => { close(); insPending = true; hint("Tap the map where the new waypoint goes"); if (!map) ensureMap(); };
+    d.querySelector("#inCoB").onclick = () => { try { const p = FKCoord.parse(d.querySelector("#inCo").value); close(); insertWp(p, ""); } catch (e){ d.querySelector("#inErr").textContent = e.message; } };
+    const sel = d.querySelector("#inPt"); if (sel) sel.onchange = () => { const q = nav.points[+sel.value]; if (q){ close(); insertWp(q, q.name); } };
+  }
+  $("rtSkip").onclick = deleteNext; $("nvDel").onclick = deleteNext;
+  $("rtIns").onclick = askInsert; $("nvIns").onclick = askInsert;
+  $("nvTick").onclick = () => tick(+1);
+  // long press on the map: delete a waypoint near the finger, or add one there
+  function longPress(pt, lngLat){
+    const r = cur(); if (!r || !map || mode === "fix") return;
+    let near = -1, best = 40;
+    r.wps.forEach((w, i) => { const q = map.project([w.lon, w.lat]), dd = Math.hypot(q.x - pt.x, q.y - pt.y); if (dd < best){ best = dd; near = i; } });
+    const here = { lat: lngLat.lat, lon: lngLat.lng };
+    if (navigator.vibrate) navigator.vibrate(30);
+    if (near >= 0){
+      const w = r.wps[near];
+      dlg(`<h3>Waypoint ${near + 1}: ${esc(w.name || "")}</h3>`, [{ t: "Delete it", v: "del" }, { t: "Add one after it (here)", v: "after", ghost: true }, { t: "Cancel", v: 0, ghost: true }]).then(v => {
+        if (v === "del"){ r.wps.splice(near, 1); if ((r.ticked || 0) > near) r.ticked--; saveRoutes(); renderRoute(); toast("Waypoint deleted"); }
+        if (v === "after"){ r.wps.splice(near + 1, 0, { lat: here.lat, lon: here.lon, name: "WP " + (near + 2) + "+" }); if ((r.ticked || 0) > near + 1) r.ticked++; saveRoutes(); renderRoute(); toast("Waypoint added"); }
+      });
+    } else dlg(`<h3>Add a waypoint here?</h3><p class="mono">${esc(mgrs(here.lat, here.lon, 4))}</p><p>It goes before the next waypoint.</p>`, [{ t: "Add waypoint", v: 1 }, { t: "Cancel", v: 0, ghost: true }]).then(v => { if (v) insertWp(here, ""); });
+  }
+  window.addEventListener("rc-map", e => {
+    const m = e.detail, c = m.getCanvasContainer(); let timer = null, start = null;
+    const clear = () => { if (timer){ clearTimeout(timer); timer = null; } };
+    c.addEventListener("touchstart", ev => { if (ev.touches.length !== 1) return clear(); const t0 = ev.touches[0], rc = c.getBoundingClientRect(); start = { x: t0.clientX - rc.left, y: t0.clientY - rc.top }; clear(); timer = setTimeout(() => { timer = null; longPress(start, m.unproject([start.x, start.y])); }, 650); }, { passive: true });
+    c.addEventListener("touchmove", ev => { if (!start || !timer) return; const t0 = ev.touches[0], rc = c.getBoundingClientRect(); if (Math.hypot(t0.clientX - rc.left - start.x, t0.clientY - rc.top - start.y) > 12) clear(); }, { passive: true });
+    c.addEventListener("touchend", clear, { passive: true }); c.addEventListener("touchcancel", clear, { passive: true });
+    m.on("contextmenu", ev => longPress(ev.point, ev.lngLat));     // mouse right click / some phones
+    m.on("dragstart", clear); m.on("zoomstart", clear);
+  });
+
+  // ---- position dots (#20) ----
+  const dotsAll = () => store.get("rc-dots", []) || [];
+  const dotsOf = r => dotsAll().filter(x => (x.route || "") === (r ? r.id : ""));
+  let dotMarks = [];
+  function addDot(p){
+    const r = cur(), list = dotsAll(), n = list.reduce((a, x) => Math.max(a, x.n || 0), 0) + 1;
+    list.push({ n, lat: +p.lat.toFixed(7), lon: +p.lon.toFixed(7), acc: Math.round(p.acc || 0), t: new Date().toISOString(), route: r && (r.ticked || 0) < r.wps.length ? r.id : "" });
+    store.set("rc-dots", list); drawDots();
+  }
+  function drawDots(){
+    dotMarks.forEach(m => m.remove()); dotMarks = [];
+    const list = dotsAll(); const b = $("mDots"); b.hidden = !list.length; b.textContent = "● " + list.length;
+    if (!map || !window.maplibregl) return;
+    list.forEach(x => { const el = document.createElement("div"); el.className = "rdot"; el.textContent = x.n; el.title = new Date(x.t).toLocaleTimeString();
+      dotMarks.push(new maplibregl.Marker({ element: el }).setLngLat([x.lon, x.lat]).addTo(map)); });
+  }
+  window.addEventListener("rc-map", () => setTimeout(drawDots, 50));
+  $("mDots").onclick = () => dotsSheet(null, false);
+  $("rtFinish").onclick = () => { const r = cur(); if (!r) return; if ((r.ticked || 0) < r.wps.length){ r.ticked = r.wps.length; saveRoutes(); store.flush(); renderRoute(); } toast("Route finished"); navView(false); if (dotsAll().length) dotsSheet(r, true); };
+  /** The dots as a list: tick single ones or all, name them, save them as saved points; the rest cleared or kept. */
+  function dotsSheet(r, done){
+    const list = dotsAll(); if (!list.length) return toast("No position marks yet: tap ◎ on the map");
+    const mine = r ? dotsOf(r) : [], show = mine.length ? list.slice().sort((a, b) => (mine.includes(b) - mine.includes(a)) || a.n - b.n) : list;
+    const tm = x => new Date(x.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const d = document.createElement("div"); d.className = "dlg fkover dotsdlg";
+    d.innerHTML = `<div class="dlgbox" role="dialog" aria-modal="true"><h3>${done ? "Route done: save your position marks?" : "Position marks"}</h3>
+      <p class="note">Tick the marks to keep as points of interest (Tools › Position &amp; grid, shown on the map, usable in routes).</p>
+      <label class="check setrow"><input type="checkbox" id="dtAll"> <b>All ${show.length}</b></label>
+      <div class="dotlist">${show.map(x => `<label class="check setrow"><input type="checkbox" data-dot="${x.n}"> <span><b>${x.n}</b> · ${tm(x)} · <span class="mono">${esc(mgrs(x.lat, x.lon, 4))}</span>${x.acc ? " · ± " + x.acc + " m" : ""}</span></label>`).join("")}</div>
+      <div class="field"><label for="dtName">Name</label><input id="dtName" type="text" maxlength="30" value="POI"></div>
+      <p class="note">Saved as "<span id="dtEx">POI 1 14:05</span>" and so on.</p>
+      <div class="actions"><button type="button" class="button" id="dtSave" disabled>Save ticked</button><button type="button" class="button ghost" id="dtKeep">Keep on map</button><button type="button" class="button ghost" id="dtClear">Clear the rest</button></div></div>`;
+    const close = () => d.remove(); d.fkClose = close;
+    document.body.appendChild(d);
+    const boxes = () => [...d.querySelectorAll("[data-dot]")], upd = () => { const n = boxes().filter(b => b.checked).length; d.querySelector("#dtSave").disabled = !n; d.querySelector("#dtSave").textContent = n ? "Save " + n : "Save ticked"; d.querySelector("#dtAll").checked = n === boxes().length; };
+    const nm = () => (d.querySelector("#dtName").value.trim() || "POI").slice(0, 30);
+    d.querySelector("#dtName").oninput = () => { d.querySelector("#dtEx").textContent = nm() + " 1 " + tm(show[0]); };
+    d.querySelector("#dtAll").onchange = e => { boxes().forEach(b => b.checked = e.target.checked); upd(); };
+    boxes().forEach(b => b.onchange = upd);
+    d.querySelector("#dtKeep").onclick = close;
+    d.querySelector("#dtClear").onclick = async () => { if (!await dlg("<h3>Clear the position marks that are not saved?</h3>", [{ t: "Clear", v: 1 }, { t: "Keep", v: 0, ghost: true }])) return; store.set("rc-dots", []); drawDots(); close(); toast("Position marks cleared"); };
+    d.querySelector("#dtSave").onclick = () => {
+      const pick = new Set(boxes().filter(b => b.checked).map(b => +b.dataset.dot)); let i = 0;
+      dotsAll().filter(x => pick.has(x.n)).forEach(x => { i++; nav.points.push({ uid: "p-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: (nm() + " " + i + " " + tm(x)).slice(0, 40), lat: x.lat, lon: x.lon }); });
+      store.set("sr-points", nav.points); if (nav.renderPts) nav.renderPts(); if (nav.onPoints) nav.onPoints();
+      store.set("rc-dots", dotsAll().filter(x => !pick.has(x.n))); drawDots(); close();
+      toast(i + " point" + (i === 1 ? "" : "s") + " of interest saved");
+    };
+    upd();
+  }
+
+  // ---- Navigate view (#21): map fills the screen, next waypoint top left, big buttons below ----
+  function navView(on){
+    const was = box.classList.contains("navv");
+    if (on === was) return;
+    box.classList.toggle("navv", on); $("navOv").hidden = $("navBar").hidden = !on;
+    document.documentElement.classList.toggle("navvmode", on);
+    if (on){ setFull(true); if (N && N.keepScreenOn) N.keepScreenOn(true); if (watch == null) $("rtGps").click(); renderNav(); ensureMap().then(m => { if (m && gps) m.easeTo({ center: [gps.lon, gps.lat], zoom: Math.max(m.getZoom(), 15) }); }); }
+    else { setFull(false); if (N && N.keepScreenOn) N.keepScreenOn(false); }
+  }
+  $("rtNavV").onclick = () => { const r = cur(); if (!r || !r.wps.length) return toast("Pick a route with waypoints first"); if (location.hash !== "#map") location.hash = "#map"; setTimeout(() => navView(true), 60); };
+  $("mNav").onclick = () => navView(!box.classList.contains("navv"));
+  $("nvExit").onclick = () => navView(false);
+  $("mRed").onclick = () => { if (window.__toggleRed) window.__toggleRed(); };
+  function navUi(){ const r = cur(), active = !!(r && r.wps.length && (r.ticked || 0) < r.wps.length); $("mNav").hidden = !active && !box.classList.contains("navv"); $("rtSkip").disabled = $("rtFinish").disabled = !r || !r.wps.length; $("rtIns").disabled = !r; }
+  function navOverlay(r, t, next, left){
+    const ov = $("navOv"); if (!ov) return;
+    if (!next){ ov.innerHTML = `<b>Route done</b><small>All ${r.wps.length} waypoints passed</small>`; $("nvTick").disabled = $("nvDel").disabled = true; return; }
+    $("nvTick").disabled = $("nvDel").disabled = false; $("nvTick").textContent = "✓ Passed " + (t + 1);
+    const from = gps || (t > 0 ? r.wps[t - 1] : null);
+    const b = from ? geoBrg(from, next) : null, dd = from ? geoDist(from, next) : null;
+    ov.innerHTML = `<small>Next ${t + 1}/${r.wps.length} · ${esc(next.name || "WP" + (t + 1))}</small>`
+      + (b != null ? `<b>${brgTxt(b)}</b><span>${fmtD(dd)}${gps ? "" : " from WP " + t}</span>` : `<span>Go to waypoint 1</span>`)
+      + `<small>To go: ${fmtD(left + (gps ? geoDist(gps, next) : t > 0 ? geoDist(r.wps[t - 1], next) : 0))}</small>`;
+  }
 
   // ================= POSITION FROM TWO BEARINGS (#7) =================
   const fx = { lm: [null, null], res: null };
@@ -536,7 +694,7 @@
   $("decl").addEventListener("input", () => { if (document.activeElement !== $("mDecl")) $("mDecl").value = $("decl").value; renderRoute(); convert(); fixCalc(); });
   $("mDecl").value = $("decl").value;
   $("mDecl").addEventListener("input", () => { $("decl").value = $("mDecl").value; $("decl").dispatchEvent(new Event("input", { bubbles: true })); $("decl").dispatchEvent(new Event("change", { bubbles: true })); });
-  window.__nav3 = { ensureMap, resect, routes: () => routes, loadRegions, renderMaps, pollJob, map: () => map, drawRoute, renderRoute, cur, gps: () => gps,
+  window.__nav3 = { navView, dotsSheet, addDot, insertWp, ensureMap, resect, routes: () => routes, loadRegions, renderMaps, pollJob, map: () => map, drawRoute, renderRoute, cur, gps: () => gps,
     /** Take over from Field Kit: routes added (by id), never replacing one already here. */
     addRoutes(list, curId){ let n = 0; (list || []).forEach(r => { if (!r || !r.id || !Array.isArray(r.wps) || routes.some(x => x.id === r.id)) return; routes.push(r); n++; }); if (n){ if (curId && !cur()) store.set("sr-route-cur", curId); store.set("sr-routes", routes); renderRoute(); } return n; },
     /** A one-waypoint route to a sighting ("Navigate to it"). */

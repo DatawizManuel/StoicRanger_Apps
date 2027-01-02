@@ -73,7 +73,8 @@ const BRIDGE = ({ db, maps, comms, fk, dark, asked, moved, lock }) => {
   };
   // GPS near Innsbruck
   const pos = { coords: { latitude: 47.2692, longitude: 11.4041, accuracy: 6, altitude: 580 } };
-  navigator.geolocation.getCurrentPosition = (ok) => setTimeout(() => ok(pos), 10);
+  let fixes = 0;
+  navigator.geolocation.getCurrentPosition = (ok) => { fixes++; st.fixes = fixes; const q = { coords: Object.assign({}, pos.coords, { latitude: pos.coords.latitude + fixes * 0.0005 }) }; setTimeout(() => ok(q), 10); };
   navigator.geolocation.watchPosition = (ok) => { setTimeout(() => ok(pos), 10); return 1; };
   navigator.geolocation.clearWatch = () => {};
 };
@@ -377,6 +378,65 @@ const COMMS = { version: '0.5.0', link: true, intent: true, groups: [{ id: 'g1',
   await q.evaluate(() => window.FK.unlocked()); await q.waitForTimeout(700);
   ok(!(await q.isVisible('.dlg')) && !(await q.evaluate(() => window.__bridge.bioOnCalls)), '"Not now" is remembered: not asked again, fingerprint stays off');
   await q.context().close();
+}
+
+// ---------- 4d. 0.1.5: ◎ every tap (#19), dots (#20), route on the fly (#18), Navigate view (#21) ----------
+{
+  const route = { id: 'r-t', name: 'Test', wps: [{ lat: 47.27, lon: 11.40, name: 'A' }, { lat: 47.275, lon: 11.41, name: 'B' }, { lat: 47.28, lon: 11.42, name: 'C' }], ticked: 1 };
+  const db = JSON.stringify({ app: 'sr-recon', format: 1, data: { 'rc-welcome': true, 'sr-routes': [route], 'sr-route-cur': 'r-t' } });
+  const p = await page({ db, maps: MAPLIST });
+  await p.waitForTimeout(MAPS ? 1200 : 300);
+  await p.click('#mMe'); await p.waitForTimeout(150); await p.click('#mMe'); await p.waitForTimeout(150);
+  ok((await p.evaluate(() => window.__bridge.fixes)) === 2, '◎ asks the GPS again on every tap');
+  let d = await dbData(p);
+  ok(d['rc-dots'].length === 2 && d['rc-dots'][0].route === 'r-t' && d['rc-dots'][1].lat !== d['rc-dots'][0].lat, 'each fix leaves a numbered position mark on the route');
+  ok((await p.textContent('#mDots')).includes('2'), 'map button shows 2 marks');
+  if (MAPS) ok((await p.$$('.rdot')).length === 2, 'two position dots drawn on the map');
+  // route on the fly
+  await p.goto(URL0 + '#route'); await p.waitForTimeout(400);
+  await p.click('#rtIns'); await p.waitForTimeout(100);
+  await p.fill('#inCo', '47.2725, 11.405'); await p.click('#inCoB'); await p.waitForTimeout(150);
+  d = await dbData(p); let r = d['sr-routes'][0];
+  ok(r.wps.length === 4 && Math.abs(r.wps[1].lat - 47.2725) < 1e-6 && r.ticked === 1, '+ Waypoint inserts before the next one, passed count unchanged');
+  await p.click('#rtSkip'); await p.waitForTimeout(100); await p.click('.dlg [data-i="0"]'); await p.waitForTimeout(150);
+  d = await dbData(p); r = d['sr-routes'][0];
+  ok(r.wps.length === 3 && r.wps[1].name === 'B', 'Delete next removes the next waypoint (after asking)');
+  // Navigate view
+  await p.click('#rtNavV'); await p.waitForTimeout(600);
+  ok(await p.evaluate(() => document.getElementById('mapBox').classList.contains('navv') && document.getElementById('mapBox').classList.contains('full')), 'Navigate view: map fills the screen');
+  const ov = await p.textContent('#navOv');
+  ok(/Next 2\/3/.test(ov) && /°/.test(ov) && /mil/.test(ov), 'overlay top left: next waypoint, bearing in ° and mil, distance: ' + ov.replace(/\s+/g, ' '));
+  await shot(p, '13-navigate-view');
+  await back(p); await p.waitForTimeout(150);
+  ok(!(await p.evaluate(() => document.getElementById('mapBox').classList.contains('navv'))), 'Back leaves the Navigate view first');
+  // finish → save marks as points of interest
+  await p.evaluate(() => window.__nav3.navView(true)); await p.waitForTimeout(200);
+  await p.click('#nvTick'); await p.waitForTimeout(100); await p.click('#nvTick'); await p.waitForTimeout(700);
+  ok((await p.textContent('.dotsdlg')).includes('Route done: save your position marks?'), 'route done: offers to save the position marks');
+  await shot(p, '14-save-marks');
+  await p.check('#dtAll'); await p.fill('#dtName', 'Hide'); await p.click('#dtSave'); await p.waitForTimeout(150);
+  d = await dbData(p);
+  ok(d['sr-points'].length === 2 && /^Hide 1 /.test(d['sr-points'][0].name) && d['rc-dots'].length === 0, 'All → saved as 2 points of interest, marks cleared');
+  ok(p.errors.length === 0, 'no script errors: ' + p.errors.join(' | '));
+  await p.context().close();
+}
+
+// ---------- 4e. map light in dark mode (#22), red light (#23) ----------
+{
+  const p = await page({ dark: true, db: JSON.stringify({ app: 'sr-recon', format: 1, data: { 'rc-welcome': true } }), maps: MAPLIST });
+  await p.waitForTimeout(MAPS ? 1200 : 300);
+  ok(await p.evaluate(() => document.documentElement.dataset.theme === 'dark' && document.documentElement.dataset.maplight === '1'), 'dark app, map kept light by default');
+  if (MAPS) ok(await p.evaluate(() => window.__nav3.map().fkDark === false), 'map drawn in the light style in dark mode');
+  await p.click('#aboutBtn'); await p.uncheck('#mapLight'); await p.click('#aboutClose'); await p.waitForTimeout(400);
+  if (MAPS) ok(await p.evaluate(() => window.__nav3.map().fkDark === true), 'switch off: the map follows the dark look');
+  await p.click('#mRed'); await p.waitForTimeout(400);
+  ok(await p.evaluate(() => document.documentElement.dataset.red === '1'), 'R on the map: red light on');
+  if (MAPS) ok(await p.evaluate(() => window.__nav3.map().fkDark === true), 'red light: map dark');
+  await shot(p, '15-red-light');
+  await p.click('#mRed'); await p.waitForTimeout(100);
+  ok(await p.evaluate(() => document.documentElement.dataset.red === '0' && document.documentElement.dataset.theme === 'dark'), 'R again: back to the look before');
+  ok(p.errors.length === 0, 'no script errors: ' + p.errors.join(' | '));
+  await p.context().close();
 }
 
 // ---------- 5. dark mode, read-only newer data ----------

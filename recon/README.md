@@ -22,7 +22,22 @@ Manuel's word ("Build it"). Not yet tested on a phone.
 - **Settings (⋯)**: Phone/Light/Dark, units, app lock (as Field Kit 0.10.0 / SR_Comms), Nextcloud login (or take it
   from Field Kit), linked apps (consent), export folder, recently deleted, delete all data.
 
-## 0.1.4 (2026-12-27): Manuel's test feedback (Recon REMARKS #14-#17)
+## 0.1.5 (2027-01-02): Manuel's field test (Recon REMARKS #18-#23)
+- #18 Change a route while following it: Route tab and Navigate view have **Delete next** (asks first) and
+  **+ Waypoint** (my position, tap on the map, coordinates or a saved point; goes in before the next waypoint).
+  Long press on the map: delete the waypoint under the finger or add one there.
+- #19 ◎ asks the GPS for a fresh fix on every tap (before it reused the first fix).
+- #20 Every ◎ fix leaves a numbered mark on the map (button ● N shows and manages them). When the route is done,
+  Recon offers to save the marks as points of interest, one by one or all, with a name prefix; or keep/clear them.
+- #21 **Navigate view** (➤ on the map or in the Route tab): map full screen, screen stays on, follows GPS, overlay top
+  left with next waypoint, bearing in ° and mil, distance and distance to go; big buttons Passed / Delete next /
+  + Waypoint / ✕ at the bottom. Phone Back leaves it first.
+- #22 Setting **Keep the map light in dark mode** (⋯ › Look, on by default): the app turns dark, the map stays in the
+  normal light style. Off = the map follows the dark look.
+- #23 **Red light**: Look › Red, or the R button on the map to switch quickly (R again goes back to the look before).
+  Whole screen red on black, map dark.
+
+: Manuel's test feedback (Recon REMARKS #14-#17)
 - **#17 Map Download button did nothing:** the page still checked for the old direct download (`mapDownload`), which
   Recon's app never had, so every tap stopped silently. Downloads now always go through Android's download service,
   and errors show as a message. New `tools/check-bridge.mjs` (run by the build) stops the build when the page calls a
@@ -88,7 +103,7 @@ curl -Lo /home/user/tools/android.jar https://raw.githubusercontent.com/Sable/an
 KEYSTORE=<project files>/03_android/signing/debug.keystore bash recon/tools/build-debug.sh   # fails on LambdaMetafactory
 node recon/tools/check-bridge.mjs                # page calls vs. MainActivity bridge
 bash recon/tools/test-lock.sh                    # app lock core (JVM)
-node recon/tools/test-app.mjs                    # 110 web checks in Chromium with a fake phone bridge
+node recon/tools/test-app.mjs                    # 130 web checks in Chromium with a fake phone bridge
 RC_TEST_MAPS=<dir with test.pmtiles> RC_SHOTS=<dir> node recon/tools/test-app.mjs   # + real map drawing, screenshots
 ```
 Test maps: Map Manager `tools/make-test-maps.mjs` (needs geojson-vt@3 and vt-pbf@3).

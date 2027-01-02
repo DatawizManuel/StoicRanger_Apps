@@ -1,5 +1,9 @@
 # SR Recon data migrations
 
+## 0.1.5 (format 1, 2027-01-02)
+- No data change. New key `rc-dots` (position marks: `[{n, lat, lon, acc, t, route}]`). `settings` gets `mapLight`
+  (default true) and `prevTheme`; `settings.theme` may now be `"red"`. Older versions ignore these.
+
 ## 0.1.4 (format 1, 2026-12-27)
 - No data change. New key `rc-bio-asked` (fingerprint question answered).
 

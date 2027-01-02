@@ -86,5 +86,7 @@ input[type=range] { width: 100%; accent-color: var(--s-ng); min-height: 44px; }
 .flashscr { position: fixed; inset: 0; z-index: 80; background: #000; }
 .flashscr.on { background: #fff; } .flashscr.on.red { background: #f00; }
 .flashscr button { position: absolute; right: 16px; bottom: max(24px, env(safe-area-inset-bottom)); }
-html[data-red] .phone { filter: grayscale(1) sepia(1) saturate(9) hue-rotate(-38deg) brightness(.55) contrast(1.15); }
-html[data-red] body { background: #000; }
+/* red light: grey page under a red multiply layer = only red light left (whole page incl. dialogs and toasts) */
+html[data-red="1"] body { filter: grayscale(1) brightness(.7) contrast(1.15); }
+html[data-red="1"]::after { content: ""; position: fixed; inset: 0; z-index: 2147483647; background: #f00; mix-blend-mode: multiply; pointer-events: none; }
+html[data-red="1"] body { background: #000; }

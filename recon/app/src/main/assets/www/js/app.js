@@ -33,12 +33,22 @@
   if (!location.hash || !TABS[(location.hash.slice(1).split("/")[0])]) location.replace("#map");
 
   // ---------- light / dark, units ----------
-  const settings = Object.assign({ units: "metric", theme: "" }, store.get("settings", {}));
+  const settings = Object.assign({ units: "metric", theme: "", mapLight: true }, store.get("settings", {}));
   const saveSettings = () => store.set("settings", settings);
   const root = document.documentElement;
   let sysDark = N && N.isNight ? !!N.isNight() : !!(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
-  function theme(){ root.dataset.theme = settings.theme || (sysDark ? "dark" : "light"); document.querySelectorAll("[data-th]").forEach(b => b.setAttribute("aria-pressed", b.dataset.th === (settings.theme || ""))); }
-  document.querySelectorAll("[data-th]").forEach(b => b.onclick = () => { settings.theme = b.dataset.th; saveSettings(); theme(); });
+  // 0.1.5: "red" (#23) = dark look tinted red for night vision; "Keep the map light in dark mode" (#22, default on)
+  function theme(){
+    const red = settings.theme === "red";
+    root.dataset.theme = red ? "dark" : settings.theme || (sysDark ? "dark" : "light");
+    root.dataset.red = red ? "1" : "0"; root.dataset.maplight = settings.mapLight !== false ? "1" : "0";
+    document.querySelectorAll("[data-th]").forEach(b => b.setAttribute("aria-pressed", b.dataset.th === (settings.theme || "")));
+    const ml = $("mapLight"); if (ml) ml.checked = settings.mapLight !== false;
+    const rb = $("mRed"); if (rb) rb.setAttribute("aria-pressed", red);
+  }
+  window.__toggleRed = () => { if (settings.theme === "red"){ settings.theme = settings.prevTheme || ""; } else { settings.prevTheme = settings.theme; settings.theme = "red"; } saveSettings(); theme(); toast(settings.theme === "red" ? "Red light on" : "Red light off"); };
+  $("mapLight").onchange = () => { settings.mapLight = $("mapLight").checked; saveSettings(); theme(); };
+  document.querySelectorAll("[data-th]").forEach(b => b.onclick = () => { if (b.dataset.th === "red" && settings.theme !== "red") settings.prevTheme = settings.theme; settings.theme = b.dataset.th; saveSettings(); theme(); });
   if (!N && window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change", e => { sysDark = e.matches; theme(); });
   theme();
   const ub = document.querySelectorAll("[data-u]");
