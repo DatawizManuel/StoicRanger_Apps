@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>SR Recon</title>
+<link rel="stylesheet" href="css/kit.css">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="map/lib/maplibre-gl.css">
+<link rel="stylesheet" href="css/map.css">
+<link rel="stylesheet" href="css/recon.css">
+<script src="js/lockgate.js"></script>
+</head>
+<body>
+<div class="phone" id="app">
+  <header class="appbar" id="appbar">
+    <a class="srhome" id="hHome" href="#map" aria-label="SR Recon map"></a>
+    <h1 id="hTitle">SR Recon</h1>
+    <button type="button" class="ib lkb" id="hLock" aria-label="Lock the app now" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
+    <button type="button" class="ib" id="aboutBtn" aria-label="Settings, about and data">⋯</button>
+  </header>
+  <div class="screen" id="screen">
+  <main>
+  <p class="banner" id="roBanner" hidden></p>
+
+  <!-- MAP (home) -->
+  <section id="v-map" class="vmap" hidden>
+    <div class="mapslot big" id="slotMap"></div>
+    <div class="layers" role="group" aria-label="Layers">
+      <button type="button" class="chip" data-layer="sight" aria-pressed="true"><i class="lg pin"></i>Sightings</button>
+      <button type="button" class="chip" data-layer="route" aria-pressed="true"><i class="lg rt"></i>Route</button>
+      <button type="button" class="chip" data-layer="teams" aria-pressed="true"><i class="lg tm"></i>Teams</button>
+      <a class="chip ghost" href="#teams">Manage ›</a>
+    </div>
+    <div class="teamlegend" id="teamLegend"></div>
+    <div class="nextstrip" id="nextStrip" hidden></div>
+    <div class="maptools">
+      <button type="button" class="button ghost" id="qMark">Quick mark</button>
+      <button type="button" class="button" id="newSight">+ Sighting</button>
+    </div>
+    <p class="note" id="qMsg" aria-live="polite"></p>
+  </section>
+
+  <!-- LOG -->
+  <section id="v-log" hidden>
+    <div class="seg" role="group" aria-label="Show">
+      <button type="button" data-lf="all" aria-pressed="true">All</button>
+      <button type="button" data-lf="unsent" aria-pressed="false">Not sent</button>
+      <button type="button" data-lf="today" aria-pressed="false">Today</button>
+    </div>
+    <div class="field"><label for="logCat">Category</label><select id="logCat"></select></div>
+    <div id="logList"></div>
+    <div class="subhead"><h3 class="m0">Export</h3><span class="note">The files are not encrypted. Recon asks before saving.</span></div>
+    <div class="actions start wrap">
+      <button type="button" class="button ghost" data-exp="gpx">GPX</button>
+      <button type="button" class="button ghost" data-exp="kml">KML</button>
+      <button type="button" class="button ghost" data-exp="xlsx">Excel</button>
+      <button type="button" class="button ghost" data-exp="nc">To Map Manager</button>
+    </div>
+    <p class="note" id="expMsg" aria-live="polite"></p>
+  </section>
+
+  <!-- ROUTE -->
+  <section id="v-route" hidden>
+    <div class="mapslot mid" id="slotRoute"></div>
+    <div id="routeBox"></div>
+  </section>
+
+  <!-- TOOLS -->
+  <section id="v-tools" hidden>
+    <a class="choice srpart" href="#pos"><div class="ic"><svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="12"/><circle cx="17" cy="17" r="3" fill="currentColor"/><path d="M17 2v7M17 25v7M2 17h7M25 17h7"/></svg></div><div><h3>Position &amp; grid</h3><p>Your position as MGRS, UTM and lat/lon, bearing to a point, saved points</p><p class="mono" id="tPos"></p></div></a>
+    <a class="choice srpart" href="#fix"><div class="ic"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M4 8l13 18M30 6L17 26"/><circle cx="17" cy="26" r="3" fill="currentColor"/><path d="M2 8h4M28 6h4"/></svg></div><div><h3>Position from 2 bearings</h3><p>Where you are from compass bearings to two landmarks</p></div></a>
+    <a class="choice srpart" href="#conv"><div class="ic"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M5 11h22l-5-5M29 23H7l5 5"/></svg></div><div><h3>Convert</h3><p>MGRS, UTM, decimal degrees, degrees-minutes-seconds</p></div></a>
+    <a class="choice srpart" href="#sun"><div class="ic"><svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="13" cy="17" r="6"/><path d="M13 4v3M13 27v3M2 17h3M21 17h2M5 9l2 2M5 25l2-2"/><path d="M26 8a8 8 0 1 0 4 14 7 7 0 0 1-4-14z"/></svg></div><div><h3>Sun &amp; moon</h3><p>First and last light, sunrise, sunset, moon phase for any day</p></div></a>
+    <a class="choice srpart" href="#maps"><div class="ic"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M3 8l9-4 10 4 9-4v22l-9 4-10-4-9 4z"/><path d="M12 4v22M22 8v22"/></svg></div><div><h3>Maps</h3><p>Offline region maps from your Nextcloud (Stoic Ranger Map Manager)</p><p class="mono" id="tMaps"></p></div></a>
+    <a class="choice srpart" href="#teams"><div class="ic"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M9 6l6 10H3z"/><rect x="20" y="6" width="10" height="10"/><circle cx="10" cy="25" r="5"/><path d="M25 19l6 6-6 6-6-6z"/></svg></div><div><h3>Teams</h3><p>Team positions from SR_Comms on the map, share your own</p><p class="mono" id="tTeams"></p></div></a>
+    <a class="choice srpart" href="#take"><div class="ic"><svg viewBox="0 0 34 34" aria-hidden="true"><rect x="3" y="6" width="12" height="22"/><rect x="19" y="6" width="12" height="22"/><path d="M8 17h18l-4-4M22 21l4-4"/></svg></div><div><h3>Take over from Field Kit</h3><p>Points, routes, maps and the Nextcloud login from SR Field Kit's Navigate</p><p class="mono" id="tTake"></p></div></a>
+  </section>
+
+  <!-- TOOLS › POSITION & GRID -->
+  <section id="v-pos" hidden>
+    <div class="posbar">
+      <button class="button" id="gpsBtn" type="button">Use my position</button>
+      <div class="field grow"><label for="posIn">Or type a position (MGRS or lat, lon)</label><input id="posIn" type="text" autocomplete="off" spellcheck="false" placeholder="33T WP 12345 67890  or  47.26, 11.39"></div>
+    </div>
+    <p class="note" id="posMsg" aria-live="polite"></p>
+    <div class="gridref" id="gridref"></div>
+    <div class="results" id="posOut"></div>
+    <div class="subhead"><h3 class="m0">Bearing to a point</h3><span class="note">From your position above to the target.</span></div>
+    <div class="form">
+      <div class="field span2"><label for="tgtIn">Target (MGRS or lat, lon)</label><input id="tgtIn" type="text" autocomplete="off" spellcheck="false" placeholder="33T WP 13000 68000"></div>
+      <div class="field"><label for="tgtPick">Or a saved point</label><select id="tgtPick"><option value="">–</option></select></div>
+      <div class="field"><label for="decl">Declination (° east +)</label><input id="decl" type="number" step="0.1" value="0"></div>
+    </div>
+    <div class="results" id="brgOut"></div>
+    <p class="formula">Bearings in degrees and NATO mils (6400). Magnetic = true − declination. Take the declination from your map margin or a current declination calculator; it changes with place and year. Grid north differs from true north by the convergence shown.</p>
+    <div class="subhead"><h3 class="m0">Saved points</h3><span class="note">Kept on this phone, encrypted.</span></div>
+    <div class="savebar"><div class="field grow"><label for="ptName">Name</label><input id="ptName" type="text" maxlength="40" placeholder="Car, camp, RV 1"></div><button class="button ghost" id="ptSave" type="button">Save my position</button></div>
+    <div class="tablewrap"><table class="data" id="ptTable"></table></div>
+  </section>
+
+  <!-- TOOLS › POSITION FROM 2 BEARINGS -->
+  <section id="v-fix" hidden>
+    <div class="mapslot mid" id="slotFix"></div>
+    <div id="fixBox"></div>
+  </section>
+  <section id="v-conv" hidden><div id="convBox"></div></section>
+
+  <!-- TOOLS › SUN & MOON -->
+  <section id="v-sun" hidden>
+    <div class="posbar">
+      <button class="button" id="gpsBtn2" type="button">Use my position</button>
+      <div class="field"><label for="sunDate">Date</label><input id="sunDate" type="date"></div>
+    </div>
+    <p class="note" id="sunWhere"></p>
+    <div class="sunmoon">
+      <div class="results" id="sunOut"></div>
+      <div class="moonbox"><svg id="moonSvg" viewBox="0 0 120 120" aria-hidden="true"></svg><div id="moonTxt"></div></div>
+    </div>
+    <div class="subhead"><h3 class="m0">Next 7 days</h3><span class="note">Times in your phone's time zone.</span></div>
+    <div class="tablewrap"><table class="data" id="sunTable"></table></div>
+    <p class="formula">First light = civil dawn (sun 6° below the horizon): enough light to work without a torch. Last light = civil dusk. Nautical twilight (12°) is when the horizon disappears. Computed on the phone, accurate to a minute or two.</p>
+  </section>
+  <section id="v-maps" hidden><div id="mapsBox"></div></section>
+  <section id="v-teams" hidden><div id="teamsBox"></div></section>
+  <section id="v-take" hidden><div id="takeBox"></div></section>
+
+  <!-- NEW / EDIT SIGHTING -->
+  <section id="v-sight" hidden><div id="sightBox"></div></section>
+  <!-- ONE SIGHTING -->
+  <section id="v-detail" hidden><div id="detailBox"></div></section>
+  </main>
+  </div>
+  <nav class="tabbar" id="tabbar" aria-label="Main">
+    <a href="#map" data-tab="map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3z"/><path d="M9 3v15M15 6v15"/></svg><span>Map</span></a>
+    <a href="#log" data-tab="log"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l2 2v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Log</span><b class="badge" id="logBadge" hidden></b></a>
+    <a href="#route" data-tab="route"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M7 19h6a4 4 0 0 0 0-8h-2a4 4 0 0 1 0-8h6" stroke-dasharray="2 2.5"/></svg><span>Route</span></a>
+    <a href="#tools" data-tab="tools"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 5l3 7-3 7-3-7z"/></svg><span>Tools</span></a>
+  </nav>
+
+  <div class="aboutscr" id="about" hidden>
+    <div class="viewbar"><button type="button" class="vback" id="aboutClose">‹ Back</button></div>
+    <h2>Settings and about</h2>
+    <h3>Look</h3>
+    <div class="setrow2"><span>Look</span><div class="seg" role="group" aria-label="Look"><button type="button" data-th="" aria-pressed="true">Phone</button><button type="button" data-th="light" aria-pressed="false">Light</button><button type="button" data-th="dark" aria-pressed="false">Dark</button><button type="button" data-th="red" aria-pressed="false">Red</button></div></div>
+    <label class="check setrow"><input type="checkbox" id="mapLight"> <span>Keep the map light in dark mode<br><small>Easier to read in daylight. In red-light mode the map is always dark red.</small></span></label>
+    <div class="setunits"><span>Units</span><div class="seg" role="group" aria-label="Units"><button type="button" data-u="metric" aria-pressed="true">Metric</button><button type="button" data-u="imp" aria-pressed="false">Imperial</button></div></div>
+    <p class="note">Imperial only changes how distances are shown. Grids, bearings and mils stay as they are.</p>
+    <h3>App lock</h3>
+    <div class="lockbox" id="lockBox"></div>
+    <h3>Nextcloud (maps and routes)</h3>
+    <div class="ncform" id="ncForm">
+      <div class="field"><label for="ncUrl">Nextcloud address</label><input id="ncUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://cloud.example.com"></div>
+      <div class="field"><label for="ncUser">User name</label><input id="ncUser" type="text" autocomplete="off" spellcheck="false"></div>
+      <div class="field"><label for="ncPw">App password</label><input id="ncPw" type="password" autocomplete="off"></div>
+      <p class="note">Only for downloading maps, loading and saving routes and, if you choose, exporting sightings for the Map Manager. Your sightings are not synced. The app password is kept encrypted on this phone.</p>
+    </div>
+    <div class="actions start wrap"><button type="button" class="button" id="ncSave">Save</button><button type="button" class="button ghost" id="ncFromFk">Take from SR Field Kit</button><button type="button" class="button ghost" id="ncForget">Forget login</button></div>
+    <p class="note" id="ncStatus" aria-live="polite"></p>
+    <h3>Linked apps</h3>
+    <div id="linkBox"></div>
+    <h3>Sightings</h3>
+    <div class="field"><label for="expFolder">Folder for "To Map Manager"</label><input id="expFolder" type="text" autocomplete="off" spellcheck="false" placeholder="/StoicRanger_Maps/Sightings/"></div>
+    <div id="trashBox"></div>
+    <h3>Your data</h3>
+    <p class="note">Sightings, photos, sketches, points, routes and settings, in one file encrypted with a key that never leaves this phone. Offline maps are separate files. A backup copy is kept on the phone before anything is deleted.</p>
+    <div class="actions start"><button type="button" class="button ghost" id="wipeBtn">Delete all my data</button></div>
+    <div class="confirm" id="wipeAsk" hidden><p>Delete all sightings, photos, points, routes and settings on this phone? The app keeps one backup copy on the phone, but you can't restore it from inside the app. Offline maps stay.</p><div class="actions start"><button type="button" class="button" id="wipeYes">Delete</button><button type="button" class="button ghost" id="wipeNo">Keep</button></div></div>
+    <p class="note" id="wipeMsg" aria-live="polite"></p>
+    <h3>About</h3>
+    <p>SR Recon: your position, routes and an offline map together with a field notebook for sightings. Works fully offline. No accounts and no tracking. Sending goes through SR_Comms.</p>
+    <dl class="kv"><dt>Version</dt><dd id="aboutVer">0.1.5</dd><dt>Data</dt><dd id="aboutData">On this phone, encrypted</dd><dt>Permissions</dt><dd>Location, only when you ask for a position, follow a route or mark a sighting. Internet, only for your own Nextcloud. Camera through the phone's camera app, only when you take a photo.</dd></dl>
+    <details class="backlog" id="backLogBox" hidden><summary>Back button log (for fixing problems)</summary><pre id="backLog"></pre></details>
+  </div>
+</div>
+<div class="lockscr" id="lockScr" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script src="js/fk.js"></script>
+<script src="js/store.js"></script>
+<script src="js/emblem.js"></script>
+<script src="js/lock.js"></script>
+<script src="map/mgrs.js"></script>
+<script src="map/gpx.js"></script>
+<script src="js/core.js"></script>
+<script src="js/nav3.js"></script>
+<script src="js/sightings.js"></script>
+<script src="js/teams.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
