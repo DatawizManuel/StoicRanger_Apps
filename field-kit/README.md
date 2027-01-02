@@ -1,4 +1,4 @@
-# SR Field Kit (Android) — 0.9.0
+# SR Field Kit (Android) — 0.13.0
 
 "Stoic Ranger - Field Kit", launcher name **SR_Field Kit**, package `at.stoicranger.fieldkit`.
 Android port of the web Field Kit (stoic-ranger.com, Release 1.5) plus the Shooting helpers spec, in the
@@ -8,6 +8,86 @@ WebView itself stays offline (other web requests are blocked, only the Java side
 
 ## Versions
 
+- **0.13.0** (versionCode 19, 2027-01-02; Manuel: "perfect - build it"): remark #38 Pace count, a new home row.
+  - Pace number = paces (every second step, one foot) per 100 m of map (horizontal) distance, per terrain
+    (slope × ground) and march tempo (slow/careful, normal march, fast march, running).
+  - Runs typed in by hand, or recorded with GPS: Start → walk → End, then paces, slope and ground. Recording is a
+    foreground service (PaceRec.java, GPS_PROVIDER every second, raw fixes in files/pace-track.csv), so it keeps going
+    with the screen off; Android shows a notification. New permissions: FOREGROUND_SERVICE,
+    FOREGROUND_SERVICE_LOCATION, POST_NOTIFICATIONS (asked once; recording works without it). An ended but unsaved
+    run is offered again after the app was closed.
+  - js/pace.js measures the zig-zag path: drops fixes worse than 25 m and impossible jumps, Kalman filter + backward
+    (RTS) smoothing weighted by accuracy, sums legs of 4 m or more. Simulated 500 m zig-zag walks with ± 4-7 m noise:
+    within 3 % (raw GPS sum ≈ 6× too long). Track outline drawn without a map (Manuel asked whether a map is needed:
+    no). Not yet tried on a real walk.
+  - Every run is kept; the number is the average of the runs in use. A run more than 10 % or 2 paces/100 m from
+    the average asks "Use it for the average?"; kept either way, can be switched later; runs can be deleted (asks).
+  - Field card "My pace numbers" (Survival, 85 × 55 mm, front: numbers with runs count, back: more rows + how to use),
+    "Show field card" and "Print field card" (prints only this card).
+  - db.json key `sr-pace` (this phone only, not synced). "00" wipe also removes a track being recorded.
+  - Remark #37 (keep the map light in dark mode) does not apply to Field Kit any more: it shows no map since 0.12.0.
+  - Tests: new tools/test-pace.mjs; test-app.mjs 31 field cards.
+- **0.12.1** (versionCode 18, 2026-12-27): ready for SR Recon 0.1.4, which reports a take-over one map file per
+  `navTaken` call (same fp, smallest file first, so big maps fit on a nearly full phone). NavLink now adds these calls
+  up (deleted = every file checked and deleted so far; kept = files whose latest check failed); a repeated call for a
+  file already gone is harmless. Nothing else changed.
+- **0.12.0** (versionCode 17, 2026-12-27; Manuel: "build the new versions"): remarks #35 and #36.
+  - #36 Navigate is removed from Field Kit: no Navigate page or home row, no "Show Navigate again", no own map
+    downloads (js/nav3.js, js/navmove.js, css/map.css gone; position, bearings, converter, sun & moon, map and routes
+    are in SR Recon). Rule 1: points, routes, settings and maps that Navigate left on a phone stay in Field Kit, and
+    SR Recon still takes them over through the unchanged link (navData, openFile, navTaken, contract v2; works with
+    Recon 0.1.0 to 0.1.3). New js/handover.js: a "Hand over to SR Recon" card on home while there is Navigate data
+    that Recon has not taken over yet (Install SR Recon / Allow / Open SR Recon); ⋯ › Linked apps shows the take-over.
+    `www/map/` stays in the source because the Map Manager build uses it.
+  - #35 Fingerprint is the default unlock: setting up the app lock has "Unlock with fingerprint" ticked (one
+    fingerprint confirmation); a lock set up before 0.12.0 without fingerprint asks once after the next passcode
+    unlock ("Use fingerprint from now on?"). "No" or switching it off in ⋯ › App lock is remembered
+    (localStorage `fk-lock-bioask`). The vault fingerprint stays its own switch.
+  - Tests: test-app.mjs (Navigate tests removed), new tools/test-handover.mjs (replaces test-navmove.mjs),
+    test-lock-ui.mjs (+#35).
+- **0.11.1** (versionCode 16, 2026-12-27): fix for a lock-out after moving to a new phone. 0.10.0 and 0.11.0 were
+  built against an API 23 android.jar, which dropped the manifest's `dataExtractionRules`; Android 12+ then copies all
+  app data at a phone move, including the app lock's settings but never their Android Keystore key, so the app stayed
+  locked even with the recovery key. Now built against an API 34 android.jar (rules kept: only db.json moves), and a
+  lock or Nextcloud password left without its Keystore key is dropped at start (app opens unlocked like a fresh
+  install, set a new passcode; type the Nextcloud password again). Vault fingerprint already checked its key.
+- **0.11.0** (versionCode 15, 2026-12-27): Navigate moves to SR Recon, remarks #33 and #31 (Manuel: "Yes, build
+  0.11.0", 2026-12-27), and one map store for all apps (Manuel 2026-12-27). Contract: 13_recon/releases/v0.1.1/LINK-CONTRACT.md.
+  - **Link for SR Recon** (#33, NavLink.java, LinkProvider): `navData` (the Navigate keys of db.json unchanged, plus
+    `fp`), `openFile maps/<name>` (read-only, only files `sr-maps` lists), `navTaken` and `status` link 2 with
+    `unlocked`. Only the package at.stoicranger.recon with the Stoic Ranger key, and only after "Allow" in Field Kit
+    (card on home when Recon asked, ⋯ › Linked apps); until then `no-consent`. `navData` answers `locked` while the app
+    lock is closed (lock time in the background counted too); `openFile` and `navTaken` answer while locked (public
+    map data; a long copy must not break off). Each hand-out is recorded (prefs `fk-links`).
+  - **One map store:** with SR Recon installed and sharing its maps, maps are kept once, in Recon. Field Kit reads a
+    map it no longer has itself from Recon's provider (`MapFiles.read` falls back to Recon's file), lists Recon's files,
+    and "Check Nextcloud" / Import / Delete give way to "Open maps in SR Recon". After a take-over Recon calls
+    `navTaken`; Field Kit compares each listed file with Recon's copy (size and SHA-256) and deletes its own copy only
+    when they match. If Recon is gone later, the Maps page says so and Nextcloud download works as before.
+  - **Navigate moves out** (#31): the Navigate page shows the take-over state. "Navigate moved to SR Recon" is offered
+    only when Recon took over exactly the data now in Field Kit (fingerprint unchanged), and asks once more. Then the
+    Navigate row and page show "Navigate moved to SR Recon" with Open SR Recon. Nothing is deleted (points and routes
+    stay in db.json, `sr-nav-moved`); "Show Navigate again" (page or ⋯ › Linked apps) brings it back. Drop & wind,
+    Breathe, Field cards, Night & signal, Vault don't use Navigate and keep working (test-navmove.mjs, since 0.12.0 test-handover.mjs).
+- **0.10.0** (versionCode 14, 2026-12-27): remarks #29 and #30 (Manuel: "build it", 2026-12-27).
+  - **App lock** (#30), optional, off by default: ⋯ › App lock › Turn on. Same design as SR_Comms 0.3.0 (Lock.java,
+    LockCore.java, Bio.java; page js/lock.js, js/lockgate.js). Own passcode (at least 6 characters, not starting with
+    00) opens the app on every start and after the chosen time in the background (at once, 30 s default, 1 min,
+    5 min); lock button in the header for "lock now". Fingerprint for everyday unlocking (own Keystore key, separate
+    from the vault's), switchable; after a phone restart the passcode is needed once. After 3 wrong passcodes in a
+    row only the recovery key opens the app (24 characters, shown once when turning the lock on, "New recovery key"
+    in the settings), then a new passcode. Opt-in emergency wipe: "00" + the correct passcode on the lock screen
+    wipes SR Field Kit on this phone (db.json, its previous copy and backups, Nextcloud login and its Keystore key,
+    map download job, fingerprint keys of app lock and vault, cache, WebView storage, the lock itself) and the app
+    starts like a fresh install. Not wiped: data on Nextcloud, the vault on Nextcloud, offline maps (public map
+    data), the vault's own safeguard counters (#27/#28). Turning on the wipe and turning the lock off both need the
+    passcode. Back on the lock screen: "Press back again to close".
+    The lock guards the app; it does **not** encrypt db.json (decided 2026-12-27, open to change: the master key
+    already exists, so encryption can be added later without a new passcode). Locking the app also locks the vault;
+    the vault keeps its own password, recovery key, 3-attempt limit and "00" wipe as a second layer.
+  - **Vault folder for SR_Comms** (#29): the link provider's `storage` answer now has `vaultFolder` (the folder from
+    the vault settings, else `<data folder>vault/`), read from db.json. SR_Comms 0.3.0+ already reads it when it takes
+    over the Nextcloud login from Field Kit, so the folder no longer has to be typed in by hand there.
 - **0.9.0** (versionCode 13, 2026-12-22): vault safeguards, remarks #27 and #28, as Manuel decided on 2026-12-19/21.
   - **3 wrong passwords** (#27): after 3 wrong vault passwords in a row the password field disappears and only
     "Use recovery key" is offered (then a new password). Counted on the phone (app-private prefs `fk-vault-guard`)
@@ -205,7 +285,11 @@ version opens read-only; a damaged file is backed up and the previous copy is us
 ## Build and test
 
 ```
-node field-kit/tools/test-app.mjs          # 36 checks
+node field-kit/tools/test-app.mjs          # web layer (routes, solver, MGRS, units, link, data, maps)
+node field-kit/tools/test-handover.mjs     # 0.12.0 hand-over card to SR Recon, Navigate gone, data kept
+node field-kit/tools/test-pace.mjs         # 0.13.0 Pace count: zig-zag track filter, runs, averages, outlier question, field card
+node field-kit/tools/test-lock-ui.mjs      # 0.10.0 app lock screens with a fake lock bridge
+bash field-kit/tools/test-lock.sh          # 0.10.0 app lock logic on the JVM (LockCore: PBKDF2, 3 attempts, 00 wipe)
 node field-kit/tools/test-sync.mjs         # 20 checks against a fake Nextcloud (contract v1) in Chromium: routes, solver, MGRS, units, link, data safety
 KEYSTORE=/path/to/debug.keystore VERSION_CODE=6 VERSION_NAME=0.2.0 field-kit/tools/build-debug.sh
 ```

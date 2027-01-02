@@ -23,7 +23,8 @@ await page.addInitScript(({ catalog, regions }) => {
     download: () => R(true), cancel: () => R(true), onProgress: () => {},
     mapRead: async (f, o, l) => { const b = atob(await window.mmRead(f, o, l)); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; },
     routes: async () => ({ ok: true, v: await window.mmRoutes() }), saveRoute: async (n, g, o) => ({ ok: true, v: await window.mmSave(n, g, o) }), deleteRoute: () => R(true),
-    exportRoute: () => R(null), importRoute: () => R(null) };
+    exportRoute: () => R(null), importRoute: () => R(null),
+    sightings: () => R({ files: [{ file: 'SR-Recon-sightings.gpx', n: 1 }], points: [{ lat: 47.27, lon: 11.4, name: '#1 People', time: '2026-12-27T11:34:00Z', desc: 'SIGHTING #1', type: 'People', file: 'SR-Recon-sightings.gpx' }] }) };
 }, { catalog, regions });
 await page.goto('file://' + path.join(www, 'index.html') + '#maps');
 await page.waitForSelector('#mapRows tr');
@@ -87,6 +88,8 @@ await page.click('nav a[data-tab=add]'); await page.locator('.ctry', { hasText: 
 if (shot) await page.screenshot({ path: shot.replace(/\.png$/, '-add-dark.png') });
 await page.emulateMedia({ colorScheme: 'light' }); await page.waitForTimeout(200);
 if (shot) await page.screenshot({ path: shot.replace(/\.png$/, '-add-light.png') });
+await page.click('nav a[data-tab=routes]'); await page.waitForTimeout(300);
+ok(await page.isVisible('#sightOn') && (await page.textContent('#sightBox')).includes('1'), 'sightings layer offered with the count from SR Recon: ' + (await page.textContent('#sightBox')).trim());
 const real = errors.filter(e => !/no terrain here|Failed to load resource|AbortError/.test(e));
 ok(real.length === 0, 'no script errors' + (real.length ? ': ' + real.slice(0, 3).join(' | ') : ''));
 await browser.close(); fs.rmSync(routesDir, { recursive: true, force: true });

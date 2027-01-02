@@ -10,7 +10,7 @@
 <body>
 <header class="band">
   <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#b08d3c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>
-  <div class="brand"><b>Stoic Ranger Map Manager</b><span>Offline maps for SR Field Kit</span></div>
+  <div class="brand"><b>Stoic Ranger Map Manager</b><span>Offline maps for SR Recon</span></div>
   <nav aria-label="Sections">
     <a href="#maps" data-tab="maps">Maps</a><a href="#add" data-tab="add">Add a region</a><a href="#routes" data-tab="routes">Routes</a><a href="#settings" data-tab="settings">Settings</a>
   </nav>
@@ -29,7 +29,7 @@
   <aside class="side">
     <section class="card"><h2>Nextcloud folder</h2><div id="fState"></div><div class="mono small" id="fPath"></div><div class="small muted" id="fFree"></div><button type="button" class="btn ghost" id="openF">Open folder</button></section>
     <section class="card"><h2>Catalog for the phone</h2><div><span class="mono small">maps.json</span> · <span id="catN">0</span> maps listed</div><p class="small muted">Only maps that are fully downloaded and checked (SHA-256) are listed, so the phone never sees a half-finished file.</p></section>
-    <section class="card dark"><h2>Map format</h2><p class="small">Vector map (zoom 0-15) · contour lines · hillshade · footpaths and tracks · place names</p><p class="small dim">Fixed: SR Field Kit reads exactly this, so there are no settings to get wrong.</p></section>
+    <section class="card dark"><h2>Map format</h2><p class="small">Vector map (zoom 0-15) · contour lines · hillshade · footpaths and tracks · place names</p><p class="small dim">Fixed: SR Recon (and SR Field Kit) reads exactly this, so there are no settings to get wrong.</p></section>
   </aside>
 </section>
 
@@ -59,6 +59,7 @@
   </aside>
   <div class="mapwrap"><div id="map"></div>
     <div class="maphint" id="mapHint">Click the map to add a waypoint. Drag a waypoint to move it, right-click it to remove it.</div>
+    <label class="sightbox" id="sightBox" hidden><input type="checkbox" id="sightOn"> <span id="sightLbl">Sightings from SR Recon</span><span class="small muted" id="sightInfo">Shared by SR Recon in StoicRanger_Maps/Sightings (not encrypted)</span></label>
     <div class="nomap" id="noMap" hidden><b>No map downloaded yet.</b><p>Download a region under "Add a region" first. You can still plan with typed coordinates.</p></div>
   </div>
   <aside class="rdetail">
@@ -71,7 +72,7 @@
     <div class="rfoot">
       <button type="button" class="btn" id="saveRoute">Save for the phone (StoicRanger_Maps/Routes)</button>
       <div class="row"><button type="button" class="btn ghost" id="expRoute">Export GPX file</button><button type="button" class="btn ghost" id="revRoute">Reverse</button><button type="button" class="btn ghost" id="delRoute">Delete</button></div>
-      <span class="small muted">GPX opens in most map and GPS apps, so you can share a route with people who don't use Field Kit.</span>
+      <span class="small muted">GPX opens in most map and GPS apps, so you can share a route with people who don't use SR Recon.</span>
     </div>
   </aside>
 </section>
@@ -95,7 +96,7 @@
         <label class="lbl2" for="sMax">Maximum file size (bigger maps are saved in parts; the phone joins them)</label>
         <select id="sMax"><option value="100">100 MB</option><option value="250">250 MB (recommended)</option><option value="500">500 MB</option><option value="1000">1000 MB</option><option value="0">No limit</option></select>
         <label class="lbl2" for="sTheme">Design</label>
-        <select id="sTheme"><option value="system">Like Windows (light or dark)</option><option value="light">Light</option><option value="dark">Dark</option></select>
+        <select id="sTheme"><option value="system">Like the system (light or dark)</option><option value="light">Light</option><option value="dark">Dark</option></select>
         <label class="lbl2" for="sDecl">Declination for route bearings (° east +, 0 = true north)</label><input id="sDecl" type="number" step="0.1">
         <details class="adv"><summary>Map data sources (advanced)</summary>
           <label class="lbl2" for="sBase">OpenStreetMap build (empty = newest Protomaps daily build)</label><input id="sBase" class="mono" placeholder="https://build.protomaps.com/YYYYMMDD.pmtiles">

@@ -59,6 +59,8 @@ final class SyncStore {
             o.put("file", s.getString("file", OWN_FILE));
             o.put("changed", s.getString("changed", ""));
             String enc = s.getString("pw", "");
+            // 0.11.1: a password whose Keystore key did not come along (phone move, backup) counts as missing
+            if (!enc.isEmpty() && !hasKey()) { s.edit().remove("pw").apply(); enc = ""; }
             o.put("hasPassword", !enc.isEmpty());
             if (withPassword) o.put("password", decrypt(enc));
         } catch (Exception ignored) { }
@@ -82,6 +84,26 @@ final class SyncStore {
     }
 
     static String password(Context c) { return decrypt(p(c).getString("pw", "")); }
+
+    /** Emergency wipe of the app lock (0.10.0): the Keystore key of the Nextcloud password goes too. */
+    static void forgetKey() {
+        try { KeyStore ks = KeyStore.getInstance("AndroidKeyStore"); ks.load(null); ks.deleteEntry(KEY); } catch (Exception ignored) { }
+    }
+
+    /** 0.10.0 (remark #29): the vault folder chosen in the vault settings (#26), read from db.json ("sr-vault".folder),
+     *  for linked apps (SR_Comms). "" = the default, <data folder>/vault/. Read only, nothing secret. */
+    static String vaultFolder(Context c) {
+        try (java.io.FileInputStream is = new java.io.FileInputStream(new java.io.File(c.getFilesDir(), "db.json"))) {
+            JSONObject db = new JSONObject(new String(MainActivity.readAll(is), StandardCharsets.UTF_8));
+            String f = db.optJSONObject("data").optJSONObject("sr-vault").optString("folder", "").trim();
+            return f.isEmpty() || f.contains("..") ? "" : folder(f);
+        } catch (Exception e) { return ""; }
+    }
+
+    private static boolean hasKey() {
+        try { KeyStore ks = KeyStore.getInstance("AndroidKeyStore"); ks.load(null); return ks.containsAlias(KEY); }
+        catch (Exception e) { return true; }
+    }
 
     // ---------- Android Keystore (AES-256-GCM) ----------
     private static SecretKey key() throws Exception {

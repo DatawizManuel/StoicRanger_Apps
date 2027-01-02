@@ -52,13 +52,15 @@ import java.nio.charset.StandardCharsets;
  * printing, saving and sharing files, reading guns and ammunition from Stoic Ranger (read-only, after consent),
  * the optional Nextcloud sync, offline map files (files/maps), sensors, flashlight and screen brightness.
  * The page itself never goes online: only the Java side talks to the user's own Nextcloud, when the user set it up.
+ * 0.10.0 (remark #30): optional app lock (Lock / LockCore / Bio): passcode on start and after the chosen time in the
+ * background, fingerprint optional, 3 wrong passcodes → recovery key, opt-in "00" emergency wipe.
  */
 public class MainActivity extends Activity {
     static final String ORIGIN = "https://appassets.androidplatform.net";
     /** Stoic Ranger (one app since 1.0; package kept from SR_Database) and its link provider. */
     static final String SR_PACKAGE = "at.rangebook.app";
     static final String SR_LINK = "content://at.rangebook.app.link";
-    private static final int REQ_CREATE = 12, REQ_LOCATION = 14, REQ_OPEN = 15;
+    private static final int REQ_CREATE = 12, REQ_LOCATION = 14, REQ_OPEN = 15, REQ_PACE = 16;
 
     private WebView web;
     private String pendingCb;
@@ -68,6 +70,9 @@ public class MainActivity extends Activity {
     private volatile boolean mapCancel, torchOn;
     private String geoOrigin;
     private GeolocationPermissions.Callback geoCallback;
+    private boolean locked = false, authRunning = false;   // app lock (0.10.0)
+    private long stoppedAt = 0;
+    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -104,8 +109,38 @@ public class MainActivity extends Activity {
                 requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION);
             }
         });
+        locked = Lock.isSet(this) && !Lock.open();     // a new process always starts locked
         if (state != null) web.restoreState(state);
         else web.loadUrl(ORIGIN + "/www/index.html");
+    }
+
+    // ---------- app lock (0.10.0, remark #30) ----------
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (!authRunning && Lock.isSet(this) && (locked || !Lock.open()
+                || (stoppedAt > 0 && System.currentTimeMillis() - stoppedAt >= Lock.afterSec(this) * 1000L))) setLocked(true);
+        stoppedAt = 0; Lock.stoppedAt = 0;
+    }
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (!authRunning) { stoppedAt = System.currentTimeMillis(); Lock.stoppedAt = stoppedAt; }
+    }
+    private void setLocked(boolean on) {
+        if (!on && Lock.isSet(this) && !Lock.open()) on = true;      // only the passcode, recovery key or fingerprint open
+        if (on) { Lock.close(); Vault.wipeShared(this); }
+        locked = on;
+        if (web != null) web.evaluateJavascript(on ? "window.FK && FK.locked && FK.locked()" : "window.FK && FK.unlocked && FK.unlocked()", null);
+    }
+    /** "00" + passcode: wipe, then start again like a fresh install. */
+    private void wipeNow() {
+        locked = false;
+        web.loadUrl("about:blank");
+        Lock.wipe(this);
+        web.clearCache(true);
+        web.clearHistory();
+        ui.postDelayed(new Runnable() { @Override public void run() { web.loadUrl(ORIGIN + "/www/index.html"); } }, 400);
     }
 
     private boolean hasLocation() {
@@ -116,6 +151,7 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
         super.onRequestPermissionsResult(req, perms, res);
+        if (req == REQ_PACE && web != null) web.evaluateJavascript("window.FKPace && FKPace.render()", null);
         if (req == REQ_LOCATION && geoCallback != null) {
             geoCallback.invoke(geoOrigin, hasLocation(), false);
             geoCallback = null; geoOrigin = null;
@@ -475,6 +511,34 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean hasLocation() { return MainActivity.this.hasLocation(); }
 
+        // ---------- 0.13.0 Pace count (remark #38): GPS recording in a foreground service (PaceRec) ----------
+        /** → {ok, msg}: msg "permission" (Android asks now; tap Start again), "gps-off", or an error. */
+        @JavascriptInterface
+        public String paceStart(final String tempo) {
+            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    String[] p = Build.VERSION.SDK_INT >= 33
+                        ? new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, "android.permission.POST_NOTIFICATIONS"}
+                        : new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION};
+                    requestPermissions(p, REQ_PACE);
+                }});
+                return Lock.res(false, "permission");
+            }
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED
+                    && !getSharedPreferences(PaceRec.P, MODE_PRIVATE).getBoolean("askedNote", false)) {
+                getSharedPreferences(PaceRec.P, MODE_PRIVATE).edit().putBoolean("askedNote", true).commit();   // asked once; recording works without it
+                runOnUiThread(new Runnable() { @Override public void run() { requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_PACE); } });
+            }
+            String err = PaceRec.start(MainActivity.this, tempo);
+            return Lock.res(err.isEmpty(), err);
+        }
+        @JavascriptInterface
+        public String paceStop() { PaceRec.stop(MainActivity.this); return PaceRec.track(MainActivity.this, 0); }
+        @JavascriptInterface
+        public String paceTrack(int from) { return PaceRec.track(MainActivity.this, from); }
+        @JavascriptInterface
+        public void paceClear() { PaceRec.clear(MainActivity.this); }
+
         /** After the user refused location: open this app's page in the Android settings. */
         @JavascriptInterface
         public void openAppSettings() {
@@ -809,6 +873,100 @@ public class MainActivity extends Activity {
             } }).start();
         }
 
+        // ---------- SR Recon link (0.11.0, remarks #33, #31) ----------
+        /** {installed, version, consent, askedAt, read, changed, taken, takenCurrent, reconMaps, reconMapsError} */
+        @JavascriptInterface
+        public String navLinkState() { return NavLink.state(MainActivity.this); }
+        /** "allow" | "deny" | "" (ask again) for SR Recon reading Navigate's data. */
+        @JavascriptInterface
+        public void navLinkConsent(String v) { NavLink.setConsent(MainActivity.this, v); }
+        /** Opens SR Recon: what = "maps" (its Maps page, action at.stoicranger.recon.action.MAPS) or "" (start). */
+        @JavascriptInterface
+        public boolean openRecon(final String what) {
+            try {
+                Intent i = "maps".equals(what) ? new Intent("at.stoicranger.recon.action.MAPS").setPackage(NavLink.RECON) : null;
+                if (i == null || getPackageManager().resolveActivity(i, 0) == null) i = getPackageManager().getLaunchIntentForPackage(NavLink.RECON);
+                if (i == null) return false;
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+                return true;
+            } catch (Exception e) { return false; }
+        }
+
+        // ---------- app lock (0.10.0, remark #30): the page shows the lock screen, Java checks the passcode ----------
+        /** {set, open, locked, fails, blocked, max, wipe, newpc, after, bioAvail, bioOn, bioNow} – nothing secret. */
+        @JavascriptInterface
+        public String lockInfo() { try { return new JSONObject(Lock.info(MainActivity.this)).put("locked", locked).toString(); } catch (Exception e) { return "{}"; } }
+        @JavascriptInterface
+        public void lockNow() { ui.post(new Runnable() { @Override public void run() { if (Lock.isSet(MainActivity.this)) setLocked(true); } }); }
+        /** Turn the lock on (or set it up again while open). → FKNativeCallback(cb, {ok, msg}) */
+        @JavascriptInterface
+        public void lockSetup(final String cb, final String pc, final String rk) {
+            new Thread(new Runnable() { @Override public void run() {
+                final String r = Lock.setup(MainActivity.this, pc, rk);
+                ui.post(new Runnable() { @Override public void run() { if (r.contains("\"ok\":true")) locked = false; callback(cb, r.contains("\"ok\":true"), r); } });
+            }}, "lock").start();
+        }
+        /** One passcode attempt (wipe = 1 on the lock screen: "00" + passcode wipes when switched on).
+         *  → FKNativeCallback(cb, {ok, msg = {ok, wipe, fails, blocked, max}}); a wipe answers nothing: the app restarts. */
+        @JavascriptInterface
+        public void lockTry(final String cb, final String input, final int wipe) {
+            new Thread(new Runnable() { @Override public void run() {
+                final String r = Lock.attempt(MainActivity.this, input, wipe == 1);
+                ui.post(new Runnable() { @Override public void run() {
+                    if (r.contains("\"wipe\":true")) { wipeNow(); return; }
+                    if (r.contains("\"ok\":true")) { if (wipe == 1) setLocked(false); }
+                    else if (r.contains("\"blocked\":true")) setLocked(true);
+                    callback(cb, true, r);
+                }});
+            }}, "lock").start();
+        }
+        @JavascriptInterface
+        public void lockRecover(final String cb, final String rk) {
+            new Thread(new Runnable() { @Override public void run() {
+                final String r = Lock.recover(MainActivity.this, rk);
+                ui.post(new Runnable() { @Override public void run() { callback(cb, r.contains("\"ok\":true"), r); } });
+            }}, "lock").start();
+        }
+        /** New passcode (open only, also after the recovery key). Unlocks the screen when it was waiting for it. */
+        @JavascriptInterface
+        public void lockChange(final String cb, final String pc) {
+            new Thread(new Runnable() { @Override public void run() {
+                final String r = Lock.change(MainActivity.this, pc);
+                ui.post(new Runnable() { @Override public void run() { boolean ok = r.contains("\"ok\":true"); if (ok && locked) setLocked(false); callback(cb, ok, r); } });
+            }}, "lock").start();
+        }
+        @JavascriptInterface
+        public String lockSetRecovery(String rk) { return Lock.setRecovery(MainActivity.this, rk); }
+        @JavascriptInterface
+        public void lockWipeArm(boolean on) { Lock.setWipe(MainActivity.this, on); }
+        @JavascriptInterface
+        public void lockAfter(int sec) { Lock.setAfter(MainActivity.this, sec); }
+        /** Turn the lock off (the page asked for the passcode first). */
+        @JavascriptInterface
+        public void lockOff() { Lock.off(MainActivity.this); ui.post(new Runnable() { @Override public void run() { locked = false; } }); }
+        @JavascriptInterface
+        public void lockBioOn(final String cb) {
+            ui.post(new Runnable() { @Override public void run() {
+                authRunning = true;
+                Lock.bioOn(MainActivity.this, new Bio.Done() { @Override public void done(boolean ok, String msg) { authRunning = false; callback(cb, ok, msg); } });
+            }});
+        }
+        @JavascriptInterface
+        public void lockBioOff() { Lock.bioOff(MainActivity.this); }
+        /** Fingerprint on the lock screen → FKNativeCallback(cb, {ok, msg = "" | "cancelled" | "off" | "changed" | "blocked" | error}) */
+        @JavascriptInterface
+        public void lockBioUnlock(final String cb) {
+            ui.post(new Runnable() { @Override public void run() {
+                authRunning = true;
+                Lock.bioUnlock(MainActivity.this, new Bio.Done() { @Override public void done(boolean ok, String msg) {
+                    authRunning = false;
+                    if (ok) setLocked(false);
+                    callback(cb, ok, msg);
+                }});
+            }});
+        }
+
         // ---------- vault fingerprint unlock (0.8.0, remark #24) ----------
         /** {avail, on, account, boot, bootNow}: nothing secret. */
         @JavascriptInterface
@@ -817,14 +975,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void vaultBioOn(final String account, final String keyB64, final String cb) {
             runOnUiThread(new Runnable() { @Override public void run() {
-                Bio.enroll(MainActivity.this, account, keyB64, new Bio.Done() { @Override public void done(boolean ok, String msg) { callback(cb, ok, msg); } });
+                authRunning = true;
+                Bio.enroll(MainActivity.this, account, keyB64, new Bio.Done() { @Override public void done(boolean ok, String msg) { authRunning = false; callback(cb, ok, msg); } });
             }});
         }
         /** Unlock: fingerprint check → {ok, msg = vault key (base64) | "cancelled" | "off" | "changed" | error} */
         @JavascriptInterface
         public void vaultBioUnlock(final String account, final String cb) {
             runOnUiThread(new Runnable() { @Override public void run() {
-                Bio.unlock(MainActivity.this, account, new Bio.Done() { @Override public void done(boolean ok, String msg) { callback(cb, ok, msg); } });
+                authRunning = true;
+                Bio.unlock(MainActivity.this, account, new Bio.Done() { @Override public void done(boolean ok, String msg) { authRunning = false; callback(cb, ok, msg); } });
             }});
         }
         @JavascriptInterface
